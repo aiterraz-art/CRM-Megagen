@@ -2,7 +2,7 @@ import { ChangeEvent, Suspense, lazy, useEffect, useMemo, useRef, useState } fro
 import { utils, writeFile } from 'xlsx';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
-import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, DollarSign, ShieldCheck, Wrench, Upload, Download } from 'lucide-react';
+import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, DollarSign, ShieldCheck, Wrench, Upload, Download, Loader2, X } from 'lucide-react';
 import { formatPaymentTermsFromCreditDays, getClientCreditDays } from '../utils/credit';
 import { getApprovalReason, getApprovalRequestedItems, readDiscountApprovalPayload } from '../utils/discountApproval';
 import { buildQuotationPreviewData } from '../utils/quotationPreview';
@@ -10,6 +10,16 @@ import { convertQuotationAfterDiscountApproval, type ApprovedDiscountConversionR
 import { CollectionUploadRejected, parseCollectionsImportFile, uploadCollectionsSnapshot } from '../utils/collectionsImport';
 
 type TabKey = 'health' | 'automations' | 'sla' | 'approvals' | 'postsale';
+
+// Paso en curso de una aprobacion mientras se guarda y, si corresponde, se genera el pedido.
+type ApprovalProgressStep = 'saving' | 'converting';
+
+type ApprovalNotice = {
+    id: string;
+    tone: 'progress' | 'success' | 'warning' | 'error';
+    title: string;
+    detail?: string;
+};
 
 
 type AutomationTemplate = {
@@ -185,6 +195,9 @@ const OperationsCenter = () => {
 
     const [approvals, setApprovals] = useState<any[]>([]);
     const [selectedApprovalPreview, setSelectedApprovalPreview] = useState<any | null>(null);
+    const [approvalProgress, setApprovalProgress] = useState<Record<string, ApprovalProgressStep>>({});
+    const [approvalNotices, setApprovalNotices] = useState<ApprovalNotice[]>([]);
+    const approvalsInFlightRef = useRef<Set<string>>(new Set());
     const [tickets, setTickets] = useState<any[]>([]);
     const [commitments, setCommitments] = useState<any[]>([]);
 
@@ -196,8 +209,8 @@ const OperationsCenter = () => {
     const [uploadingCollections, setUploadingCollections] = useState(false);
     const fileInputRef = useRef<HTMLInputElement | null>(null);
 
-    const fetchData = async () => {
-        setLoading(true);
+    const fetchData = async (options?: { silent?: boolean }) => {
+        if (!options?.silent) setLoading(true);
         setError(null);
         try {
             const [
@@ -411,64 +424,123 @@ const OperationsCenter = () => {
         fetchData();
     };
 
+    const upsertApprovalNotice = (notice: ApprovalNotice) => {
+        setApprovalNotices((prev) => [notice, ...prev.filter((item) => item.id !== notice.id)]);
+        // Los avisos exitosos se retiran solos; advertencias y errores quedan hasta cerrarlos.
+        if (notice.tone === 'success') {
+            window.setTimeout(() => {
+                setApprovalNotices((prev) => prev.filter((item) => !(item.id === notice.id && item.tone === 'success')));
+            }, 10000);
+        }
+    };
+
+    const dismissApprovalNotice = (id: string) => {
+        setApprovalNotices((prev) => prev.filter((item) => item.id !== id));
+    };
+
+    const setApprovalStep = (id: string, step: ApprovalProgressStep | null) => {
+        setApprovalProgress((prev) => {
+            const next = { ...prev };
+            if (step) next[id] = step;
+            else delete next[id];
+            return next;
+        });
+    };
+
+    const sendApprovalPush = (id: string, conversion: ApprovedDiscountConversionResult | null) => {
+        const orderFolio = conversion?.status === 'converted' || conversion?.status === 'already_exists'
+            ? conversion.orderFolio
+            : null;
+        // No bloquea la pantalla: el push al vendedor puede tardar y su resultado no cambia nada aquí.
+        void supabase.functions.invoke('send-approval-push', {
+            body: {
+                approval_id: id,
+                icon: import.meta.env.VITE_COMPANY_LOGO || '/logo_megagen.png',
+                order_folio: orderFolio,
+                order_auto_converted: conversion ? Boolean(orderFolio) : undefined
+            }
+        }).then(({ error: pushError }) => {
+            if (pushError) console.warn('No se pudo disparar push de resolución de aprobación:', pushError.message);
+        }).catch((pushError: any) => {
+            console.warn('Error inesperado enviando push de resolución de aprobación:', pushError?.message || pushError);
+        });
+    };
+
     const approveRequest = async (id: string, approve: boolean) => {
         if (!hasPermission('MANAGE_APPROVALS')) return alert('Sin permisos para aprobaciones.');
+        // Evita doble clic: cada solicitud se procesa una sola vez a la vez.
+        if (approvalsInFlightRef.current.has(id)) return;
+        approvalsInFlightRef.current.add(id);
+
         const request = approvals.find((a) => a.id === id);
+        const isDiscount = request?.approval_type === 'extra_discount';
+        const folio = request?.payloadData?.folio || request?.quotation?.folio;
+        const label = isDiscount && folio ? `cotización #${folio}` : 'la solicitud';
+        const decidedAt = new Date().toISOString();
         const payload = approve
-            ? { status: 'approved', decided_at: new Date().toISOString(), approver_id: profile?.id || null, decision_note: 'Aprobado desde Centro de Operaciones' }
-            : { status: 'rejected', decided_at: new Date().toISOString(), approver_id: profile?.id || null, decision_note: 'Rechazado desde Centro de Operaciones' };
-        const { error } = await supabase.from('approval_requests').update(payload).eq('id', id);
-        if (error) return alert(error.message);
+            ? { status: 'approved', decided_at: decidedAt, approver_id: profile?.id || null, decision_note: 'Aprobado desde Centro de Operaciones' }
+            : { status: 'rejected', decided_at: decidedAt, approver_id: profile?.id || null, decision_note: 'Rechazado desde Centro de Operaciones' };
 
-        if (request?.approval_type === 'extra_discount' && request?.entity_id) {
-            const { data: quotation } = await supabase.from('quotations').select('comments').eq('id', request.entity_id).maybeSingle();
-            const stamp = new Date().toLocaleString();
-            const note = approve
-                ? `[Aprobado descuento adicional - ${stamp}]`
-                : `[Rechazado descuento adicional - ${stamp}]`;
-            const current = quotation?.comments ? `${quotation.comments}\n${note}` : note;
-            await supabase.from('quotations').update({ comments: current }).eq('id', request.entity_id);
-        }
+        setApprovalStep(id, 'saving');
+        upsertApprovalNotice({ id, tone: 'progress', title: `${approve ? 'Aprobando' : 'Rechazando'} ${label}…` });
 
-        // Al aprobar, el pedido se genera de inmediato; el push al vendedor informa el resultado.
-        let conversion: ApprovedDiscountConversionResult | null = null;
-        if (approve && request?.approval_type === 'extra_discount' && profile?.id) {
-            conversion = await convertQuotationAfterDiscountApproval(request, profile.id);
+        try {
+            const { error } = await supabase.from('approval_requests').update(payload).eq('id', id);
+            if (error) {
+                upsertApprovalNotice({ id, tone: 'error', title: `No se pudo ${approve ? 'aprobar' : 'rechazar'} ${label}`, detail: error.message });
+                return;
+            }
+
+            // La decision ya quedo guardada: la tarjeta sale de pendientes de inmediato.
+            const approverName = String(profile?.full_name || profile?.email?.split('@')[0]?.toUpperCase() || 'Tú');
+            setApprovals((prev) => prev.map((item) => (item.id === id ? { ...item, ...payload, approverName } : item)));
+
+            if (isDiscount && request?.entity_id) {
+                const { data: quotation } = await supabase.from('quotations').select('comments').eq('id', request.entity_id).maybeSingle();
+                const stamp = new Date().toLocaleString();
+                const note = approve
+                    ? `[Aprobado descuento adicional - ${stamp}]`
+                    : `[Rechazado descuento adicional - ${stamp}]`;
+                const current = quotation?.comments ? `${quotation.comments}\n${note}` : note;
+                await supabase.from('quotations').update({ comments: current }).eq('id', request.entity_id);
+            }
+
+            if (!isDiscount) {
+                upsertApprovalNotice({ id, tone: 'success', title: `Solicitud ${approve ? 'aprobada' : 'rechazada'}.` });
+                return;
+            }
+
+            if (!approve || !profile?.id) {
+                upsertApprovalNotice({ id, tone: 'success', title: `Descuento de la ${label} ${approve ? 'aprobado' : 'rechazado'}.`, detail: 'Se notificó al vendedor.' });
+                sendApprovalPush(id, null);
+                return;
+            }
+
+            // Al aprobar, el pedido se genera de inmediato; el push al vendedor informa el resultado.
+            setApprovalStep(id, 'converting');
+            upsertApprovalNotice({ id, tone: 'progress', title: `Descuento de la ${label} aprobado.`, detail: 'Generando el pedido y enviándolo a facturación…' });
+            const conversion = await convertQuotationAfterDiscountApproval(request, profile.id);
+
             if (conversion.status === 'converted') {
-                alert(conversion.emailError
-                    ? `Descuento aprobado y pedido #${conversion.orderFolio} generado, pero el correo a facturación falló: ${conversion.emailError}. Puede reenviarse desde Pedidos.`
-                    : `Descuento aprobado. Pedido #${conversion.orderFolio} generado y enviado a facturación.`);
+                upsertApprovalNotice(conversion.emailError
+                    ? { id, tone: 'warning', title: `Pedido #${conversion.orderFolio} generado desde la ${label}`, detail: `El correo a facturación falló: ${conversion.emailError}. Puede reenviarse desde Pedidos.` }
+                    : { id, tone: 'success', title: `Pedido #${conversion.orderFolio} generado desde la ${label}`, detail: 'Enviado a facturación y notificado al vendedor.' });
             } else if (conversion.status === 'already_exists') {
-                alert(`Descuento aprobado. La cotización ya tenía el pedido #${conversion.orderFolio ?? '-'}.`);
+                upsertApprovalNotice({ id, tone: 'success', title: `Descuento de la ${label} aprobado.`, detail: `La cotización ya tenía el pedido #${conversion.orderFolio ?? '-'}.` });
             } else if (conversion.status === 'missing_proof') {
-                alert('Descuento aprobado. Esta solicitud no trae comprobante de pago, así que el vendedor deberá generar el pedido desde la cotización.');
+                upsertApprovalNotice({ id, tone: 'warning', title: `Descuento de la ${label} aprobado, sin pedido.`, detail: 'La solicitud no trae comprobante de pago; el vendedor deberá generar el pedido desde la cotización.' });
             } else {
-                alert(`Descuento aprobado, pero no se pudo generar el pedido: ${conversion.message}\n\nEl vendedor podrá generarlo desde la cotización.`);
+                upsertApprovalNotice({ id, tone: 'error', title: `Descuento de la ${label} aprobado, pero no se pudo generar el pedido.`, detail: `${conversion.message} El vendedor podrá generarlo desde la cotización.` });
             }
-        }
 
-        if (request?.approval_type === 'extra_discount') {
-            const orderFolio = conversion?.status === 'converted' || conversion?.status === 'already_exists'
-                ? conversion.orderFolio
-                : null;
-            try {
-                const { error: pushError } = await supabase.functions.invoke('send-approval-push', {
-                    body: {
-                        approval_id: id,
-                        icon: import.meta.env.VITE_COMPANY_LOGO || '/logo_megagen.png',
-                        order_folio: orderFolio,
-                        order_auto_converted: conversion ? Boolean(orderFolio) : undefined
-                    }
-                });
-                if (pushError) {
-                    console.warn('No se pudo disparar push de resolución de aprobación:', pushError.message);
-                }
-            } catch (pushError: any) {
-                console.warn('Error inesperado enviando push de resolución de aprobación:', pushError?.message || pushError);
-            }
+            sendApprovalPush(id, conversion);
+        } catch (e: any) {
+            upsertApprovalNotice({ id, tone: 'error', title: `Error procesando ${label}`, detail: e?.message || 'Error inesperado.' });
+        } finally {
+            approvalsInFlightRef.current.delete(id);
+            setApprovalStep(id, null);
+            void fetchData({ silent: true });
         }
-
-        fetchData();
     };
 
     const openApprovalPreview = (approval: any) => {
@@ -602,13 +674,20 @@ const OperationsCenter = () => {
     const renderApprovalCard = (approval: any, options?: { archived?: boolean }) => {
         const archived = Boolean(options?.archived);
         const isDiscountApproval = approval.approval_type === 'extra_discount';
+        const progressStep = approvalProgress[approval.id];
 
         return (
             <div
                 key={approval.id}
                 onClick={() => openApprovalPreview(approval)}
-                className={`p-4 rounded-xl border transition-all ${isDiscountApproval ? 'cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/40' : ''} ${archived ? 'bg-emerald-50/40 border-emerald-100' : 'bg-white'}`}
+                className={`p-4 rounded-xl border transition-all ${isDiscountApproval ? 'cursor-pointer hover:border-indigo-300 hover:bg-indigo-50/40' : ''} ${progressStep ? 'ring-2 ring-indigo-200 border-indigo-200' : ''} ${archived ? 'bg-emerald-50/40 border-emerald-100' : 'bg-white'}`}
             >
+                {progressStep && approval.status !== 'pending' && (
+                    <div className="mb-3 flex items-center gap-2 rounded-lg bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700">
+                        <Loader2 size={14} className="animate-spin" />
+                        {progressStep === 'converting' ? 'Generando pedido y enviándolo a facturación…' : 'Guardando decisión…'}
+                    </div>
+                )}
                 <div className="flex justify-between items-start gap-3">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
@@ -650,14 +729,20 @@ const OperationsCenter = () => {
                             </div>
                         )}
                     </div>
-                    {!archived && approval.status === 'pending' && (
-                        <div className="flex gap-2">
+                    {!archived && approval.status === 'pending' && progressStep && (
+                        <div className="flex shrink-0 items-center gap-2 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
+                            <Loader2 size={14} className="animate-spin" />
+                            Procesando…
+                        </div>
+                    )}
+                    {!archived && approval.status === 'pending' && !progressStep && (
+                        <div className="flex shrink-0 gap-2">
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     approveRequest(approval.id, true);
                                 }}
-                                className="text-xs px-2 py-1 rounded-lg bg-emerald-100 text-emerald-700"
+                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 active:scale-95 transition"
                             >
                                 Aprobar
                             </button>
@@ -666,7 +751,7 @@ const OperationsCenter = () => {
                                     e.stopPropagation();
                                     approveRequest(approval.id, false);
                                 }}
-                                className="text-xs px-2 py-1 rounded-lg bg-red-100 text-red-700"
+                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 active:scale-95 transition"
                             >
                                 Rechazar
                             </button>
@@ -688,7 +773,7 @@ const OperationsCenter = () => {
                     <h2 className="text-4xl font-black text-gray-900">Centro de Operaciones</h2>
                     <p className="text-gray-500 font-medium">Alertas automáticas, objetivos de tiempo, aprobaciones, postventa y salud operativa.</p>
                 </div>
-                <button onClick={fetchData} className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Actualizar</button>
+                <button onClick={() => fetchData()} className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Actualizar</button>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -869,6 +954,34 @@ const OperationsCenter = () => {
 
             {activeTab === 'approvals' && (
                 <div className="space-y-4">
+                    {approvalNotices.length > 0 && (
+                        <div className="space-y-2" aria-live="polite">
+                            {approvalNotices.map((notice) => {
+                                const toneClass = notice.tone === 'success'
+                                    ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                    : notice.tone === 'warning'
+                                        ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                        : notice.tone === 'error'
+                                            ? 'bg-red-50 border-red-200 text-red-800'
+                                            : 'bg-indigo-50 border-indigo-200 text-indigo-800';
+                                const Icon = notice.tone === 'progress' ? Loader2 : notice.tone === 'success' ? CheckCircle2 : AlertTriangle;
+                                return (
+                                    <div key={notice.id} className={`flex items-start gap-3 rounded-xl border px-4 py-3 ${toneClass}`}>
+                                        <Icon size={18} className={`mt-0.5 shrink-0 ${notice.tone === 'progress' ? 'animate-spin' : ''}`} />
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-sm font-bold">{notice.title}</p>
+                                            {notice.detail && <p className="mt-0.5 text-xs font-medium opacity-90">{notice.detail}</p>}
+                                        </div>
+                                        {notice.tone !== 'progress' && (
+                                            <button onClick={() => dismissApprovalNotice(notice.id)} className="shrink-0 opacity-60 hover:opacity-100" aria-label="Cerrar aviso">
+                                                <X size={16} />
+                                            </button>
+                                        )}
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    )}
                     <div className="bg-white border rounded-2xl p-4">
                         <div className="flex items-center justify-between gap-3 mb-3">
                             <div>
