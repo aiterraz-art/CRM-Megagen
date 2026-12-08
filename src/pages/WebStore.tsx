@@ -14,7 +14,7 @@ import { WooHealth, fetchWooHealth, invokeWooFunction, isWooConfigured, setWooCr
 type BusyKind = 'scan' | 'run' | 'resync' | 'toggle';
 
 const Step: React.FC<{ n: number; title: string; done: boolean; children: React.ReactNode }> = ({ n, title, done, children }) => (
-    <div className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm space-y-3">
+    <div className="rounded-3xl border border-slate-200 bg-white p-4 sm:p-6 shadow-sm space-y-3">
         <div className="flex items-center gap-3">
             <span className={`w-7 h-7 rounded-full flex items-center justify-center text-xs font-black ${done ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                 {done ? '✓' : n}
@@ -96,7 +96,7 @@ const WebStore: React.FC = () => {
 
     if (!isAdmin) {
         return (
-            <div className="max-w-3xl mx-auto premium-card p-10 text-center">
+            <div className="max-w-3xl mx-auto premium-card p-6 sm:p-10 text-center">
                 <AlertTriangle className="mx-auto mb-4 text-amber-500" size={36} />
                 <h2 className="text-2xl font-black text-slate-900 mb-2">Sin acceso a la tienda web</h2>
                 <p className="text-slate-500 font-medium">Solo un administrador puede gestionar el stock que se envía a la tienda.</p>
@@ -118,9 +118,9 @@ const WebStore: React.FC = () => {
     return (
         <div className="max-w-7xl mx-auto space-y-6">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
+                <div className="min-w-0">
                     <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">Abastecimiento</p>
-                    <h1 className="text-4xl font-black tracking-tight text-slate-900">Tienda Web</h1>
+                    <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">Tienda Web</h1>
                     <p className="text-slate-500 font-medium mt-2">
                         El stock del CRM se envía a la tienda WooCommerce solo para los SKU que apruebes.
                     </p>
@@ -176,7 +176,7 @@ const WebStore: React.FC = () => {
                             Último escaneo: {new Date(health!.last_scan_at!).toLocaleString('es-CL')} · {health!.catalog_size} productos/variaciones · {health!.approved} SKU aprobados
                         </p>
                     )}
-                    <div className="flex gap-2">
+                    <div className="flex flex-col gap-2 sm:flex-row">
                         <button onClick={handleScan} disabled={busy !== null || !(connected || unverified)} className={`${button} flex-1 border border-indigo-200 text-indigo-600 hover:bg-indigo-50`}>
                             {busy === 'scan' ? 'Leyendo la tienda...' : scanned ? 'Volver a escanear' : 'Escanear tienda'}
                         </button>
@@ -224,7 +224,7 @@ const WebStore: React.FC = () => {
                         <button
                             onClick={handleToggle}
                             disabled={busy !== null || !configured || (!health?.enabled && !(health?.approved ?? 0))}
-                            className={`${button} flex-1 ${health?.enabled ? 'border border-rose-200 text-rose-600 hover:bg-rose-50' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}
+                            className={`${button} flex-1 basis-full sm:basis-0 ${health?.enabled ? 'border border-rose-200 text-rose-600 hover:bg-rose-50' : 'bg-emerald-600 text-white hover:bg-emerald-700'}`}
                         >
                             {busy === 'toggle' ? '...' : health?.enabled ? 'Apagar envío' : 'Encender envío'}
                         </button>

@@ -211,14 +211,14 @@ const StatusContent: React.FC = () => {
     return (
         <div className="space-y-6">
             <div>
-                <h2 className="text-3xl font-black text-gray-900 flex items-center gap-2">
-                    <Truck className="text-indigo-600" /> Estado de Entregas
+                <h2 className="text-2xl sm:text-3xl font-black text-gray-900 flex items-center gap-2">
+                    <Truck className="text-indigo-600 shrink-0" /> Estado de Entregas
                 </h2>
                 <p className="text-gray-500 font-medium">Seguimiento de tus pedidos despachados y en ruta</p>
             </div>
 
             {orders.length === 0 ? (
-                <div className="bg-white rounded-3xl p-10 border border-gray-100 text-center text-gray-400 font-bold">
+                <div className="bg-white rounded-3xl p-6 sm:p-10 border border-gray-100 text-center text-gray-400 font-bold">
                     No tienes pedidos para seguimiento.
                 </div>
             ) : (
@@ -238,17 +238,17 @@ const StatusContent: React.FC = () => {
 
                         return (
                             <div key={o.id} className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm">
-                                <div className="flex items-center justify-between mb-2">
-                                    <span className="text-[10px] font-black uppercase text-indigo-500 bg-indigo-50 px-2 py-1 rounded-md">
+                                <div className="flex items-center justify-between gap-2 mb-2">
+                                    <span className="min-w-0 break-all text-[10px] font-black uppercase text-indigo-500 bg-indigo-50 px-2 py-1 rounded-md">
                                         Folio #{o.folio || o.id.slice(0, 8)}
                                     </span>
-                                    <span className={`text-[10px] font-black uppercase px-2 py-1 rounded-md ${status === 'delivered' ? 'bg-emerald-100 text-emerald-700' : status === 'out_for_delivery' ? 'bg-indigo-100 text-indigo-700' : status === 'assigned' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
+                                    <span className={`shrink-0 text-[10px] font-black uppercase px-2 py-1 rounded-md ${status === 'delivered' ? 'bg-emerald-100 text-emerald-700' : status === 'out_for_delivery' ? 'bg-indigo-100 text-indigo-700' : status === 'assigned' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
                                         {status === 'delivered' ? 'Entregado' : status === 'out_for_delivery' ? 'En reparto' : status === 'assigned' ? 'Asignado' : 'Programado'}
                                     </span>
                                 </div>
-                                <h3 className="font-black text-gray-900">{o.client?.name || 'Cliente'}</h3>
+                                <h3 className="font-black text-gray-900 break-words">{o.client?.name || 'Cliente'}</h3>
                                 <p className="text-xs text-gray-500 mt-1 flex items-start gap-1">
-                                    <MapPin size={12} className="mt-0.5" /> {o.client?.address || 'Sin dirección'}
+                                    <MapPin size={12} className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{o.client?.address || 'Sin dirección'}</span>
                                 </p>
 
                                 <div className="mt-3 space-y-1">

@@ -266,10 +266,10 @@ const SizeChangeRequestForm = ({
     };
 
     const modalContent = (
-        <div className="fixed inset-0 z-[280] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
-            <div className="w-full max-w-6xl max-h-[92vh] rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-[280] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3 md:p-6">
+            <div className="w-full max-w-6xl max-h-[92dvh] rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
                 <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6 md:py-5 border-b border-gray-100 shrink-0 bg-gradient-to-br from-indigo-600 to-purple-700 text-white">
-                    <div>
+                    <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-widest text-white/70">
                             {mode === 'edit' ? 'Editar solicitud' : 'Nueva solicitud'}
                         </p>
@@ -299,7 +299,7 @@ const SizeChangeRequestForm = ({
                                         }}
                                         onFocus={() => setClientSuggestionsOpen(true)}
                                         onBlur={() => window.setTimeout(() => setClientSuggestionsOpen(false), 180)}
-                                        className="w-full rounded-2xl border border-gray-200 bg-white pl-12 pr-4 py-3 text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500"
+                                        className="w-full rounded-2xl border border-gray-200 bg-white pl-12 pr-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500"
                                         placeholder="Buscar cliente por nombre o RUT..."
                                         autoFocus
                                     />
@@ -324,7 +324,7 @@ const SizeChangeRequestForm = ({
                                 {selectedClient && (
                                     <div className="mt-3 rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-3 text-sm text-indigo-800">
                                         <p className="font-black uppercase text-[10px] tracking-widest text-indigo-500">Cliente seleccionado</p>
-                                        <p className="mt-1 font-bold">{selectedClient.name}</p>
+                                        <p className="mt-1 font-bold break-words">{selectedClient.name}</p>
                                         <p className="mt-1 text-xs font-medium text-indigo-700">
                                             {[selectedClient.rut, selectedClient.address, selectedClient.comuna].filter(Boolean).join(' · ') || 'Sin dirección registrada'}
                                         </p>
@@ -341,7 +341,7 @@ const SizeChangeRequestForm = ({
                                             setSellerId(event.target.value);
                                             setError(null);
                                         }}
-                                        className="mt-3 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                        className="mt-3 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                     >
                                         <option value="">Selecciona un vendedor</option>
                                         {sellerOptions.map((seller) => (
@@ -352,11 +352,11 @@ const SizeChangeRequestForm = ({
                                     </select>
                                 ) : (
                                     <div className="mt-3 rounded-2xl border border-gray-200 bg-white px-4 py-3 flex items-center gap-3">
-                                        <div className="h-10 w-10 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+                                        <div className="h-10 w-10 shrink-0 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
                                             <User size={18} />
                                         </div>
-                                        <div>
-                                            <p className="text-sm font-black text-gray-900 uppercase">{sellerDisplayName}</p>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-black text-gray-900 uppercase break-words">{sellerDisplayName}</p>
                                             <p className="text-xs font-medium text-gray-500">Solicitud asignada automáticamente a tu usuario</p>
                                         </div>
                                     </div>
@@ -373,8 +373,8 @@ const SizeChangeRequestForm = ({
                         </div>
 
                         <div className="premium-card p-5 space-y-4">
-                            <div className="flex items-center justify-between gap-3">
-                                <div>
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                <div className="min-w-0">
                                     <h4 className="text-lg font-black text-gray-900 flex items-center gap-2">
                                         <Package size={18} className="text-indigo-600" /> Productos del cambio
                                     </h4>
@@ -383,7 +383,7 @@ const SizeChangeRequestForm = ({
                                 <button
                                     type="button"
                                     onClick={() => setLines((current) => [...current, buildEmptyLine()])}
-                                    className="inline-flex items-center rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-black text-white hover:bg-indigo-700 transition-colors"
+                                    className="inline-flex shrink-0 items-center justify-center rounded-2xl bg-indigo-600 px-4 py-3 text-sm font-black text-white hover:bg-indigo-700 transition-colors"
                                 >
                                     <Plus size={16} className="mr-2" />
                                     Agregar línea
@@ -407,8 +407,8 @@ const SizeChangeRequestForm = ({
 
                                     return (
                                         <div key={line.localId} className="rounded-[1.6rem] border border-gray-200 bg-white p-4 md:p-5">
-                                            <div className="grid grid-cols-1 lg:grid-cols-[2.2fr_0.8fr_1fr_auto] gap-4 items-start">
-                                                <div className="relative">
+                                            <div className="grid grid-cols-[1fr_1fr_auto] lg:grid-cols-[2.2fr_0.8fr_1fr_auto] gap-3 sm:gap-4 items-start">
+                                                <div className="relative col-span-3 lg:col-span-1">
                                                     <label className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-400">Producto #{index + 1}</label>
                                                     <div className="relative mt-2">
                                                         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -424,7 +424,7 @@ const SizeChangeRequestForm = ({
                                                             }}
                                                             onFocus={() => setActiveProductRowId(line.localId)}
                                                             onBlur={() => window.setTimeout(() => setActiveProductRowId((current) => current === line.localId ? null : current), 180)}
-                                                            className="w-full rounded-2xl border border-gray-200 bg-white pl-12 pr-4 py-3 text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500"
+                                                            className="w-full rounded-2xl border border-gray-200 bg-white pl-12 pr-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500"
                                                             placeholder="Buscar por SKU o nombre..."
                                                         />
                                                         {activeProductRowId === line.localId && suggestions.length > 0 && (
@@ -461,7 +461,7 @@ const SizeChangeRequestForm = ({
                                                         step={1}
                                                         value={line.qty}
                                                         onChange={(event) => handleLineChange(line.localId, { qty: Number(event.target.value || 0) })}
-                                                        className="mt-2 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-black text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                                        className="mt-2 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm font-black text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                                     />
                                                 </div>
 
@@ -473,7 +473,7 @@ const SizeChangeRequestForm = ({
                                                         step={1}
                                                         value={line.unitPrice}
                                                         onChange={(event) => handleLineChange(line.localId, { unitPrice: Number(event.target.value || 0) })}
-                                                        className="mt-2 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-sm font-black text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                                        className="mt-2 w-full rounded-2xl border border-gray-200 bg-white px-4 py-3 text-base sm:text-sm font-black text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                                     />
                                                     <p className="mt-2 text-xs font-black text-indigo-600">Total {formatMoney(Number(line.qty || 0) * Number(line.unitPrice || 0))}</p>
                                                 </div>
@@ -502,7 +502,7 @@ const SizeChangeRequestForm = ({
                                     setRequestComment(event.target.value);
                                     setError(null);
                                 }}
-                                className="mt-3 min-h-[130px] w-full rounded-3xl border border-gray-200 bg-white px-4 py-4 text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                                className="mt-3 min-h-[130px] w-full rounded-3xl border border-gray-200 bg-white px-4 py-4 text-base sm:text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                                 placeholder="Describe el motivo del cambio de medida, coordinación con cliente o cualquier observación útil para facturación."
                             />
                         </div>
@@ -514,7 +514,7 @@ const SizeChangeRequestForm = ({
                         )}
                     </div>
 
-                    <div className="shrink-0 border-t border-gray-100 bg-white px-5 py-4 md:px-6 flex items-center justify-end gap-3">
+                    <div className="shrink-0 border-t border-gray-100 bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4 md:px-6 flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
                         <button
                             type="button"
                             onClick={onClose}
@@ -525,7 +525,7 @@ const SizeChangeRequestForm = ({
                         <button
                             type="submit"
                             disabled={submitting}
-                            className="inline-flex items-center rounded-2xl bg-side-gradient px-6 py-3 text-sm font-black text-white shadow-lg transition-all hover:opacity-95 disabled:opacity-60"
+                            className="inline-flex items-center justify-center rounded-2xl bg-side-gradient px-6 py-3 text-sm font-black text-white shadow-lg transition-all hover:opacity-95 disabled:opacity-60"
                         >
                             {submitting ? <Loader2 size={16} className="mr-2 animate-spin" /> : null}
                             {mode === 'edit' ? 'Guardar cambios' : 'Crear solicitud'}

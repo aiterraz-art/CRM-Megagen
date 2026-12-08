@@ -688,7 +688,7 @@ const OperationsCenter = () => {
                         {progressStep === 'converting' ? 'Generando pedido y enviándolo a facturación…' : 'Guardando decisión…'}
                     </div>
                 )}
-                <div className="flex justify-between items-start gap-3">
+                <div className="flex flex-col gap-3 sm:flex-row sm:justify-between sm:items-start">
                     <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                             <p className="font-bold text-sm">{approval.approval_type}</p>
@@ -712,7 +712,7 @@ const OperationsCenter = () => {
                             <div className="mt-3 text-xs text-gray-600 space-y-2">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                                     <p><span className="font-bold">Vendedor:</span> {approval.sellerName}</p>
-                                    <p><span className="font-bold">Cliente:</span> {approval.payloadData?.client_name || approval.quotation?.client?.name || 'N/A'}</p>
+                                    <p className="break-words"><span className="font-bold">Cliente:</span> {approval.payloadData?.client_name || approval.quotation?.client?.name || 'N/A'}</p>
                                     <p><span className="font-bold">Folio:</span> {approval.payloadData?.folio || approval.quotation?.folio || 'N/A'}</p>
                                     <p><span className="font-bold">Monto:</span> {formatMoney(Number(approval.payloadData?.total_amount ?? approval.quotation?.total_amount ?? 0))}</p>
                                     <p className="md:col-span-2"><span className="font-bold">Descuento solicitado:</span> {Number(approval.payloadData?.max_discount_pct || 0).toFixed(2)}% (límite {Number(approval.payloadData?.limit_pct || 5).toFixed(2)}%)</p>
@@ -730,19 +730,19 @@ const OperationsCenter = () => {
                         )}
                     </div>
                     {!archived && approval.status === 'pending' && progressStep && (
-                        <div className="flex shrink-0 items-center gap-2 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
+                        <div className="flex self-start shrink-0 items-center gap-2 rounded-lg bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-700">
                             <Loader2 size={14} className="animate-spin" />
                             Procesando…
                         </div>
                     )}
                     {!archived && approval.status === 'pending' && !progressStep && (
-                        <div className="flex shrink-0 gap-2">
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     approveRequest(approval.id, true);
                                 }}
-                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 active:scale-95 transition"
+                                className="text-xs font-bold px-3 py-2.5 sm:py-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 active:scale-95 transition"
                             >
                                 Aprobar
                             </button>
@@ -751,7 +751,7 @@ const OperationsCenter = () => {
                                     e.stopPropagation();
                                     approveRequest(approval.id, false);
                                 }}
-                                className="text-xs font-bold px-3 py-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 active:scale-95 transition"
+                                className="text-xs font-bold px-3 py-2.5 sm:py-1.5 rounded-lg bg-red-100 text-red-700 hover:bg-red-200 active:scale-95 transition"
                             >
                                 Rechazar
                             </button>
@@ -768,12 +768,12 @@ const OperationsCenter = () => {
 
     return (
         <div className="space-y-6 pb-20">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900">Centro de Operaciones</h2>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900">Centro de Operaciones</h2>
                     <p className="text-gray-500 font-medium">Alertas automáticas, objetivos de tiempo, aprobaciones, postventa y salud operativa.</p>
                 </div>
-                <button onClick={() => fetchData()} className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Actualizar</button>
+                <button onClick={() => fetchData()} className="self-start sm:self-auto shrink-0 px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Actualizar</button>
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
@@ -783,12 +783,12 @@ const OperationsCenter = () => {
                 <div className="bg-white p-4 rounded-2xl border"><p className="text-xs text-gray-400">Tareas vencidas</p><p className="text-2xl font-black">{health?.overdue_tasks ?? 0}</p></div>
             </div>
 
-            <div className="flex flex-wrap gap-2">
-                <button onClick={() => setActiveTab('health')} className={`px-4 py-2 rounded-xl font-bold ${activeTab === 'health' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Activity size={14} className="inline mr-2" />Salud</button>
-                <button onClick={() => setActiveTab('automations')} className={`px-4 py-2 rounded-xl font-bold ${activeTab === 'automations' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Bot size={14} className="inline mr-2" />Alertas automáticas</button>
-                <button onClick={() => setActiveTab('sla')} className={`px-4 py-2 rounded-xl font-bold ${activeTab === 'sla' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Clock3 size={14} className="inline mr-2" />Objetivos de tiempo</button>
-                <button onClick={() => setActiveTab('approvals')} className={`px-4 py-2 rounded-xl font-bold ${activeTab === 'approvals' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><ShieldCheck size={14} className="inline mr-2" />Aprobaciones</button>
-                <button onClick={() => setActiveTab('postsale')} className={`px-4 py-2 rounded-xl font-bold ${activeTab === 'postsale' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Wrench size={14} className="inline mr-2" />Postventa/Cobranza</button>
+            <div className="flex gap-2 overflow-x-auto no-scrollbar md:flex-wrap md:overflow-visible">
+                <button onClick={() => setActiveTab('health')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl font-bold ${activeTab === 'health' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Activity size={14} className="inline mr-2" />Salud</button>
+                <button onClick={() => setActiveTab('automations')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl font-bold ${activeTab === 'automations' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Bot size={14} className="inline mr-2" />Alertas automáticas</button>
+                <button onClick={() => setActiveTab('sla')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl font-bold ${activeTab === 'sla' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Clock3 size={14} className="inline mr-2" />Objetivos de tiempo</button>
+                <button onClick={() => setActiveTab('approvals')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl font-bold ${activeTab === 'approvals' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><ShieldCheck size={14} className="inline mr-2" />Aprobaciones</button>
+                <button onClick={() => setActiveTab('postsale')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl font-bold ${activeTab === 'postsale' ? 'bg-slate-900 text-white' : 'bg-white border'}`}><Wrench size={14} className="inline mr-2" />Postventa/Cobranza</button>
             </div>
 
             {error && <div className="p-4 bg-red-50 text-red-700 rounded-xl border border-red-100">{error}</div>}
@@ -802,11 +802,11 @@ const OperationsCenter = () => {
                             {alerts.filter(a => a.status === 'open').slice(0, 20).map(alert => (
                                 <div key={alert.id} className="p-3 rounded-xl border bg-amber-50/40">
                                     <div className="flex justify-between gap-2">
-                                        <div>
-                                            <p className="text-sm font-black">{alert.title}</p>
+                                        <div className="min-w-0">
+                                            <p className="text-sm font-black break-words">{alert.title}</p>
                                             <p className="text-xs text-gray-600">{alert.message}</p>
                                         </div>
-                                        <button onClick={() => resolveAlert(alert.id)} className="text-xs px-2 py-1 bg-white border rounded-lg">Resolver</button>
+                                        <button onClick={() => resolveAlert(alert.id)} className="shrink-0 self-start text-xs px-2 py-1 bg-white border rounded-lg">Resolver</button>
                                     </div>
                                 </div>
                             ))}
@@ -870,8 +870,8 @@ const OperationsCenter = () => {
                         <h3 className="font-black mb-3">Alertas automáticas activas</h3>
                         <div className="space-y-2">
                             {rules.map(rule => (
-                                <div key={rule.id} className="p-3 rounded-xl border flex items-center justify-between">
-                                    <div>
+                                <div key={rule.id} className="p-3 rounded-xl border flex flex-wrap items-center justify-between gap-2">
+                                    <div className="min-w-0">
                                         <p className="font-bold">{rule.name}</p>
                                         <p className="text-xs text-gray-500">{getLabel(MODULE_OPTIONS, rule.module)} · {getLabel(TRIGGER_OPTIONS, rule.trigger_type)}</p>
                                     </div>
@@ -1051,7 +1051,7 @@ const OperationsCenter = () => {
                                     </p>
                                 )}
                             </div>
-                            <div className="flex gap-2">
+                            <div className="flex flex-wrap gap-2">
                                 <button onClick={downloadCollectionsTemplate} className="px-3 py-2 rounded-xl border font-bold text-sm inline-flex items-center gap-2">
                                     <Download size={14} /> Descargar formato
                                 </button>
@@ -1079,8 +1079,8 @@ const OperationsCenter = () => {
                             </div>
                         )}
 
-                        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-4">
-                            <div className="p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Documentos</p><p className="text-xl font-black">{collectionsTotals.docs}</p></div>
+                        <div className="grid grid-cols-2 md:grid-cols-3 gap-3 mt-4">
+                            <div className="col-span-2 md:col-span-1 p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Documentos</p><p className="text-xl font-black">{collectionsTotals.docs}</p></div>
                             <div className="p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Saldo total</p><p className="text-xl font-black">${collectionsTotals.outstanding.toLocaleString('es-CL')}</p></div>
                             <div className="p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Saldo vencido</p><p className="text-xl font-black text-red-600">${collectionsTotals.overdue.toLocaleString('es-CL')}</p></div>
                         </div>
@@ -1104,8 +1104,8 @@ const OperationsCenter = () => {
                                     {collectionsRows.map((r) => (
                                         <div key={r.id} className="p-2 rounded-lg border">
                                             <div className="flex justify-between gap-2">
-                                                <p className="text-xs font-bold">{r.document_number} · {r.client_name}</p>
-                                                <span className={`text-[10px] px-2 py-0.5 rounded ${Number(r.aging_days || 0) > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>{Number(r.aging_days || 0) > 0 ? `${r.aging_days}d vencido` : 'al día'}</span>
+                                                <p className="min-w-0 break-words text-xs font-bold">{r.document_number} · {r.client_name}</p>
+                                                <span className={`shrink-0 self-start text-[10px] px-2 py-0.5 rounded ${Number(r.aging_days || 0) > 0 ? 'bg-red-100 text-red-700' : 'bg-emerald-100 text-emerald-700'}`}>{Number(r.aging_days || 0) > 0 ? `${r.aging_days}d vencido` : 'al día'}</span>
                                             </div>
                                             <p className="text-[11px] text-gray-500">Vendedor: {r.seller_name || r.seller_email || '-'} · Vence: {formatCollectionsDate(r.due_date)} · Saldo: ${Number(r.outstanding_amount || 0).toLocaleString('es-CL')}</p>
                                         </div>
@@ -1141,8 +1141,8 @@ const OperationsCenter = () => {
                                 {collectionsPaidHistory.map((row) => (
                                     <div key={row.id} className="p-3 rounded-xl border">
                                         <div className="flex justify-between gap-2">
-                                            <p className="font-bold text-sm">{row.document_number} · {row.client_name}</p>
-                                            <span className="text-[11px] text-emerald-700 font-bold">
+                                            <p className="min-w-0 break-words font-bold text-sm">{row.document_number} · {row.client_name}</p>
+                                            <span className="shrink-0 text-[11px] text-emerald-700 font-bold">
                                                 {formatCollectionsDate(row.paid_detected_at)}
                                             </span>
                                         </div>
@@ -1189,13 +1189,13 @@ const OperationsCenter = () => {
                             onClose={() => setSelectedApprovalPreview(null)}
                         />
                     ) : (
-                        <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                            <div className="bg-white w-full max-w-xl rounded-3xl shadow-2xl overflow-hidden">
+                        <div className="fixed inset-0 z-[9999] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+                            <div className="bg-white w-full sm:max-w-xl rounded-t-[2rem] sm:rounded-3xl shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain">
                                 <div className="px-6 py-5 bg-gradient-to-br from-slate-800 to-slate-900 text-white">
                                     <h3 className="text-lg font-black">Detalle de aprobación</h3>
                                     <p className="text-white/70 text-sm">No se pudo cargar la cotización asociada.</p>
                                 </div>
-                                <div className="p-6 space-y-4">
+                                <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4">
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-sm text-gray-700">
                                         <p><span className="font-bold">Fecha:</span> {formatApprovalDate(selectedApprovalPreview.requested_at)}</p>
                                         <p><span className="font-bold">Hora:</span> {formatApprovalTime(selectedApprovalPreview.requested_at)}</p>
@@ -1226,10 +1226,10 @@ const OperationsCenter = () => {
                                             )}
                                         </div>
                                     </div>
-                                    <div className="flex justify-end">
+                                    <div className="flex flex-col sm:flex-row sm:justify-end">
                                         <button
                                             onClick={() => setSelectedApprovalPreview(null)}
-                                            className="px-5 py-3 rounded-2xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-all"
+                                            className="w-full sm:w-auto px-5 py-3 rounded-2xl bg-slate-900 text-white font-bold hover:bg-slate-800 transition-all"
                                         >
                                             Cerrar
                                         </button>

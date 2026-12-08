@@ -274,7 +274,7 @@ const MapContent = () => {
     return (
         <div className="h-full flex flex-col space-y-4 relative">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 z-[1000]">
-                <div className="relative flex-1 max-w-xl">
+                <div className="relative flex-1 w-full md:max-w-xl">
                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                     <input
                         type="text"
@@ -285,30 +285,30 @@ const MapContent = () => {
                     />
                 </div>
 
-                <div className="flex items-center space-x-2 bg-white p-2 rounded-2xl shadow-xl border border-gray-50">
+                <div className="flex items-center space-x-2 bg-white p-2 rounded-2xl shadow-xl border border-gray-50 overflow-x-auto no-scrollbar max-w-full">
                     {[1, 5, 10, 20, 50].map(r => (
                         <button
                             key={r}
                             onClick={() => handleRadiusChange(r)}
-                            className={`px-4 py-2 rounded-xl text-xs font-bold transition-all ${radius === r ? 'bg-dental-500 text-white shadow-lg shadow-dental-100' : 'text-gray-400 hover:bg-gray-50'}`}
+                            className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all ${radius === r ? 'bg-dental-500 text-white shadow-lg shadow-dental-100' : 'text-gray-400 hover:bg-gray-50'}`}
                         >
                             {r}km
                         </button>
                     ))}
-                    <div className="w-px h-6 bg-gray-100 mx-2"></div>
+                    <div className="shrink-0 w-px h-6 bg-gray-100 mx-1 sm:mx-2"></div>
                     <button
                         onClick={handleCenterLocation}
-                        className="p-2 text-dental-500 hover:bg-dental-50 rounded-xl transition-all"
+                        className="shrink-0 p-2 text-dental-500 hover:bg-dental-50 rounded-xl transition-all"
                         title="Center on my location"
                     >
                         <Crosshair size={20} />
                     </button>
                     {isSupervisor && (
                         <>
-                            <div className="w-px h-6 bg-gray-100 mx-2"></div>
+                            <div className="shrink-0 w-px h-6 bg-gray-100 mx-1 sm:mx-2"></div>
                             <button
                                 onClick={() => setIsTrackingMode(!isTrackingMode)}
-                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center ${isTrackingMode ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-indigo-400 border border-indigo-100'}`}
+                                className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center ${isTrackingMode ? 'bg-indigo-600 text-white shadow-lg' : 'bg-white text-indigo-400 border border-indigo-100'}`}
                             >
                                 <Navigation size={14} className="mr-2" />
                                 {isTrackingMode ? 'Tracking: ON' : 'Track Sellers'}
@@ -318,7 +318,7 @@ const MapContent = () => {
                                     setIsHistoryOpen(!isHistoryOpen);
                                     if (!isTrackingMode) setIsTrackingMode(true);
                                 }}
-                                className={`px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center ${isHistoryOpen ? 'bg-indigo-100 text-indigo-600 shadow-inner' : 'bg-white text-gray-500 border border-gray-100 hover:bg-gray-50'}`}
+                                className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-xs font-bold transition-all flex items-center ${isHistoryOpen ? 'bg-indigo-100 text-indigo-600 shadow-inner' : 'bg-white text-gray-500 border border-gray-100 hover:bg-gray-50'}`}
                             >
                                 <History size={14} className="mr-2" />
                                 Historial
@@ -328,9 +328,9 @@ const MapContent = () => {
                 </div>
             </div>
 
-            <div className="flex-1 flex gap-4 overflow-hidden relative">
+            <div className="flex-1 flex flex-col md:flex-row gap-4 overflow-hidden relative">
                 {/* Main Map */}
-                <div className="flex-1 premium-card overflow-hidden relative z-0 rounded-3xl h-[70vh] min-h-[500px]">
+                <div className="flex-1 premium-card overflow-hidden relative z-0 rounded-3xl h-[60dvh] min-h-[360px] sm:h-[70vh] sm:min-h-[500px]">
                     <Map
                         defaultCenter={{ lat: -33.4489, lng: -70.6693 }}
                         defaultZoom={13}
@@ -481,7 +481,7 @@ const MapContent = () => {
                         <button
                             onClick={handleSearchLeads}
                             disabled={isSearchingLeads || !placesService}
-                            className={`bg-white text-dental-600 px-6 py-3 rounded-full shadow-xl font-bold text-sm transition-all flex items-center border border-dental-100 ${isSearchingLeads || !placesService ? 'opacity-50 cursor-not-allowed' : 'hover:scale-105 active:scale-95'}`}
+                            className={`bg-white text-dental-600 px-4 sm:px-6 py-3 rounded-full shadow-xl font-bold text-sm whitespace-nowrap transition-all flex items-center border border-dental-100 ${isSearchingLeads || !placesService ? 'opacity-50 cursor-not-allowed' : 'hover:scale-105 active:scale-95'}`}
                             title={!placesService ? 'Google Places no está disponible para esta clave/dominio.' : 'Buscar clínicas cercanas'}
                         >
                             {isSearchingLeads ? (
@@ -503,8 +503,8 @@ const MapContent = () => {
 
                 {/* Tracking History Log Sidebar */}
                 {isHistoryOpen && (
-                    <div className="w-80 bg-white shadow-2xl rounded-3xl flex flex-col overflow-hidden border border-gray-100 animate-in slide-in-from-right duration-300">
-                        <div className="p-6 bg-gradient-to-br from-indigo-600 to-purple-700 text-white">
+                    <div className="w-full md:w-80 max-h-[70dvh] md:max-h-none bg-white shadow-2xl rounded-3xl flex flex-col overflow-hidden border border-gray-100 animate-in slide-in-from-right duration-300">
+                        <div className="p-5 md:p-6 bg-gradient-to-br from-indigo-600 to-purple-700 text-white">
                             <div className="flex items-center justify-between mb-4">
                                 <div className="flex items-center space-x-2">
                                     <History size={18} />

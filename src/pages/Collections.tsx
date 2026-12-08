@@ -1025,12 +1025,12 @@ const Collections = () => {
     return (
         <>
         <div className="space-y-6 pb-20">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900">Cobranzas</h2>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900">Cobranzas</h2>
                     <p className="text-gray-500 font-medium">Dataset oficial cargado por Excel/CSV. Los pedidos del CRM no suman cobranza.</p>
                 </div>
-                <button onClick={fetchData} className="px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Actualizar</button>
+                <button onClick={fetchData} className="self-start sm:self-auto shrink-0 px-4 py-2 rounded-xl bg-slate-900 text-white font-bold">Actualizar</button>
             </div>
 
             {error && <div className="p-4 bg-red-50 text-red-700 rounded-xl border border-red-100">{error}</div>}
@@ -1038,13 +1038,13 @@ const Collections = () => {
 
             <div className="bg-white border rounded-2xl p-4 space-y-4">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
+                    <div className="min-w-0">
                         <h3 className="font-black text-lg">Carga masiva de cobranzas</h3>
                         <p className="text-sm text-gray-500">
                             Sincronización por snapshot del ERP. Los documentos que sigan viniendo conservan el descargo del vendedor; los que desaparecen se marcan como pagados.
                         </p>
                         {activeBatch && (
-                            <p className="text-xs text-gray-500 mt-1">
+                            <p className="text-xs text-gray-500 mt-1 break-all">
                                 Batch activo: <span className="font-bold">{String(activeBatch.id).slice(0, 8)}</span> • Archivo: {activeBatch.file_name} • Filas: {activeBatch.row_count}
                             </p>
                         )}
@@ -1109,10 +1109,10 @@ const Collections = () => {
                     </div>
                 )}
 
-                <div className="grid md:grid-cols-3 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
                     <div className="p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Documentos</p><p className="text-xl font-black">{totals.docs}</p></div>
                     <div className="p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Saldo total</p><p className="text-xl font-black">${totals.outstanding.toLocaleString('es-CL')}</p></div>
-                    <div className="p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Saldo vencido</p><p className="text-xl font-black text-red-600">${totals.overdue.toLocaleString('es-CL')}</p></div>
+                    <div className="col-span-2 md:col-span-1 p-3 rounded-xl bg-gray-50 border"><p className="text-xs text-gray-500">Saldo vencido</p><p className="text-xl font-black text-red-600">${totals.overdue.toLocaleString('es-CL')}</p></div>
                 </div>
 
             </div>
@@ -1138,7 +1138,7 @@ const Collections = () => {
                             value={searchQuery}
                             onChange={(ev) => setSearchQuery(ev.target.value)}
                             placeholder="Cliente, RUT, factura, vendedor o comentario..."
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         />
                     </div>
                     <div>
@@ -1146,7 +1146,7 @@ const Collections = () => {
                         <select
                             value={searchScope}
                             onChange={(ev) => setSearchScope(ev.target.value as 'all' | 'client' | 'invoice')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="all">Todos los campos</option>
                             <option value="client">Solo cliente</option>
@@ -1162,7 +1162,7 @@ const Collections = () => {
                             <select
                                 value={sellerFilter}
                                 onChange={(ev) => setSellerFilter(ev.target.value)}
-                                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                             >
                                 <option value="all">Todos los vendedores</option>
                                 <option value="__unassigned__">Sin vendedor asignado</option>
@@ -1177,7 +1177,7 @@ const Collections = () => {
                         <select
                             value={activeStatusFilter}
                             onChange={(ev) => setActiveStatusFilter(ev.target.value)}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="all">Todos los estados</option>
                             {activeStatusOptions.map((status) => (
@@ -1190,7 +1190,7 @@ const Collections = () => {
                         <select
                             value={agingFilter}
                             onChange={(ev) => setAgingFilter(ev.target.value as 'all' | 'overdue' | 'upcoming' | 'critical_30' | 'critical_90')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="all">Todas</option>
                             <option value="overdue">Solo vencidas</option>
@@ -1204,7 +1204,7 @@ const Collections = () => {
                         <select
                             value={proofFilter}
                             onChange={(ev) => setProofFilter(ev.target.value as 'all' | 'with_proof' | 'without_proof')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="all">Todos</option>
                             <option value="with_proof">Con comprobante</option>
@@ -1219,7 +1219,7 @@ const Collections = () => {
                         <select
                             value={commentFilter}
                             onChange={(ev) => setCommentFilter(ev.target.value as 'all' | 'with_comment' | 'without_comment')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="all">Todos</option>
                             <option value="with_comment">Con descargo</option>
@@ -1231,7 +1231,7 @@ const Collections = () => {
                         <select
                             value={activeSortField}
                             onChange={(ev) => setActiveSortField(ev.target.value as 'outstanding_amount' | 'amount' | 'due_date' | 'aging_days' | 'client_name' | 'document_number')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="outstanding_amount">Saldo pendiente</option>
                             <option value="amount">Monto documento</option>
@@ -1246,7 +1246,7 @@ const Collections = () => {
                         <select
                             value={activeSortDirection}
                             onChange={(ev) => setActiveSortDirection(ev.target.value as 'asc' | 'desc')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="desc">Descendente</option>
                             <option value="asc">Ascendente</option>
@@ -1257,7 +1257,7 @@ const Collections = () => {
                         <select
                             value={paidSortField}
                             onChange={(ev) => setPaidSortField(ev.target.value as 'amount' | 'paid_detected_at' | 'due_date' | 'client_name' | 'document_number')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="paid_detected_at">Fecha pagado detectado</option>
                             <option value="amount">Monto documento</option>
@@ -1268,7 +1268,7 @@ const Collections = () => {
                     </div>
                 </div>
 
-                <div className="grid md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div className="p-3 rounded-xl bg-gray-50 border">
                         <p className="text-xs text-gray-500">Activos filtrados</p>
                         <p className="text-xl font-black">{filteredRows.length}</p>
@@ -1277,16 +1277,16 @@ const Collections = () => {
                         <p className="text-xs text-gray-500">Histórico filtrado</p>
                         <p className="text-xl font-black">{filteredPaidRows.length}</p>
                     </div>
-                    <div className="p-3 rounded-xl bg-gray-50 border">
+                    <div className="col-span-2 md:col-span-1 p-3 rounded-xl bg-gray-50 border">
                         <p className="text-xs text-gray-500">Saldo activo filtrado</p>
                         <p className="text-xl font-black">${totals.outstanding.toLocaleString('es-CL')}</p>
                     </div>
-                    <div>
+                    <div className="col-span-2 md:col-span-1">
                         <label className="block text-xs font-bold uppercase tracking-[0.2em] text-gray-500 mb-2">Dirección historial</label>
                         <select
                             value={paidSortDirection}
                             onChange={(ev) => setPaidSortDirection(ev.target.value as 'asc' | 'desc')}
-                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                            className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                         >
                             <option value="desc">Descendente</option>
                             <option value="asc">Ascendente</option>
@@ -1302,7 +1302,7 @@ const Collections = () => {
                         <div className="space-y-2 max-h-[220px] overflow-auto">
                             {filteredSummary.map((s) => (
                                 <div key={s.seller_key} className="p-3 rounded-xl border">
-                                    <p className="text-sm font-bold">{s.seller_name || s.seller_email || 'Sin vendedor'}</p>
+                                    <p className="text-sm font-bold break-all">{s.seller_name || s.seller_email || 'Sin vendedor'}</p>
                                     <p className="text-xs text-gray-500">Docs: {Number(s.documents || 0)}</p>
                                     <p className="text-xs text-gray-500">Pendiente: ${Number(s.outstanding_total || 0).toLocaleString('es-CL')}</p>
                                     <p className="text-xs text-red-600">Vencido: ${Number(s.overdue_total || 0).toLocaleString('es-CL')}</p>
@@ -1314,18 +1314,18 @@ const Collections = () => {
 
                     <div className="bg-white border rounded-2xl p-4">
                         <div className="flex items-center justify-between gap-3 mb-3">
-                            <div>
+                            <div className="min-w-0">
                                 <h3 className="font-black">Resumen por cliente</h3>
                                 <p className="text-xs text-gray-500">Deuda consolidada por cliente dentro de cada vendedor.</p>
                             </div>
-                            <span className="text-xs font-bold text-gray-500">{filteredClientSummary.length} cliente(s)</span>
+                            <span className="shrink-0 text-xs font-bold text-gray-500">{filteredClientSummary.length} cliente(s)</span>
                         </div>
                         <div className="space-y-2 max-h-[420px] overflow-auto">
                             {filteredClientSummary.map((item) => (
                                 <div key={item.key} className="p-3 rounded-xl border">
-                                    <p className="text-sm font-bold">{item.client_name}</p>
+                                    <p className="text-sm font-bold break-words">{item.client_name}</p>
                                     <p className="text-[11px] text-gray-500">{item.client_rut}</p>
-                                    <p className="mt-1 text-[11px] text-gray-500">
+                                    <p className="mt-1 text-[11px] text-gray-500 break-all">
                                         {item.seller_name || item.seller_email || 'Sin vendedor'}
                                     </p>
                                     <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
@@ -1366,8 +1366,8 @@ const Collections = () => {
                         {filteredRows.map((r) => (
                             <div key={r.id} className="border rounded-2xl p-4 space-y-3">
                                 <div className="flex items-start justify-between gap-3">
-                                    <div>
-                                        <p className="text-sm font-black text-gray-900">{r.client_name}</p>
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-black text-gray-900 break-words">{r.client_name}</p>
                                         <p className="text-xs text-gray-500">{r.client_rut || '-'}</p>
                                         {canAssignSeller && normalizeRut(r.client_rut) && !existingClientRutSet.has(normalizeRut(r.client_rut)) && (
                                             <p className="mt-1 text-[11px] font-bold text-amber-700">Cliente no existe en CRM</p>
@@ -1379,7 +1379,7 @@ const Collections = () => {
                                 <div className="grid grid-cols-2 gap-3 text-sm">
                                     <div>
                                         <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Documento</p>
-                                        <p className="font-semibold text-gray-800">{r.document_number}</p>
+                                        <p className="font-semibold text-gray-800 break-all">{r.document_number}</p>
                                     </div>
                                     <div>
                                         <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Vence</p>
@@ -1394,13 +1394,13 @@ const Collections = () => {
                                 <div className="space-y-2">
                                     <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Vendedor</p>
                                     {r.seller_name || r.seller_email ? (
-                                        <p className="text-sm text-gray-700">{r.seller_name || r.seller_email}</p>
+                                        <p className="text-sm text-gray-700 break-all">{r.seller_name || r.seller_email}</p>
                                     ) : canAssignSeller ? (
                                         <div className="space-y-2">
                                             <select
                                                 value={sellerAssignments[r.id] || ''}
                                                 onChange={(ev) => setSellerAssignments((prev) => ({ ...prev, [r.id]: ev.target.value }))}
-                                                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm"
+                                                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm"
                                             >
                                                 <option value="">Asignar vendedor...</option>
                                                 {sellerOptions.map((seller) => (
@@ -1431,7 +1431,7 @@ const Collections = () => {
                                                 onChange={(ev) => setCommentDrafts(prev => ({ ...prev, [r.id]: ev.target.value }))}
                                                 placeholder="Cliente ya pagó / paga mañana / próxima semana..."
                                                 rows={3}
-                                                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-sm resize-none"
+                                                className="w-full px-3 py-2 rounded-xl border border-gray-200 text-base sm:text-sm resize-none"
                                             />
                                             <button
                                                 onClick={() => saveSellerComment(r)}
@@ -1461,7 +1461,7 @@ const Collections = () => {
                                         </div>
                                     ) : (
                                         <div className="space-y-2">
-                                            <p className="text-sm text-gray-700">{r.seller_comment || '-'}</p>
+                                            <p className="text-sm text-gray-700 break-words">{r.seller_comment || '-'}</p>
                                             <button
                                                 onClick={() => setProofViewerRow(r)}
                                                 disabled={getRowProofs(r).length === 0}
@@ -1611,13 +1611,13 @@ const Collections = () => {
                         </p>
                     </div>
                     <div className="grid grid-cols-2 gap-3 md:w-auto">
-                        <div className="p-3 rounded-xl bg-gray-50 border min-w-[140px]">
+                        <div className="p-3 rounded-xl bg-gray-50 border min-w-0 md:min-w-[140px]">
                             <p className="text-xs text-gray-500">Documentos pagados</p>
                             <p className="text-xl font-black">{paidTotals.docs}</p>
                         </div>
-                        <div className="p-3 rounded-xl bg-gray-50 border min-w-[160px]">
+                        <div className="p-3 rounded-xl bg-gray-50 border min-w-0 md:min-w-[160px]">
                             <p className="text-xs text-gray-500">Monto histórico</p>
-                            <p className="text-xl font-black text-emerald-700">${paidTotals.amount.toLocaleString('es-CL')}</p>
+                            <p className="text-lg sm:text-xl font-black text-emerald-700 break-all">${paidTotals.amount.toLocaleString('es-CL')}</p>
                         </div>
                     </div>
                 </div>
@@ -1625,14 +1625,14 @@ const Collections = () => {
                 <div className="md:hidden space-y-3 max-h-[420px] overflow-y-auto">
                     {filteredPaidRows.map((r) => (
                         <div key={r.id} className="border rounded-2xl p-4 space-y-3">
-                            <div>
-                                <p className="text-sm font-black text-gray-900">{r.client_name}</p>
+                            <div className="min-w-0">
+                                <p className="text-sm font-black text-gray-900 break-words">{r.client_name}</p>
                                 <p className="text-xs text-gray-500">{r.client_rut || '-'}</p>
                             </div>
                             <div className="grid grid-cols-2 gap-3 text-sm">
                                 <div>
                                     <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Documento</p>
-                                    <p className="font-semibold text-gray-800">{r.document_number}</p>
+                                    <p className="font-semibold text-gray-800 break-all">{r.document_number}</p>
                                 </div>
                                 <div>
                                     <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Vencía</p>
@@ -1644,7 +1644,7 @@ const Collections = () => {
                                 </div>
                                 <div>
                                     <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Vendedor</p>
-                                    <p className="font-semibold text-gray-800">{r.seller_name || r.seller_email || '-'}</p>
+                                    <p className="font-semibold text-gray-800 break-all">{r.seller_name || r.seller_email || '-'}</p>
                                 </div>
                                 <div className="col-span-2">
                                     <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Monto c/IVA</p>
@@ -1653,7 +1653,7 @@ const Collections = () => {
                             </div>
                             <div>
                                 <p className="text-[11px] uppercase tracking-[0.2em] text-gray-400 font-bold">Descargo</p>
-                                <p className="mt-1 text-sm text-gray-700">{r.seller_comment || '-'}</p>
+                                <p className="mt-1 text-sm text-gray-700 break-words">{r.seller_comment || '-'}</p>
                                 <button
                                     onClick={() => setProofViewerRow(r)}
                                     disabled={getRowProofs(r).length === 0}
@@ -1736,24 +1736,24 @@ const Collections = () => {
             onSave={handleCreateClientFromCollection}
         />
         {proofViewerRow && (
-            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm p-4 flex items-center justify-center">
-                <div className="w-full max-w-2xl bg-white rounded-3xl border shadow-2xl overflow-hidden">
-                    <div className="px-6 py-4 border-b flex items-center justify-between gap-4">
-                        <div>
-                            <h3 className="text-lg font-black text-gray-900">Comprobantes de pago</h3>
-                            <p className="text-sm text-gray-500">{proofViewerRow.client_name} • {proofViewerRow.document_number}</p>
+            <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm sm:p-4 flex items-end sm:items-center justify-center">
+                <div className="w-full max-w-2xl bg-white rounded-t-[2rem] sm:rounded-3xl border shadow-2xl overflow-hidden flex flex-col max-h-[92dvh] sm:max-h-none">
+                    <div className="px-5 sm:px-6 py-4 border-b flex items-center justify-between gap-3 sm:gap-4">
+                        <div className="min-w-0">
+                            <h3 className="text-base sm:text-lg font-black text-gray-900">Comprobantes de pago</h3>
+                            <p className="text-sm text-gray-500 break-words">{proofViewerRow.client_name} • {proofViewerRow.document_number}</p>
                         </div>
                         <button
                             onClick={() => setProofViewerRow(null)}
-                            className="px-3 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-700"
+                            className="shrink-0 px-3 py-2 rounded-xl border border-gray-200 text-sm font-bold text-gray-700"
                         >
                             Cerrar
                         </button>
                     </div>
-                    <div className="p-6 space-y-3 max-h-[70vh] overflow-y-auto">
+                    <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6 space-y-3 flex-1 min-h-0 sm:max-h-[70vh] overflow-y-auto overscroll-contain">
                         {getRowProofs(proofViewerRow).map((proof) => (
                             <div key={proof.id || proof.storage_path} className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 p-4 rounded-2xl border">
-                                <div>
+                                <div className="min-w-0">
                                     <p className="font-bold text-gray-900 break-all">{proof.file_name || 'Comprobante'}</p>
                                     <p className="text-xs text-gray-500">
                                         Subido: {formatShortDate(proof.uploaded_at)} {proof.uploaded_at ? new Date(proof.uploaded_at).toLocaleTimeString('es-CL', { hour: '2-digit', minute: '2-digit' }) : ''}

@@ -389,17 +389,17 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
     };
 
     return (
-        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={handleClose}>
+        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={handleClose}>
             <div
-                className="bg-white w-full max-w-md max-h-[92vh] rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col"
+                className="bg-white w-full sm:max-w-md max-h-[92dvh] rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 flex flex-col"
                 onClick={(event) => event.stopPropagation()}
             >
-                <div className="flex justify-between items-center px-8 py-6 border-b border-gray-100 bg-white">
-                    <h3 className="text-2xl font-black text-gray-900">{isEditMode ? 'Editar Reunión' : 'Asignar Reunión'}</h3>
+                <div className="flex justify-between items-center gap-3 px-5 sm:px-8 py-4 sm:py-6 border-b border-gray-100 bg-white">
+                    <h3 className="text-xl sm:text-2xl font-black text-gray-900 min-w-0">{isEditMode ? 'Editar Reunión' : 'Asignar Reunión'}</h3>
                     <button onClick={handleClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors"><X size={24} /></button>
                 </div>
 
-                <div className="flex-1 overflow-y-auto px-8 py-6 space-y-5">
+                <div className="flex-1 overflow-y-auto overscroll-contain px-5 sm:px-8 py-5 sm:py-6 space-y-5">
 
                     {/* Assignee Selector */}
                     {!isEditMode && (
@@ -429,8 +429,8 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
                                                 onClick={() => toggleAssignee(seller.id)}
                                                 className={`w-full flex items-center justify-between px-4 py-3 text-left transition-colors ${isSelected && !inviteAll ? 'bg-white text-indigo-700' : 'text-gray-700 hover:bg-white/70'} ${inviteAll ? 'opacity-60' : ''}`}
                                             >
-                                                <span>
-                                                    <span className="block font-bold">{seller.full_name || seller.email}</span>
+                                                <span className="min-w-0">
+                                                    <span className="block font-bold break-words">{seller.full_name || seller.email}</span>
                                                     <span className="block text-[11px] font-semibold uppercase tracking-wide text-gray-400">
                                                         {roleLabel(seller.role)}
                                                     </span>
@@ -531,7 +531,7 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
                     </div>
                 </div>
 
-                <div className="border-t border-gray-100 px-8 py-4 flex gap-4 bg-white">
+                <div className="border-t border-gray-100 px-5 sm:px-8 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 flex flex-col-reverse gap-2 sm:flex-row sm:gap-4 bg-white">
                     <button
                         onClick={handleClose}
                         className="flex-1 py-4 font-bold text-gray-400 hover:text-gray-600 transition-colors"

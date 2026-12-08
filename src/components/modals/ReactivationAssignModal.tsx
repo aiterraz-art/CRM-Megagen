@@ -73,12 +73,12 @@ const ReactivationAssignModal = ({ isOpen, candidates, sellers, onClose, onAssig
     };
 
     return (
-        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white w-full max-w-2xl rounded-[2.5rem] p-8 shadow-2xl max-h-[90vh] overflow-y-auto">
-                <div className="flex items-start justify-between mb-6">
-                    <div>
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain">
+                <div className="flex items-start justify-between gap-3 mb-6">
+                    <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Repartir casos</p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-1 break-words">
                             {candidates.length} cliente(s) seleccionado(s)
                         </h3>
                         <p className="text-sm font-bold text-indigo-600 mt-1">

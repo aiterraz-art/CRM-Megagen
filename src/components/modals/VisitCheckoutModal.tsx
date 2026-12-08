@@ -171,14 +171,14 @@ const VisitCheckoutModal: React.FC<VisitCheckoutModalProps> = ({
     if (!effectiveOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl animate-in slide-in-from-bottom-10 duration-300">
-                <h3 className="text-2xl font-black text-gray-900 mb-2">{isVirtual ? 'Finalizar Gestión Virtual' : 'Finalizar Visita'}</h3>
-                <p className="text-gray-400 font-bold text-sm mb-6 uppercase tracking-wider">
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-[2.5rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl animate-in slide-in-from-bottom-10 duration-300 flex flex-col max-h-[92dvh] sm:block sm:max-h-none">
+                <h3 className="text-xl sm:text-2xl font-black text-gray-900 mb-2">{isVirtual ? 'Finalizar Gestión Virtual' : 'Finalizar Visita'}</h3>
+                <p className="text-gray-400 font-bold text-sm mb-4 sm:mb-6 uppercase tracking-wider">
                     {isVirtual ? `${getVirtualChannelLabel(virtualChannel)} · registra el resultado` : 'Registra la gestión realizada'}
                 </p>
 
-                <div className="space-y-4 max-h-[70vh] overflow-y-auto">
+                <div className="space-y-4 flex-1 min-h-0 overflow-y-auto overscroll-contain sm:max-h-[70vh]">
                     {isVirtual && (
                         <div>
                             <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 ml-1">Resultado <span className="text-red-500">*</span></label>

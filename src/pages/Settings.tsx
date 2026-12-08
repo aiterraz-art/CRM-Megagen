@@ -749,75 +749,236 @@ const Settings: React.FC = () => {
         return matchesSearch && (showDisabledUsers || !isDisabled);
     });
 
+    const editSelectClass = 'bg-gray-50 border-none text-gray-900 text-base md:text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 block w-full p-3 font-bold shadow-sm';
+
+    const renderRoleBadge = (user: Profile) => (
+        <span className={`inline-block px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm ${normalizeRole(user.role) === 'admin' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{normalizeRole(user.role) || 'Sin Rol'}</span>
+    );
+
+    const renderStatusBadge = (user: Profile) => (
+        <div className="flex items-center gap-2">
+            <div className={`h-2 w-2 rounded-full ${user.status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`}></div>
+            <span className={`font-black text-[10px] uppercase tracking-widest ${user.status === 'active' ? 'text-emerald-700' : 'text-rose-700'}`}>{user.status || 'Pendiente'}</span>
+        </div>
+    );
+
+    const renderRoleSelect = () => (
+        <select value={tempRole} onChange={(e) => setTempRole(e.target.value)} className={editSelectClass}>
+            {roles.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
+        </select>
+    );
+
+    const renderStatusSelect = () => (
+        <select value={tempStatus} onChange={(e) => setTempStatus(e.target.value)} className={editSelectClass}>
+            <option value="pending">Pendiente</option>
+            <option value="active">Activo</option>
+            <option value="disabled">Deshabilitado</option>
+            <option value="suspended">Suspendido (Legacy)</option>
+        </select>
+    );
+
+    const renderSupervisorSelect = (user: Profile) => (
+        <select
+            value={tempSupervisor || ''}
+            onChange={(e) => setTempSupervisor(e.target.value || null)}
+            className={editSelectClass}
+        >
+            <option value="">Sin Supervisor</option>
+            {users.filter(u => u.id !== user.id && (u.role === 'jefe' || normalizeRole(u.role) === 'admin')).map(u => (
+                <option key={u.id} value={u.id}>{u.full_name || u.email}</option>
+            ))}
+        </select>
+    );
+
+    const getSupervisorLabel = (user: Profile) => {
+        const supervisor = users.find(u => u.id === user.supervisor_id);
+        return supervisor?.full_name || supervisor?.email || '-';
+    };
+
+    // En móvil (asButtons) las acciones se muestran como botones táctiles en grilla;
+    // en escritorio como enlaces compactos dentro de la fila de la tabla.
+    const renderUserActionButtons = (user: Profile, asButtons: boolean) => {
+        const base = asButtons
+            ? 'flex items-center justify-center gap-1.5 rounded-xl py-3 disabled:cursor-not-allowed disabled:opacity-30'
+            : 'flex items-center gap-1.5 disabled:cursor-not-allowed disabled:opacity-30';
+        return (
+            <>
+                <button
+                    onClick={(e) => {
+                        e.stopPropagation();
+                        setEditingId(user.id);
+                        setTempRole(normalizeRole(user.role) || 'seller');
+                        setTempStatus(user.status || 'active');
+                        setTempSupervisor(user.supervisor_id || null);
+                    }}
+                    disabled={user.email === ownerEmail}
+                    className={`${base} text-indigo-600 hover:text-indigo-800 ${asButtons ? 'bg-indigo-50' : 'order-last'}`}
+                >
+                    <Edit size={14} />
+                    <span className="text-[10px] font-black uppercase tracking-widest">Editar</span>
+                </button>
+                {canAccessPermissionMatrix && (
+                    <button
+                        type="button"
+                        onClick={() => setPermissionsUser(user)}
+                        className={`${base} text-indigo-600 hover:text-indigo-800 ${asButtons ? 'bg-indigo-50' : ''}`}
+                        title="Dar o quitar permisos puntuales a esta persona"
+                    >
+                        <Shield size={15} />
+                        <span className="text-[10px] font-black uppercase tracking-widest">Permisos</span>
+                    </button>
+                )}
+                <button
+                    type="button"
+                    onClick={() => void handleDisableUser(user.id, user.email || '')}
+                    disabled={user.email === ownerEmail || user.id === profile?.id || ['disabled', 'suspended'].includes((user.status || '').toLowerCase())}
+                    className={`${base} text-amber-600 hover:text-amber-800 ${asButtons ? 'bg-amber-50' : ''}`}
+                    title="Deshabilitar usuario y ocultarlo de los listados"
+                >
+                    <Ban size={15} />
+                    <span className="text-[10px] font-black uppercase tracking-widest">Deshabilitar</span>
+                </button>
+                <button
+                    type="button"
+                    onClick={() => void handleDeleteUser(user)}
+                    disabled={user.email === ownerEmail || user.id === profile?.id || deletingUserId === user.id}
+                    className={`${base} text-rose-600 hover:text-rose-800 ${asButtons ? 'bg-rose-50' : ''}`}
+                    title="Eliminar usuario permanentemente"
+                >
+                    <Trash2 size={15} />
+                    <span className="text-[10px] font-black uppercase tracking-widest">{deletingUserId === user.id ? 'Eliminando...' : 'Eliminar'}</span>
+                </button>
+            </>
+        );
+    };
+
     return (
-        <div className="w-full mx-auto space-y-8 pb-20">
-            <div className="flex justify-between items-end">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900 tracking-tight">Configuración Global</h2>
-                    <p className="text-gray-400 font-medium mt-1 text-lg">
+        <div className="w-full mx-auto space-y-6 sm:space-y-8 pb-20">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">Configuración Global</h2>
+                    <p className="text-gray-400 font-medium mt-1 text-sm sm:text-lg">
                         {canAccessUserAdmin
                             ? 'Control maestro de accesos y permisos'
                             : 'Integraciones operativas para correo, Google y órdenes de compra'}
                     </p>
                 </div>
-                <div className="flex bg-gray-100 p-1.5 rounded-2xl">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div className="flex bg-gray-100 p-1.5 rounded-2xl overflow-x-auto no-scrollbar">
+                        {canAccessUserAdmin && (
+                            <button onClick={() => setActiveTab('users')} className={`shrink-0 flex-1 sm:flex-none px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition-all ${activeTab === 'users' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Usuarios</button>
+                        )}
+                        {canAccessPermissionMatrix && (
+                            <button onClick={() => setActiveTab('permissions')} className={`shrink-0 flex-1 sm:flex-none px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition-all ${activeTab === 'permissions' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Roles</button>
+                        )}
+                        {canAccessIntegrations && (
+                            <button onClick={() => setActiveTab('integrations')} className={`shrink-0 flex-1 sm:flex-none px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition-all ${activeTab === 'integrations' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Integraciones</button>
+                        )}
+                        {canAccessClientFollowupSettings && (
+                            <button onClick={() => setActiveTab('clients')} className={`shrink-0 flex-1 sm:flex-none px-4 sm:px-6 py-2.5 rounded-xl text-sm sm:text-base font-bold whitespace-nowrap transition-all ${activeTab === 'clients' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Flujo Venta</button>
+                        )}
+                    </div>
                     {canAccessUserAdmin && (
-                        <button onClick={() => setActiveTab('users')} className={`px-6 py-2.5 rounded-xl font-bold transition-all ${activeTab === 'users' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Usuarios</button>
-                    )}
-                    {canAccessPermissionMatrix && (
-                        <button onClick={() => setActiveTab('permissions')} className={`px-6 py-2.5 rounded-xl font-bold transition-all ${activeTab === 'permissions' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Roles</button>
-                    )}
-                    {canAccessIntegrations && (
-                        <button onClick={() => setActiveTab('integrations')} className={`px-6 py-2.5 rounded-xl font-bold transition-all ${activeTab === 'integrations' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Integraciones</button>
-                    )}
-                    {canAccessClientFollowupSettings && (
-                        <button onClick={() => setActiveTab('clients')} className={`px-6 py-2.5 rounded-xl font-bold transition-all ${activeTab === 'clients' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400 hover:text-gray-600'}`}>Flujo Venta</button>
-                    )}
-                    {canAccessUserAdmin && (
-                        <button
-                            onClick={() => {
-                                setInviteMode('additional_seller');
-                                setIsInviteModalOpen(true);
-                            }}
-                            className="ml-4 px-6 py-2.5 bg-indigo-600 text-white rounded-xl font-bold hover:bg-indigo-700 transition-all shadow-lg flex items-center gap-2"
-                        >
-                            <User size={16} /> Vendedor Adicional
-                        </button>
-                    )}
-                    {canAccessUserAdmin && (
-                        <button
-                            onClick={() => {
-                                setInviteMode('user');
-                                setIsInviteModalOpen(true);
-                            }}
-                            className="ml-4 px-6 py-2.5 bg-gray-900 text-white rounded-xl font-bold hover:bg-black transition-all shadow-lg flex items-center gap-2"
-                        >
-                            <User size={16} /> Invitar
-                        </button>
+                        <div className="grid grid-cols-2 gap-3 sm:flex">
+                            <button
+                                onClick={() => {
+                                    setInviteMode('additional_seller');
+                                    setIsInviteModalOpen(true);
+                                }}
+                                className="px-4 sm:px-6 py-3 sm:py-2.5 bg-indigo-600 text-white rounded-xl text-sm sm:text-base font-bold hover:bg-indigo-700 transition-all shadow-lg flex items-center justify-center gap-2 whitespace-nowrap"
+                            >
+                                <User size={16} /> <span className="sm:hidden">Vendedor</span><span className="hidden sm:inline">Vendedor Adicional</span>
+                            </button>
+                            <button
+                                onClick={() => {
+                                    setInviteMode('user');
+                                    setIsInviteModalOpen(true);
+                                }}
+                                className="px-4 sm:px-6 py-3 sm:py-2.5 bg-gray-900 text-white rounded-xl text-sm sm:text-base font-bold hover:bg-black transition-all shadow-lg flex items-center justify-center gap-2 whitespace-nowrap"
+                            >
+                                <User size={16} /> Invitar
+                            </button>
+                        </div>
                     )}
                 </div>
             </div>
 
             {activeTab === 'users' && canAccessUserAdmin ? (
-                <div className="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden">
-                    <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-white/50 backdrop-blur-md sticky top-0 z-20">
-                        <h3 className="text-2xl font-black text-gray-800 flex items-center gap-3"><User className="text-indigo-600" /> Miembros del Equipo</h3>
-                        <div className="flex items-center gap-3">
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden">
+                    <div className="p-4 sm:p-8 border-b border-gray-100 flex flex-col gap-4 lg:flex-row lg:justify-between lg:items-center bg-white/50 backdrop-blur-md">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3"><User className="text-indigo-600" /> Miembros del Equipo</h3>
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
                             <button
                                 type="button"
                                 onClick={() => setShowDisabledUsers((current) => !current)}
-                                className={`rounded-xl px-4 py-3 text-[10px] font-black uppercase tracking-widest transition-colors ${showDisabledUsers ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                                className={`rounded-xl px-4 py-3 text-[10px] font-black uppercase tracking-widest whitespace-nowrap transition-colors ${showDisabledUsers ? 'bg-amber-100 text-amber-800' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
                             >
                                 {showDisabledUsers ? 'Ocultar deshabilitados' : 'Ver deshabilitados'}
                             </button>
-                            <div className="relative w-96">
+                            <div className="relative w-full sm:w-80 lg:w-96">
                                 <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
-                                <input type="text" placeholder="Buscar por email o nombre..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 bg-gray-50 border-none rounded-xl font-medium focus:ring-2 focus:ring-indigo-500 shadow-inner" />
+                                <input type="text" placeholder="Buscar por email o nombre..." value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} className="w-full pl-12 pr-4 py-3 bg-gray-50 border-none rounded-xl text-base sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 shadow-inner" />
                             </div>
                         </div>
                     </div>
 
-                    <div className="overflow-x-auto">
+                    {/* Vista móvil: tarjetas */}
+                    <div className="md:hidden divide-y divide-gray-100">
+                        {loading ? (
+                            <p className="p-10 text-center text-gray-400 font-bold uppercase tracking-widest animate-pulse">Sincronizando...</p>
+                        ) : filteredUsers.length === 0 ? (
+                            <p className="p-10 text-center text-gray-400 font-bold">Sin resultados.</p>
+                        ) : (
+                            filteredUsers.map(user => (
+                                <div key={user.id} className="p-4 space-y-4">
+                                    <div className="flex items-start gap-3">
+                                        <div className="h-11 w-11 shrink-0 rounded-2xl bg-indigo-100 flex items-center justify-center text-indigo-700 font-black text-lg shadow-inner">{user.email?.charAt(0).toUpperCase()}</div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-black text-gray-900 leading-tight break-all">{user.email}</p>
+                                            <p className="text-xs text-gray-400 font-bold mt-0.5 truncate">{user.full_name || 'Nombre no definido'}</p>
+                                            {editingId !== user.id && (
+                                                <div className="mt-2 flex flex-wrap items-center gap-2">
+                                                    {renderRoleBadge(user)}
+                                                    {renderStatusBadge(user)}
+                                                </div>
+                                            )}
+                                        </div>
+                                    </div>
+                                    {editingId === user.id ? (
+                                        <div className="space-y-3">
+                                            <label className="block">
+                                                <span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-gray-400">Rol</span>
+                                                {renderRoleSelect()}
+                                            </label>
+                                            <label className="block">
+                                                <span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-gray-400">Estado</span>
+                                                {renderStatusSelect()}
+                                            </label>
+                                            <label className="block">
+                                                <span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-gray-400">Supervisor / Jefe</span>
+                                                {renderSupervisorSelect(user)}
+                                            </label>
+                                            <div className="grid grid-cols-2 gap-3 pt-1">
+                                                <button onClick={() => setEditingId(null)} className="py-3 rounded-xl bg-gray-100 text-gray-500 font-black text-[10px] uppercase tracking-widest">Cancelar</button>
+                                                <button onClick={() => handleSave(user.id)} className="py-3 bg-indigo-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 active:scale-95 transition-all"><Save size={14} /> Guardar</button>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <>
+                                            <p className="text-xs font-bold text-gray-500">
+                                                <span className="text-gray-400">Supervisor: </span>{getSupervisorLabel(user)}
+                                            </p>
+                                            <div className="grid grid-cols-2 gap-2">
+                                                {renderUserActionButtons(user, true)}
+                                            </div>
+                                        </>
+                                    )}
+                                </div>
+                            ))
+                        )}
+                    </div>
+
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full">
                             <thead className="bg-gray-50/50">
                                 <tr>
@@ -846,45 +1007,14 @@ const Settings: React.FC = () => {
                                                 </div>
                                             </td>
                                             <td className="px-8 py-6">
-                                                {editingId === user.id ? (
-                                                    <select value={tempRole} onChange={(e) => setTempRole(e.target.value)} className="bg-gray-50 border-none text-gray-900 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 block w-full p-3 font-bold shadow-sm">
-                                                        {roles.map(r => <option key={r} value={r}>{r.charAt(0).toUpperCase() + r.slice(1)}</option>)}
-                                                    </select>
-                                                ) : (
-                                                    <span className={`px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest shadow-sm ${normalizeRole(user.role) === 'admin' ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{normalizeRole(user.role) || 'Sin Rol'}</span>
-                                                )}
+                                                {editingId === user.id ? renderRoleSelect() : renderRoleBadge(user)}
                                             </td>
                                             <td className="px-8 py-6">
-                                                {editingId === user.id ? (
-                                                    <select value={tempStatus} onChange={(e) => setTempStatus(e.target.value)} className="bg-gray-50 border-none text-gray-900 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 block w-full p-3 font-bold shadow-sm">
-                                                        <option value="pending">Pendiente</option>
-                                                        <option value="active">Activo</option>
-                                                        <option value="disabled">Deshabilitado</option>
-                                                        <option value="suspended">Suspendido (Legacy)</option>
-                                                    </select>
-                                                ) : (
-                                                    <div className="flex items-center gap-2">
-                                                        <div className={`h-2 w-2 rounded-full ${user.status === 'active' ? 'bg-emerald-500 animate-pulse' : 'bg-rose-500'}`}></div>
-                                                        <span className={`font-black text-[10px] uppercase tracking-widest ${user.status === 'active' ? 'text-emerald-700' : 'text-rose-700'}`}>{user.status || 'Pendiente'}</span>
-                                                    </div>
-                                                )}
+                                                {editingId === user.id ? renderStatusSelect() : renderStatusBadge(user)}
                                             </td>
                                             <td className="px-8 py-6">
-                                                {editingId === user.id ? (
-                                                    <select
-                                                        value={tempSupervisor || ''}
-                                                        onChange={(e) => setTempSupervisor(e.target.value || null)}
-                                                        className="bg-gray-50 border-none text-gray-900 text-sm rounded-xl focus:ring-2 focus:ring-indigo-500 block w-full p-3 font-bold shadow-sm"
-                                                    >
-                                                        <option value="">Sin Supervisor</option>
-                                                        {users.filter(u => u.id !== user.id && (u.role === 'jefe' || normalizeRole(u.role) === 'admin')).map(u => (
-                                                            <option key={u.id} value={u.id}>{u.full_name || u.email}</option>
-                                                        ))}
-                                                    </select>
-                                                ) : (
-                                                    <span className="text-xs font-bold text-gray-500">
-                                                        {users.find(u => u.id === user.supervisor_id)?.full_name || users.find(u => u.id === user.supervisor_id)?.email || '-'}
-                                                    </span>
+                                                {editingId === user.id ? renderSupervisorSelect(user) : (
+                                                    <span className="text-xs font-bold text-gray-500">{getSupervisorLabel(user)}</span>
                                                 )}
                                             </td>
                                             <td className="px-8 py-6 text-right">
@@ -894,51 +1024,8 @@ const Settings: React.FC = () => {
                                                         <button onClick={() => handleSave(user.id)} className="px-6 py-2 bg-indigo-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 flex items-center gap-2 hover:bg-indigo-700 active:scale-95 transition-all"><Save size={14} /> Guardar</button>
                                                     </div>
                                                 ) : (
-                                                    <div className="flex justify-end items-center gap-4">
-                                                        {canAccessPermissionMatrix && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setPermissionsUser(user)}
-                                                                className="flex items-center gap-1.5 text-indigo-600 hover:text-indigo-800"
-                                                                title="Dar o quitar permisos puntuales a esta persona"
-                                                            >
-                                                                <Shield size={15} />
-                                                                <span className="text-[10px] font-black uppercase tracking-widest">Permisos</span>
-                                                            </button>
-                                                        )}
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => void handleDisableUser(user.id, user.email || '')}
-                                                            disabled={user.email === ownerEmail || user.id === profile?.id || ['disabled', 'suspended'].includes((user.status || '').toLowerCase())}
-                                                            className="flex items-center gap-1.5 text-amber-600 hover:text-amber-800 disabled:cursor-not-allowed disabled:opacity-30"
-                                                            title="Deshabilitar usuario y ocultarlo de los listados"
-                                                        >
-                                                            <Ban size={15} />
-                                                            <span className="text-[10px] font-black uppercase tracking-widest">Deshabilitar</span>
-                                                        </button>
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => void handleDeleteUser(user)}
-                                                            disabled={user.email === ownerEmail || user.id === profile?.id || deletingUserId === user.id}
-                                                            className="flex items-center gap-1.5 text-rose-600 hover:text-rose-800 disabled:cursor-not-allowed disabled:opacity-30"
-                                                            title="Eliminar usuario permanentemente"
-                                                        >
-                                                            <Trash2 size={15} />
-                                                            <span className="text-[10px] font-black uppercase tracking-widest">{deletingUserId === user.id ? 'Eliminando...' : 'Eliminar'}</span>
-                                                        </button>
-                                                        <button
-                                                            onClick={(e) => {
-                                                                e.stopPropagation();
-                                                                setEditingId(user.id);
-                                                                setTempRole(normalizeRole(user.role) || 'seller');
-                                                                setTempStatus(user.status || 'active');
-                                                                setTempSupervisor(user.supervisor_id || null);
-                                                            }}
-                                                            disabled={user.email === ownerEmail}
-                                                            className="text-indigo-600 hover:text-indigo-800 font-black text-[10px] uppercase tracking-widest group-hover:translate-x-[-4px] transition-all flex items-center gap-2 disabled:opacity-20"
-                                                        >
-                                                            <Edit size={14} /> Editar
-                                                        </button>
+                                                    <div className="flex flex-wrap justify-end items-center gap-x-4 gap-y-2">
+                                                        {renderUserActionButtons(user, false)}
                                                     </div>
                                                 )}
                                             </td>
@@ -952,25 +1039,25 @@ const Settings: React.FC = () => {
                     {/* Pending Invitations Section */}
                     {pendingInvites.length > 0 && (
                         <div className="border-t border-gray-100">
-                            <div className="p-8 bg-orange-50/30">
-                                <h3 className="text-xl font-black text-gray-800 flex items-center gap-3 mb-6">
+                            <div className="p-4 sm:p-8 bg-orange-50/30">
+                                <h3 className="text-lg sm:text-xl font-black text-gray-800 flex items-center gap-3 mb-6">
                                     <span className="bg-orange-100 text-orange-600 p-2 rounded-lg"><User size={20} /></span>
                                     Invitaciones Pendientes
                                     <span className="text-xs bg-orange-200 text-orange-800 px-2 py-1 rounded-md font-bold">{pendingInvites.length}</span>
                                 </h3>
                                 <div className="space-y-3">
                                     {pendingInvites.map((invite: any) => (
-                                        <div key={invite.email} className="flex items-center justify-between bg-white p-4 rounded-2xl border border-orange-100 shadow-sm">
-                                            <div className="flex items-center gap-4">
-                                                <div className="h-10 w-10 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold">
+                                        <div key={invite.email} className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between bg-white p-4 rounded-2xl border border-orange-100 shadow-sm">
+                                            <div className="flex items-center gap-4 min-w-0">
+                                                <div className="h-10 w-10 shrink-0 rounded-full bg-orange-100 flex items-center justify-center text-orange-600 font-bold">
                                                     {invite.email[0].toUpperCase()}
                                                 </div>
-                                                <div>
-                                                    <p className="font-bold text-gray-900">{invite.email}</p>
+                                                <div className="min-w-0">
+                                                    <p className="font-bold text-gray-900 break-all">{invite.email}</p>
                                                     <p className="text-xs text-orange-400 font-medium">Esperando registro (Rol: {invite.role})</p>
                                                 </div>
                                             </div>
-                                            <div className="flex items-center gap-2">
+                                            <div className="flex items-center justify-end gap-2">
                                                 <button
                                                     onClick={() => handleResendInvite({
                                                         email: invite.email,
@@ -1003,10 +1090,10 @@ const Settings: React.FC = () => {
                     )}
 
                     <div className="border-t border-gray-100">
-                        <div className="p-8 bg-indigo-50/30">
+                        <div className="p-4 sm:p-8 bg-indigo-50/30">
                             <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between mb-6">
                                 <div>
-                                    <h3 className="text-xl font-black text-gray-800 flex items-center gap-3">
+                                    <h3 className="text-lg sm:text-xl font-black text-gray-800 flex items-center gap-3">
                                         <span className="bg-indigo-100 text-indigo-600 p-2 rounded-lg"><User size={20} /></span>
                                         Vendedores Adicionales
                                     </h3>
@@ -1037,11 +1124,11 @@ const Settings: React.FC = () => {
                                 <div className="space-y-3">
                                     {quotationSellers.map((seller) => (
                                         <div key={seller.id} className="flex flex-col gap-4 rounded-2xl border border-indigo-100 bg-white p-4 shadow-sm md:flex-row md:items-center md:justify-between">
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="font-black text-gray-900">{seller.name}</p>
-                                                <p className="text-xs font-medium text-gray-500">{seller.email || 'Sin correo registrado'}</p>
+                                                <p className="text-xs font-medium text-gray-500 break-all">{seller.email || 'Sin correo registrado'}</p>
                                             </div>
-                                            <div className="flex items-center gap-3">
+                                            <div className="flex items-center justify-between gap-3 md:justify-end">
                                                 <span className={`rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest ${seller.active ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-500'}`}>
                                                     {seller.active ? 'Activo' : 'Inactivo'}
                                                 </span>
@@ -1069,28 +1156,29 @@ const Settings: React.FC = () => {
                     </div>
                 </div>
             ) : activeTab === 'permissions' && canAccessPermissionMatrix ? (
-                <div className="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden">
-                    <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-gray-50/30">
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden">
+                    <div className="p-4 sm:p-8 border-b border-gray-100 flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-center bg-gray-50/30">
                         <div>
-                            <h3 className="text-2xl font-black text-gray-800 flex items-center gap-3"><Shield className="text-indigo-600" /> Matriz de Permisos</h3>
+                            <h3 className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3"><Shield className="text-indigo-600" /> Matriz de Permisos</h3>
                             <p className="text-sm text-gray-400 font-bold mt-1 uppercase tracking-wider">Configura qué puede hacer cada perfil</p>
                         </div>
                         <button
                             onClick={handleSaveRolePermissions}
                             disabled={savingPerms}
-                            className={`px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center gap-2 transition-all ${savingPerms ? 'bg-gray-200 text-gray-400' : 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'}`}
+                            className={`px-8 py-4 rounded-2xl font-black text-xs uppercase tracking-widest shadow-xl flex items-center justify-center gap-2 transition-all ${savingPerms ? 'bg-gray-200 text-gray-400' : 'bg-indigo-600 text-white hover:bg-indigo-700 active:scale-95'}`}
                         >
                             {savingPerms ? 'Sincronizando...' : <><Save size={16} /> Aplicar Cambios</>}
                         </button>
                     </div>
 
-                    <div className="overflow-x-auto p-4">
-                        <table className="w-full border-separate border-spacing-2">
+                    <p className="px-4 pt-3 text-[11px] font-bold text-gray-400 md:hidden">Desliza horizontalmente para ver todos los roles →</p>
+                    <div className="overflow-x-auto p-2 sm:p-4">
+                        <table className="w-full border-separate border-spacing-1 sm:border-spacing-2">
                             <thead>
                                 <tr>
-                                    <th className="p-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest bg-gray-50 rounded-xl">Módulo / Capacidad</th>
+                                    <th className="sticky left-0 z-10 p-3 sm:p-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest bg-gray-50 rounded-xl min-w-[150px]">Módulo / Capacidad</th>
                                     {roles.map(role => (
-                                        <th key={role} className="p-4 text-center text-[10px] font-black uppercase tracking-widest bg-gray-50 rounded-xl min-w-[120px]">
+                                        <th key={role} className="p-2 sm:p-4 text-center text-[10px] font-black uppercase tracking-widest bg-gray-50 rounded-xl min-w-[72px] sm:min-w-[120px]">
                                             <span className={role === 'admin' ? 'text-indigo-600' : 'text-gray-600'}>
                                                 {role === 'admin' ? 'Admin (Fijo)' : role}
                                             </span>
@@ -1102,22 +1190,22 @@ const Settings: React.FC = () => {
                                 {PERMISSION_MODULES.map(module => (
                                     <React.Fragment key={module.id}>
                                     <tr>
-                                        <td colSpan={roles.length + 1} className="px-6 pt-8 pb-2 text-xs font-black uppercase tracking-[0.2em] text-indigo-600">{module.label}</td>
+                                        <td colSpan={roles.length + 1} className="px-3 sm:px-6 pt-6 sm:pt-8 pb-2 text-xs font-black uppercase tracking-[0.2em] text-indigo-600">{module.label}</td>
                                     </tr>
                                 {permissionList.filter(perm => perm.module === module.id).map(perm => (
                                     <tr key={perm.key} className="group hover:bg-gray-50/50 transition-colors">
-                                        <td className="p-6">
-                                            <p className="font-black text-gray-800 text-sm leading-none">{perm.label}</p>
+                                        <td className="sticky left-0 z-10 bg-white p-3 sm:p-6 min-w-[150px]">
+                                            <p className="font-black text-gray-800 text-sm leading-tight sm:leading-none">{perm.label}</p>
                                             <p className="text-[10px] text-gray-400 font-bold mt-1.5 leading-tight">{perm.desc}</p>
                                         </td>
                                         {roles.map(role => {
                                             const isActive = role === 'admin' || (rolePerms[role] || []).includes(perm.key);
                                             return (
-                                                <td key={role} className="p-4 text-center">
+                                                <td key={role} className="p-1 sm:p-4 text-center">
                                                     <button
                                                         onClick={() => handleTogglePermission(role, perm.key)}
                                                         disabled={role === 'admin'}
-                                                        className={`w-12 h-12 rounded-2xl flex items-center justify-center transition-all ${isActive
+                                                        className={`mx-auto w-10 h-10 sm:w-12 sm:h-12 rounded-xl sm:rounded-2xl flex items-center justify-center transition-all ${isActive
                                                             ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-100 scale-105'
                                                             : 'bg-gray-100 text-gray-300 hover:bg-gray-200'
                                                             } ${role === 'admin' ? 'cursor-default opacity-80' : ''}`}
@@ -1136,16 +1224,16 @@ const Settings: React.FC = () => {
                     </div>
                 </div>
             ) : activeTab === 'clients' && canAccessClientFollowupSettings ? (
-                <div className="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden">
-                    <div className="p-8 border-b border-gray-100">
-                        <h3 className="text-2xl font-black text-gray-800 flex items-center gap-3"><AlertTriangle className="text-indigo-600" /> Flujo de Venta</h3>
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden">
+                    <div className="p-4 sm:p-8 border-b border-gray-100">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3"><AlertTriangle className="text-indigo-600" /> Flujo de Venta</h3>
                         <p className="mt-2 text-sm font-medium text-gray-500">
                             Define cuándo una cotización se pierde automáticamente y cuándo un prospecto o cliente activo pasa a riesgoso o crítico por falta de gestión comercial.
                             La actividad considera visitas, cotizaciones, pedidos, llamadas, WhatsApp y correos.
                         </p>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-8 p-8 lg:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-4 sm:gap-8 p-4 sm:p-8 lg:grid-cols-3">
                         <div className="space-y-4 rounded-3xl border border-rose-100 bg-rose-50/60 p-6">
                             <h4 className="text-lg font-black text-rose-900">Cotizaciones</h4>
                             <div>
@@ -1233,11 +1321,11 @@ const Settings: React.FC = () => {
                         </div>
                     </div>
 
-                    <div className="flex justify-end border-t border-gray-100 p-8">
+                    <div className="flex justify-end border-t border-gray-100 p-4 sm:p-8">
                         <button
                             onClick={() => void handleSaveClientFollowupSettings()}
                             disabled={savingClientFollowupSettings || loadingClientFollowupSettings}
-                            className="rounded-2xl bg-indigo-600 px-6 py-3 font-black text-white shadow-lg shadow-indigo-100 disabled:opacity-60"
+                            className="w-full sm:w-auto rounded-2xl bg-indigo-600 px-6 py-3 font-black text-white shadow-lg shadow-indigo-100 disabled:opacity-60"
                         >
                             {savingClientFollowupSettings ? 'Guardando...' : 'Guardar configuración'}
                         </button>
@@ -1245,17 +1333,17 @@ const Settings: React.FC = () => {
                 </div>
             ) : (
                 // NEW: Integrations Tab
-                <div className="bg-white rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden p-8 space-y-8">
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] shadow-xl border border-gray-100 overflow-hidden p-4 sm:p-8 space-y-6 sm:space-y-8">
                     <div>
-                        <h3 className="text-2xl font-black text-gray-800 flex items-center gap-3">Integraciones & Diagnóstico</h3>
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-800 flex items-center gap-3">Integraciones & Diagnóstico</h3>
                         <p className="text-sm text-gray-400 font-bold mt-1 uppercase tracking-wider">Verifica el estado de tus conexiones externas</p>
                     </div>
 
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                         {/* Google Workspace Card */}
-                        <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-8 shadow-sm hover:shadow-md transition-shadow min-w-0">
                             <div className="flex items-center gap-4 mb-6">
-                                <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center font-bold text-2xl">
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center font-bold text-2xl">
                                     G
                                 </div>
                                 <div>
@@ -1264,7 +1352,7 @@ const Settings: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="bg-gray-50 rounded-2xl p-6 mb-6">
+                            <div className="bg-gray-50 rounded-2xl p-4 sm:p-6 mb-6">
                                 <p className="text-sm text-gray-600 font-medium leading-relaxed">
                                     Verifica si el sistema tiene permiso para leer y escribir en Google Calendar y Gmail. Si falta un refresh token, usa reconexión explícita sin cerrar sesión.
                                 </p>
@@ -1321,9 +1409,9 @@ const Settings: React.FC = () => {
                         </div>
 
                         {canManageOrderNotifications && (
-                        <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm hover:shadow-md transition-shadow">
+                        <div className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-8 shadow-sm hover:shadow-md transition-shadow min-w-0">
                             <div className="flex items-center gap-4 mb-6">
-                                <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center font-bold text-2xl">
+                                <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center font-bold text-2xl">
                                     @
                                 </div>
                                 <div>
@@ -1332,7 +1420,7 @@ const Settings: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="bg-gray-50 rounded-2xl p-6 mb-6 space-y-3">
+                            <div className="bg-gray-50 rounded-2xl p-4 sm:p-6 mb-6 space-y-3">
                                 <p className="text-sm text-gray-600 font-medium leading-relaxed">
                                     Define correos adicionales o reemplaza el comportamiento automático. Si no agregas correos manuales, el sistema seguirá usando facturación y tesorería activas.
                                 </p>
@@ -1351,7 +1439,7 @@ const Settings: React.FC = () => {
                                                             : 'bg-indigo-50 text-indigo-700'
                                                     }`}
                                                 >
-                                                    <span>{user.email}</span>
+                                                    <span className="truncate">{user.email}</span>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleToggleBackofficeRecipient((user.email || '').toLowerCase())}
@@ -1391,8 +1479,8 @@ const Settings: React.FC = () => {
                                     {configuredManualRecipients.length > 0 && (
                                         <div className="mt-3 flex flex-wrap gap-2">
                                             {configuredManualRecipients.map((email) => (
-                                                <div key={email} className="flex items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-700">
-                                                    <span>{email}</span>
+                                                <div key={email} className="flex max-w-full items-center gap-2 rounded-full bg-slate-100 px-3 py-1 text-xs font-black text-slate-700">
+                                                    <span className="truncate">{email}</span>
                                                     <button
                                                         type="button"
                                                         onClick={() => handleRemoveManualRecipient(email)}
@@ -1438,7 +1526,7 @@ const Settings: React.FC = () => {
                                     </div>
                                 </label>
 
-                                <div className="flex items-center justify-between pt-2">
+                                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between pt-2">
                                     <div className="text-xs text-gray-400 font-medium">
                                         {loadingOrderNotificationSettings
                                             ? 'Cargando configuración...'
@@ -1467,39 +1555,42 @@ const Settings: React.FC = () => {
 
             {
                 isInviteModalOpen && (
-                    <div className="fixed inset-0 z-[100] flex items-center justify-center p-6 backdrop-blur-md bg-black/40">
-                        <div className="bg-white rounded-[3rem] w-full max-w-xl p-12 shadow-2xl relative border border-gray-100">
-                            <div className="mb-6 flex rounded-2xl bg-gray-100 p-1.5">
+                    <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-6 backdrop-blur-md bg-black/40">
+                        <div
+                            className="bg-white rounded-t-[2rem] sm:rounded-[3rem] w-full sm:max-w-xl max-h-[92dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-12 shadow-2xl relative border border-gray-100"
+                        >
+                            <div className="mx-auto mb-4 h-1.5 w-12 rounded-full bg-gray-200 sm:hidden" />
+                            <div className="mb-5 sm:mb-6 flex rounded-2xl bg-gray-100 p-1.5">
                                 <button
                                     type="button"
                                     onClick={() => setInviteMode('user')}
-                                    className={`flex-1 rounded-xl px-4 py-3 text-xs font-black uppercase tracking-widest transition-all ${inviteMode === 'user' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400'}`}
+                                    className={`flex-1 rounded-xl px-2 sm:px-4 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider sm:tracking-widest transition-all ${inviteMode === 'user' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400'}`}
                                 >
                                     Usuario con acceso
                                 </button>
                                 <button
                                     type="button"
                                     onClick={() => setInviteMode('additional_seller')}
-                                    className={`flex-1 rounded-xl px-4 py-3 text-xs font-black uppercase tracking-widest transition-all ${inviteMode === 'additional_seller' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400'}`}
+                                    className={`flex-1 rounded-xl px-2 sm:px-4 py-3 text-[10px] sm:text-xs font-black uppercase tracking-wider sm:tracking-widest transition-all ${inviteMode === 'additional_seller' ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-400'}`}
                                 >
                                     Vendedor adicional
                                 </button>
                             </div>
-                            <h3 className="text-4xl font-black text-gray-900 mb-2">
+                            <h3 className="text-2xl sm:text-4xl font-black text-gray-900 mb-4 sm:mb-2">
                                 {inviteMode === 'user' ? 'Crear Invitación' : 'Crear Vendedor Adicional'}
                             </h3>
-                            <form onSubmit={handleInviteUser} className="space-y-8">
+                            <form onSubmit={handleInviteUser} className="space-y-4 sm:space-y-8">
                                 {inviteMode === 'user' ? (
                                     <>
-                                        <input required type="text" value={inviteData.full_name} onChange={e => setInviteData(p => ({ ...p, full_name: e.target.value }))} className="w-full h-16 px-8 bg-gray-50 border-none rounded-2xl font-black" placeholder="Nombre" />
-                                        <input required type="email" value={inviteData.email} onChange={e => setInviteData(p => ({ ...p, email: e.target.value.toLowerCase() }))} className="w-full h-16 px-8 bg-gray-50 border-none rounded-2xl font-black" placeholder="Email" />
+                                        <input required type="text" value={inviteData.full_name} onChange={e => setInviteData(p => ({ ...p, full_name: e.target.value }))} className="w-full h-14 sm:h-16 px-5 sm:px-8 bg-gray-50 border-none rounded-2xl text-base font-black" placeholder="Nombre" />
+                                        <input required type="email" value={inviteData.email} onChange={e => setInviteData(p => ({ ...p, email: e.target.value.toLowerCase() }))} className="w-full h-14 sm:h-16 px-5 sm:px-8 bg-gray-50 border-none rounded-2xl text-base font-black" placeholder="Email" />
 
                                         <div>
-                                            <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-4">Rol / Perfil</label>
+                                            <label className="block text-xs font-black text-gray-400 uppercase tracking-widest mb-2 sm:mb-4">Rol / Perfil</label>
                                             <select
                                                 value={inviteData.role}
                                                 onChange={e => setInviteData(p => ({ ...p, role: e.target.value }))}
-                                                className="w-full h-16 px-8 bg-gray-50 border-none rounded-2xl font-black appearance-none focus:ring-4 focus:ring-indigo-500/10 transition-all uppercase"
+                                                className="w-full h-14 sm:h-16 px-5 sm:px-8 bg-gray-50 border-none rounded-2xl text-base font-black appearance-none focus:ring-4 focus:ring-indigo-500/10 transition-all uppercase"
                                             >
                                                 <option value="seller">Vendedor</option>
                                                 <option value="bodega">Bodega</option>
@@ -1519,28 +1610,28 @@ const Settings: React.FC = () => {
                                             type="text"
                                             value={additionalSellerName}
                                             onChange={(e) => setAdditionalSellerName(e.target.value)}
-                                            className="w-full h-16 px-8 bg-gray-50 border-none rounded-2xl font-black"
+                                            className="w-full h-14 sm:h-16 px-5 sm:px-8 bg-gray-50 border-none rounded-2xl text-base font-black"
                                             placeholder="Nombre del vendedor adicional"
                                         />
                                         <input
                                             type="email"
                                             value={additionalSellerEmail}
                                             onChange={(e) => setAdditionalSellerEmail(e.target.value.toLowerCase())}
-                                            className="w-full h-16 px-8 bg-gray-50 border-none rounded-2xl font-black"
+                                            className="w-full h-14 sm:h-16 px-5 sm:px-8 bg-gray-50 border-none rounded-2xl text-base font-black"
                                             placeholder="Correo opcional"
                                         />
-                                        <div className="rounded-2xl border border-indigo-100 bg-indigo-50 px-5 py-4 text-sm font-medium text-indigo-800">
+                                        <div className="rounded-2xl border border-indigo-100 bg-indigo-50 px-4 sm:px-5 py-3 sm:py-4 text-sm font-medium text-indigo-800">
                                             Este vendedor quedará guardado de forma permanente en el catálogo comercial y podrá seleccionarse en cotizaciones, sin tener acceso al CRM.
                                         </div>
                                     </>
                                 )}
 
-                                <div className="flex gap-4 pt-4">
-                                    <button type="button" onClick={() => setIsInviteModalOpen(false)} className="flex-1 h-16 rounded-2xl font-black text-gray-400 hover:bg-gray-50 transition-all">CANCELAR</button>
+                                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:gap-4 pt-2 sm:pt-4">
+                                    <button type="button" onClick={() => setIsInviteModalOpen(false)} className="flex-1 h-14 sm:h-16 rounded-2xl font-black text-gray-400 hover:bg-gray-50 transition-all">CANCELAR</button>
                                     <button
                                         type="submit"
                                         disabled={inviteMode === 'user' ? sendingInvite : savingQuotationSeller}
-                                        className="flex-[2] h-16 bg-gray-900 text-white rounded-2xl font-black shadow-xl shadow-gray-200 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50"
+                                        className="flex-[2] h-14 sm:h-16 px-4 bg-gray-900 text-white rounded-2xl font-black shadow-xl shadow-gray-200 hover:scale-[1.02] active:scale-[0.98] transition-all disabled:opacity-50"
                                     >
                                         {inviteMode === 'user'
                                             ? (sendingInvite ? 'ENVIANDO...' : 'CREAR INVITACIÓN')

@@ -568,16 +568,16 @@ const LeadPipeline = () => {
     }
 
     return (
-        <div className="space-y-8 max-w-[1700px] mx-auto pb-12">
+        <div className="space-y-6 sm:space-y-8 max-w-[1700px] mx-auto pb-12">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-3xl font-black text-gray-900 tracking-tight flex items-center">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight flex items-center">
                         <Target className="mr-3 text-indigo-600" />
                         Pipeline de Leads
                     </h2>
                     <p className="text-gray-500 font-medium">Gestión de prospectos de visitas en frío</p>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                     <button
                         onClick={() => setViewMode('kanban')}
                         className={`px-3 py-2 rounded-xl text-xs font-black uppercase tracking-wide inline-flex items-center ${viewMode === 'kanban' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
@@ -599,7 +599,7 @@ const LeadPipeline = () => {
                     <select
                         value={sellerFilter}
                         onChange={(e) => setSellerFilter(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-700"
+                        className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-base sm:text-sm font-bold text-gray-700"
                     >
                         <option value="all">Todos</option>
                         <option value="unassigned">Sin asignar</option>
@@ -619,7 +619,7 @@ const LeadPipeline = () => {
                 />
             ) : (
                 <DragDropContext onDragEnd={onDragEnd}>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 min-h-[560px]">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4 md:min-h-[560px]">
                         {STAGES.map((stage) => {
                             const items = leadsByStage[stage.id] || [];
                             return (
@@ -650,7 +650,7 @@ const LeadPipeline = () => {
                                                                     className="bg-white p-4 rounded-2xl border border-gray-100 shadow-sm"
                                                                 >
                                                                     <div className="space-y-2">
-                                                                        <p className="font-black text-gray-900 leading-tight">{lead.name}</p>
+                                                                        <p className="font-black text-gray-900 leading-tight break-words">{lead.name}</p>
                                                                         <p className="text-xs text-gray-500 font-bold">{lead.purchase_contact || 'Sin doctor/contacto'}</p>
                                                                         {canViewAll && (
                                                                             <div className="inline-flex items-center gap-1.5 text-[11px] text-gray-500 bg-gray-50 px-2 py-1 rounded-lg">
@@ -688,7 +688,7 @@ const LeadPipeline = () => {
                                                                                 <select
                                                                                     value={selectedTemplateByLead[lead.id] || ''}
                                                                                     onChange={(e) => setSelectedTemplateByLead((prev) => ({ ...prev, [lead.id]: e.target.value }))}
-                                                                                    className="w-full p-2 rounded-xl border border-gray-200 text-xs font-bold text-gray-700"
+                                                                                    className="w-full p-2 rounded-xl border border-gray-200 text-base sm:text-xs font-bold text-gray-700"
                                                                                 >
                                                                                     <option value="" disabled>Selecciona plantilla</option>
                                                                                 {templates.map((template) => (
@@ -749,7 +749,7 @@ const LeadPipeline = () => {
                                                                                     value={draftEmail}
                                                                                     onChange={(e) => setDraftEmail(e.target.value)}
                                                                                     placeholder="cliente@clinica.cl"
-                                                                                    className="w-full p-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700"
+                                                                                    className="w-full p-3 rounded-xl border border-gray-200 text-base sm:text-sm font-bold text-gray-700"
                                                                                 />
                                                                                 <div className="grid grid-cols-2 gap-2">
                                                                                     <button
@@ -790,7 +790,7 @@ const LeadPipeline = () => {
                                                                                     value={draftPhone}
                                                                                     onChange={(e) => setDraftPhone(e.target.value)}
                                                                                     placeholder="+56 9 1234 5678"
-                                                                                    className="w-full p-3 rounded-xl border border-gray-200 text-sm font-bold text-gray-700"
+                                                                                    className="w-full p-3 rounded-xl border border-gray-200 text-base sm:text-sm font-bold text-gray-700"
                                                                                 />
                                                                                 <div className="grid grid-cols-2 gap-2">
                                                                                     <button

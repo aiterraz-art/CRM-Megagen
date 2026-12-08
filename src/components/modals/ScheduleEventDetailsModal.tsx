@@ -161,15 +161,15 @@ const ScheduleEventDetailsModal = ({
 
     return (
         <div className="fixed inset-0 z-[220] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-            <div className="bg-white w-full max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl p-6 sm:p-8 max-h-[92vh] overflow-y-auto">
+            <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 max-h-[92dvh] overflow-y-auto overscroll-contain">
                 <div className="flex items-start justify-between gap-4 mb-6">
-                    <div>
+                    <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">
                             {effectiveEvent.source === 'google' ? 'Google Calendar' : effectiveEvent.source === 'crm' ? 'Visita CRM' : 'Actividad Interna'}
                         </p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1">{effectiveEvent.summary || 'Evento sin título'}</h3>
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-1 break-words">{effectiveEvent.summary || 'Evento sin título'}</h3>
                     </div>
-                    <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 transition-colors">
+                    <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 transition-colors shrink-0">
                         <X size={22} />
                     </button>
                 </div>
@@ -178,7 +178,7 @@ const ScheduleEventDetailsModal = ({
                     <div className="rounded-2xl bg-gray-50 p-4">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Fecha y hora</p>
                         <div className="flex items-start gap-3">
-                            <Calendar size={18} className="text-indigo-600 mt-0.5" />
+                            <Calendar size={18} className="text-indigo-600 mt-0.5" shrink-0 />
                             <p className="text-sm font-bold text-gray-700">{formatDateTimeRange(effectiveEvent)}</p>
                         </div>
                     </div>
@@ -186,15 +186,15 @@ const ScheduleEventDetailsModal = ({
                     <div className="rounded-2xl bg-gray-50 p-4">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Ubicación</p>
                         <div className="flex items-start gap-3">
-                            <MapPin size={18} className="text-indigo-600 mt-0.5" />
-                            <p className="text-sm font-bold text-gray-700">{effectiveEvent.location || 'Sin ubicación'}</p>
+                            <MapPin size={18} className="text-indigo-600 mt-0.5" shrink-0 />
+                            <p className="text-sm font-bold text-gray-700 min-w-0 break-words">{effectiveEvent.location || 'Sin ubicación'}</p>
                         </div>
                     </div>
                 </div>
 
                 <div className="rounded-2xl border border-gray-100 p-4 mb-6">
                     <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Detalles</p>
-                    <p className="text-sm text-gray-700 whitespace-pre-wrap">{effectiveEvent.description || 'Sin descripción.'}</p>
+                    <p className="text-sm text-gray-700 whitespace-pre-wrap break-words">{effectiveEvent.description || 'Sin descripción.'}</p>
                 </div>
 
                 {(effectiveEvent.organizerEmail || effectiveEvent.creatorEmail) && (
@@ -202,12 +202,12 @@ const ScheduleEventDetailsModal = ({
                         <div className="rounded-2xl border border-gray-100 p-4">
                             <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Organizador</p>
                             <p className="text-sm font-bold text-gray-700">{effectiveEvent.organizerName || effectiveEvent.organizerEmail}</p>
-                            {effectiveEvent.organizerEmail && <p className="text-xs text-gray-500">{effectiveEvent.organizerEmail}</p>}
+                            {effectiveEvent.organizerEmail && <p className="text-xs text-gray-500 break-all">{effectiveEvent.organizerEmail}</p>}
                         </div>
                         <div className="rounded-2xl border border-gray-100 p-4">
                             <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-2">Creado por</p>
                             <p className="text-sm font-bold text-gray-700">{effectiveEvent.creatorName || effectiveEvent.creatorEmail || 'No disponible'}</p>
-                            {effectiveEvent.creatorEmail && <p className="text-xs text-gray-500">{effectiveEvent.creatorEmail}</p>}
+                            {effectiveEvent.creatorEmail && <p className="text-xs text-gray-500 break-all">{effectiveEvent.creatorEmail}</p>}
                         </div>
                     </div>
                 )}
@@ -221,14 +221,14 @@ const ScheduleEventDetailsModal = ({
                         <div className="space-y-2">
                             {attendees.map((attendee) => (
                                 <div key={`${attendee.email}-${attendee.responseStatus}`} className="flex items-center justify-between gap-3 rounded-xl bg-gray-50 px-3 py-2">
-                                    <div>
-                                        <p className="text-sm font-bold text-gray-800">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-bold text-gray-800 break-words">
                                             {attendee.displayName || attendee.email || 'Invitado'}
                                             {attendee.self && ' (Tú)'}
                                         </p>
-                                        {attendee.email && attendee.displayName && <p className="text-xs text-gray-500">{attendee.email}</p>}
+                                        {attendee.email && attendee.displayName && <p className="text-xs text-gray-500 break-all">{attendee.email}</p>}
                                     </div>
-                                    <span className="text-[10px] uppercase tracking-widest font-black text-gray-500">
+                                    <span className="text-[10px] uppercase tracking-widest font-black text-gray-500 shrink-0">
                                         {responseLabels[attendee.responseStatus || 'needsAction'] || 'Sin respuesta'}
                                     </span>
                                 </div>

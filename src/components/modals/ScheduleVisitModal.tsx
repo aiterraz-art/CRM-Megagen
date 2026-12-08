@@ -364,19 +364,19 @@ const ScheduleVisitModal = ({
     };
 
     return (
-        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl p-8 space-y-6 animate-in zoom-in duration-300 max-h-[92vh] overflow-y-auto">
-                <div className="flex justify-between items-center">
-                    <div>
-                        <h3 className="text-2xl font-black text-gray-900">Agendar Visita {assigneeId ? '(Asignación)' : ''}</h3>
+        <div className="fixed inset-0 z-[200] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 space-y-5 sm:space-y-6 animate-in zoom-in duration-300 max-h-[92dvh] overflow-y-auto overscroll-contain">
+                <div className="flex justify-between items-start sm:items-center gap-3">
+                    <div className="min-w-0">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900">Agendar Visita {assigneeId ? '(Asignación)' : ''}</h3>
                         <p className="text-sm text-gray-400 font-medium mt-1">Puedes agendar con un cliente existente o preparar una visita en frío desde la agenda.</p>
                     </div>
-                    <button onClick={handleClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors">
+                    <button onClick={handleClose} className="p-2 hover:bg-gray-100 rounded-full transition-colors shrink-0">
                         <X size={24} />
                     </button>
                 </div>
 
-                <div className="grid grid-cols-2 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                     <button
                         type="button"
                         onClick={() => setVisitMode('existing')}
@@ -400,10 +400,10 @@ const ScheduleVisitModal = ({
                         <div className="space-y-2">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Cliente</label>
                             {selectedClient ? (
-                                <div className="flex justify-between items-center p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
-                                    <div>
-                                        <p className="font-bold text-gray-900">{selectedClient.name}</p>
-                                        <p className="text-xs text-gray-500 truncate max-w-[320px]">{selectedClient.address || 'Sin dirección'}</p>
+                                <div className="flex justify-between items-center gap-3 p-4 bg-indigo-50 border border-indigo-100 rounded-2xl">
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-gray-900 break-words">{selectedClient.name}</p>
+                                        <p className="text-xs text-gray-500 truncate sm:max-w-[320px]">{selectedClient.address || 'Sin dirección'}</p>
                                     </div>
                                     <button
                                         onClick={() => {
@@ -576,7 +576,7 @@ const ScheduleVisitModal = ({
                     </div>
                 </div>
 
-                <div className="pt-4 flex gap-4">
+                <div className="pt-2 sm:pt-4 flex flex-col-reverse gap-2 sm:flex-row sm:gap-4">
                     <button
                         onClick={onClose}
                         className="flex-1 py-4 font-bold text-gray-400 hover:text-gray-600 transition-colors"

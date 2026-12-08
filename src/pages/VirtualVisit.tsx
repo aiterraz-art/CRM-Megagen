@@ -134,21 +134,21 @@ const VirtualVisit = () => {
     const showHint = debouncedSearch.length < MIN_SEARCH_LENGTH;
 
     return (
-        <div className="max-w-6xl mx-auto px-4 py-8 animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-10">
-            <div className="text-center mb-8">
+        <div className="max-w-6xl mx-auto px-0 sm:px-4 py-2 sm:py-8 animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 sm:space-y-10">
+            <div className="text-center mb-4 sm:mb-8">
                 <div className="w-16 h-16 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-indigo-100 shadow-xl shadow-indigo-50">
                     <Headset size={32} />
                 </div>
-                <h1 className="text-3xl font-black text-gray-900 tracking-tight">Gestión Virtual</h1>
+                <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Gestión Virtual</h1>
                 <p className="text-gray-400 font-medium mt-2">Busca a tu cliente y registra una llamada, WhatsApp, videollamada o correo.</p>
             </div>
 
             {activeVisit && (
-                <div className="max-w-xl mx-auto premium-card p-5 flex items-center justify-between gap-4 border border-amber-100 bg-amber-50/50">
+                <div className="max-w-xl mx-auto premium-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4 border border-amber-100 bg-amber-50/50">
                     <p className="text-sm font-bold text-amber-800">Tienes una visita o gestión en curso. Termínala antes de iniciar otra.</p>
                     <button
                         onClick={() => navigate(`/visit/${activeVisit.client_id}`)}
-                        className="shrink-0 px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-black uppercase tracking-wider hover:bg-amber-700 transition-all"
+                        className="shrink-0 px-4 py-3 sm:py-2 rounded-xl bg-amber-600 text-white text-xs font-black uppercase tracking-wider hover:bg-amber-700 transition-all"
                     >
                         Ir a la gestión
                     </button>
@@ -156,7 +156,7 @@ const VirtualVisit = () => {
             )}
 
             <div className="max-w-xl mx-auto space-y-4">
-                <div className="premium-card p-6 space-y-2">
+                <div className="premium-card p-4 sm:p-6 space-y-2">
                     <label className="text-xs font-black text-gray-400 uppercase tracking-widest pl-1">
                         {canSearchAllClients ? 'Buscar cliente' : 'Buscar en mi cartera'}
                     </label>
@@ -191,7 +191,7 @@ const VirtualVisit = () => {
                                     <button
                                         onClick={() => setSelectedClient(client)}
                                         disabled={Boolean(activeVisit)}
-                                        className="w-full p-5 flex items-center justify-between gap-4 text-left hover:bg-indigo-50/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                                        className="w-full p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4 text-left hover:bg-indigo-50/50 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                                     >
                                         <div className="flex items-center gap-4 min-w-0">
                                             <div className={`w-11 h-11 rounded-2xl flex items-center justify-center shrink-0 ${isProspectStatus(client.status) ? 'bg-amber-100 text-amber-600' : 'bg-indigo-50 text-indigo-600'}`}>
@@ -203,7 +203,7 @@ const VirtualVisit = () => {
                                                     {client.rut && <span>{client.rut}</span>}
                                                     {client.comuna && <span>{client.comuna}</span>}
                                                     {client.phone && <span className="flex items-center gap-1"><Phone size={11} /> {client.phone}</span>}
-                                                    {client.email && <span className="flex items-center gap-1"><Mail size={11} /> {client.email}</span>}
+                                                    {client.email && <span className="flex items-center gap-1 min-w-0 break-all"><Mail size={11} /> {client.email}</span>}
                                                 </div>
                                             </div>
                                         </div>

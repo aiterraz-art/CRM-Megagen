@@ -158,9 +158,9 @@ const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onTaskAdded, pre
     if (!effectiveOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm">
-            <div className="bg-white rounded-3xl shadow-2xl w-full max-w-md overflow-hidden animate-slide-up">
-                <div className="p-6 border-b border-gray-100 flex justify-between items-center bg-gray-50">
+        <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/50 backdrop-blur-sm">
+            <div className="bg-white rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full sm:max-w-md max-h-[92dvh] flex flex-col overflow-hidden animate-slide-up">
+                <div className="shrink-0 p-5 sm:p-6 border-b border-gray-100 flex justify-between items-center gap-3 bg-gray-50">
                     <h3 className="font-black text-gray-900 text-lg flex items-center">
                         <Calendar className="mr-2 text-indigo-600" size={20} />
                         Nueva Tarea
@@ -170,7 +170,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onTaskAdded, pre
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-6 space-y-4">
+                <form onSubmit={handleSubmit} className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4">
                     <div>
                         <label className="block text-xs font-black text-gray-700 uppercase tracking-widest mb-1">Título / Asunto</label>
                         <input
@@ -188,10 +188,10 @@ const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onTaskAdded, pre
                         <div className="relative">
                             <label className="block text-xs font-black text-gray-700 uppercase tracking-widest mb-1">Cliente *</label>
                             {selectedClient ? (
-                                <div className="flex items-center justify-between bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3">
-                                    <div className="flex items-center">
-                                        <User size={16} className="text-indigo-600 mr-2" />
-                                        <span className="font-bold text-indigo-900 text-sm">{selectedClient.name}</span>
+                                <div className="flex items-center justify-between gap-3 bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-3">
+                                    <div className="flex items-center min-w-0">
+                                        <User size={16} className="text-indigo-600 mr-2 shrink-0" />
+                                        <span className="font-bold text-indigo-900 text-sm truncate">{selectedClient.name}</span>
                                     </div>
                                     <button
                                         type="button"
@@ -269,7 +269,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onTaskAdded, pre
                                     key={p}
                                     type="button"
                                     onClick={() => setPriority(p)}
-                                    className={`flex-1 py-2 rounded-lg text-xs font-black uppercase tracking-wider border ${priority === p
+                                    className={`flex-1 py-3 sm:py-2 rounded-lg text-xs font-black uppercase tracking-wider border ${priority === p
                                         ? p === 'high' ? 'bg-red-50 border-red-200 text-red-600'
                                             : p === 'medium' ? 'bg-amber-50 border-amber-200 text-amber-600'
                                                 : 'bg-green-50 border-green-200 text-green-600'

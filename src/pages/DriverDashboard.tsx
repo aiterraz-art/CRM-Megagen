@@ -51,25 +51,25 @@ const DriverDashboard: React.FC = () => {
     }, [profile?.id]);
 
     return (
-        <div className="space-y-8 max-w-lg mx-auto pb-20">
-            <header className="flex items-center space-x-4 mb-8">
-                <div className="w-16 h-16 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-2xl flex items-center justify-center shadow-2xl text-white">
+        <div className="space-y-6 sm:space-y-8 max-w-lg mx-auto pb-20">
+            <header className="flex items-center space-x-4 mb-6 sm:mb-8">
+                <div className="shrink-0 w-16 h-16 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-2xl flex items-center justify-center shadow-2xl text-white">
                     <Truck size={32} />
                 </div>
                 <div>
-                    <h1 className="text-2xl font-black text-gray-900 leading-tight">Hola, {profile?.email?.split('@')[0] || 'Conductor'}</h1>
+                    <h1 className="text-2xl font-black text-gray-900 leading-tight break-words">Hola, {profile?.email?.split('@')[0] || 'Conductor'}</h1>
                     <p className="text-gray-400 font-medium">Panel de Reparto</p>
                 </div>
             </header>
 
             {/* Stats Cards */}
             <div className="grid grid-cols-2 gap-4">
-                <div className="bg-amber-50 p-6 rounded-3xl border border-amber-100 flex flex-col items-center justify-center text-center">
+                <div className="bg-amber-50 p-4 sm:p-6 rounded-3xl border border-amber-100 flex flex-col items-center justify-center text-center">
                     <Package size={24} className="text-amber-500 mb-2" />
                     <span className="text-3xl font-black text-amber-600">{stats.pending}</span>
                     <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">Pendientes</span>
                 </div>
-                <div className="bg-green-50 p-6 rounded-3xl border border-green-100 flex flex-col items-center justify-center text-center">
+                <div className="bg-green-50 p-4 sm:p-6 rounded-3xl border border-green-100 flex flex-col items-center justify-center text-center">
                     <CheckCircle2 size={24} className="text-green-500 mb-2" />
                     <span className="text-3xl font-black text-green-600">{stats.delivered}</span>
                     <span className="text-[10px] font-bold uppercase text-green-400 tracking-wider">Entregadas</span>
@@ -78,7 +78,7 @@ const DriverDashboard: React.FC = () => {
 
             {/* Main Action */}
             <Link to="/delivery" className="block w-full">
-                <div className="bg-slate-900 text-white p-6 rounded-3xl shadow-xl hover:bg-slate-800 transition-all active:scale-95 border border-slate-700 relative overflow-hidden group">
+                <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-3xl shadow-xl hover:bg-slate-800 transition-all active:scale-95 border border-slate-700 relative overflow-hidden group">
                     <div className="absolute right-0 top-0 opacity-10 transform translate-x-10 -translate-y-10">
                         <MapPin size={150} />
                     </div>

@@ -164,36 +164,36 @@ const ClientManagementModal = ({ client, isOpen, onClose, onSaved }: ClientManag
     if (!effectiveOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[115] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-            <div className="bg-white w-full max-w-2xl rounded-3xl p-6 shadow-2xl animate-in slide-in-from-bottom duration-300">
-                <div className="flex justify-between items-center mb-6">
-                    <div>
-                        <h3 className="text-2xl font-black text-gray-900">Registrar Gestión</h3>
-                        <p className="text-sm text-gray-500">Cliente: {client.name}</p>
+        <div className="fixed inset-0 z-[115] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 shadow-2xl animate-in slide-in-from-bottom duration-300 max-h-[92dvh] overflow-y-auto overscroll-contain">
+                <div className="flex justify-between items-center gap-3 mb-6">
+                    <div className="min-w-0">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900">Registrar Gestión</h3>
+                        <p className="text-sm text-gray-500 break-words">Cliente: {client.name}</p>
                     </div>
                     <button onClick={handleClose} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors">
                         <X size={20} />
                     </button>
                 </div>
 
-                <div className="grid grid-cols-3 gap-3 mb-6">
+                <div className="grid grid-cols-3 gap-2 sm:gap-3 mb-6">
                     <button
                         onClick={() => handleTypeChange('call')}
-                        className={`p-4 rounded-2xl border-2 font-bold flex flex-col items-center gap-2 transition-all ${managementType === 'call' ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
+                        className={`p-3 sm:p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-col items-center gap-2 transition-all ${managementType === 'call' ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
                     >
                         <Phone size={22} />
                         Llamada
                     </button>
                     <button
                         onClick={() => handleTypeChange('whatsapp')}
-                        className={`p-4 rounded-2xl border-2 font-bold flex flex-col items-center gap-2 transition-all ${managementType === 'whatsapp' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
+                        className={`p-3 sm:p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-col items-center gap-2 transition-all ${managementType === 'whatsapp' ? 'border-emerald-500 bg-emerald-50 text-emerald-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
                     >
                         <MessageCircle size={22} />
                         WhatsApp
                     </button>
                     <button
                         onClick={() => handleTypeChange('email')}
-                        className={`p-4 rounded-2xl border-2 font-bold flex flex-col items-center gap-2 transition-all ${managementType === 'email' ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
+                        className={`p-3 sm:p-4 rounded-2xl border-2 font-bold text-sm sm:text-base flex flex-col items-center gap-2 transition-all ${managementType === 'email' ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
                     >
                         <Mail size={22} />
                         Correo
@@ -246,7 +246,7 @@ const ClientManagementModal = ({ client, isOpen, onClose, onSaved }: ClientManag
                                     <button
                                         key={option.value}
                                         onClick={() => setMessageStatus(option.value)}
-                                        className={`px-4 py-3 rounded-2xl border-2 font-bold text-sm transition-all ${messageStatus === option.value ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
+                                        className={`px-2 sm:px-4 py-3 rounded-2xl border-2 font-bold text-sm transition-all ${messageStatus === option.value ? 'border-indigo-500 bg-indigo-50 text-indigo-700' : 'border-gray-100 text-gray-500 hover:bg-gray-50'}`}
                                     >
                                         {option.label}
                                     </button>
@@ -280,7 +280,7 @@ const ClientManagementModal = ({ client, isOpen, onClose, onSaved }: ClientManag
                     </div>
                 )}
 
-                <div className="mt-6 flex justify-end gap-3">
+                <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                     <button
                         onClick={handleClose}
                         className="px-5 py-3 rounded-2xl bg-gray-100 text-gray-600 font-bold hover:bg-gray-200 transition-colors"

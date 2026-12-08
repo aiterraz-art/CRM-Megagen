@@ -181,18 +181,18 @@ const ConversionsRanking = () => {
     }
 
     return (
-        <div className="space-y-8 max-w-6xl mx-auto pb-12">
+        <div className="space-y-6 sm:space-y-8 max-w-6xl mx-auto pb-12">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
-                        <Trophy className="text-amber-500" /> Ranking de Conversiones
+                    <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
+                        <Trophy className="text-amber-500 shrink-0" /> Ranking de Conversiones
                     </h1>
                     <p className="text-gray-500 font-medium mt-1">Competencia comercial por conversiones de visitas en frío.</p>
                 </div>
-                <div className="flex flex-wrap items-center gap-2">
-                    <button onClick={() => setPreset('month')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${preset === 'month' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Mes actual</button>
-                    <button onClick={() => setPreset('30d')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${preset === '30d' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>30 días</button>
-                    <button onClick={() => setPreset('custom')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase ${preset === 'custom' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Personalizado</button>
+                <div className="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-2">
+                    <button onClick={() => setPreset('month')} className={`px-2 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black uppercase ${preset === 'month' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Mes actual</button>
+                    <button onClick={() => setPreset('30d')} className={`px-2 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black uppercase ${preset === '30d' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>30 días</button>
+                    <button onClick={() => setPreset('custom')} className={`px-2 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[11px] sm:text-xs font-black uppercase ${preset === 'custom' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Personalizado</button>
                 </div>
             </div>
 
@@ -200,29 +200,29 @@ const ConversionsRanking = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                     <div className="relative">
                         <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input type="date" value={fromDate} onChange={(e) => { setPreset('custom'); setFromDate(e.target.value); }} className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-100 bg-white font-bold text-sm" />
+                        <input type="date" value={fromDate} onChange={(e) => { setPreset('custom'); setFromDate(e.target.value); }} className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-100 bg-white font-bold text-base sm:text-sm" />
                     </div>
                     <div className="relative">
                         <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                        <input type="date" value={toDate} onChange={(e) => { setPreset('custom'); setToDate(e.target.value); }} className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-100 bg-white font-bold text-sm" />
+                        <input type="date" value={toDate} onChange={(e) => { setPreset('custom'); setToDate(e.target.value); }} className="w-full pl-9 pr-3 py-2 rounded-xl border border-gray-100 bg-white font-bold text-base sm:text-sm" />
                     </div>
                 </div>
             </div>
 
             {leader ? (
-                <div className="premium-card p-6 border border-amber-200 bg-amber-50/60">
+                <div className="premium-card p-4 sm:p-6 border border-amber-200 bg-amber-50/60">
                     <p className="text-[10px] font-black text-amber-700 uppercase tracking-widest mb-2">Líder actual</p>
                     <div className="flex items-center justify-between gap-4">
-                        <div className="flex items-center gap-3">
-                            <div className="w-12 h-12 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <div className="w-12 h-12 shrink-0 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center">
                                 <Crown size={22} />
                             </div>
-                            <div>
-                                <p className="text-lg font-black text-gray-900">{leader.sellerName}</p>
+                            <div className="min-w-0">
+                                <p className="text-lg font-black text-gray-900 break-words">{leader.sellerName}</p>
                                 <p className="text-xs font-bold text-gray-500 uppercase">{leader.conversionPct}% efectividad</p>
                             </div>
                         </div>
-                        <div className="text-right">
+                        <div className="text-right shrink-0">
                             <p className="text-[10px] font-black text-gray-500 uppercase tracking-widest">Conversiones</p>
                             <p className="text-3xl font-black text-amber-600">{leader.conversions}</p>
                         </div>
@@ -233,11 +233,11 @@ const ConversionsRanking = () => {
             )}
 
             <div className="premium-card overflow-hidden">
-                <div className="grid grid-cols-12 gap-2 px-6 py-4 border-b border-gray-100 bg-gray-50">
-                    <p className="col-span-2 text-[10px] font-black text-gray-400 uppercase tracking-widest">Posición</p>
-                    <p className="col-span-6 text-[10px] font-black text-gray-400 uppercase tracking-widest">Vendedor</p>
-                    <p className="col-span-2 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Conversiones</p>
-                    <p className="col-span-2 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Efectividad</p>
+                <div className="grid grid-cols-12 gap-2 px-4 sm:px-6 py-4 border-b border-gray-100 bg-gray-50">
+                    <p className="col-span-2 text-[10px] font-black text-gray-400 uppercase tracking-widest"><span className="sm:hidden">#</span><span className="hidden sm:inline">Posición</span></p>
+                    <p className="col-span-5 sm:col-span-6 text-[10px] font-black text-gray-400 uppercase tracking-widest">Vendedor</p>
+                    <p className="col-span-3 sm:col-span-2 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right"><span className="sm:hidden">Conv.</span><span className="hidden sm:inline">Conversiones</span></p>
+                    <p className="col-span-2 text-[10px] font-black text-gray-400 uppercase tracking-widest text-right"><span className="sm:hidden">%</span><span className="hidden sm:inline">Efectividad</span></p>
                 </div>
 
                 {ranking.length === 0 ? (
@@ -253,12 +253,12 @@ const ConversionsRanking = () => {
                                 : 'bg-gray-100 text-gray-600';
 
                     return (
-                        <div key={row.sellerId} className="grid grid-cols-12 gap-2 px-6 py-4 border-b border-gray-50 items-center">
+                        <div key={row.sellerId} className="grid grid-cols-12 gap-2 px-4 sm:px-6 py-4 border-b border-gray-50 items-center">
                             <div className="col-span-2">
-                                <span className={`inline-flex min-w-10 justify-center px-3 py-1 rounded-lg text-xs font-black ${rankBadge}`}>#{rank}</span>
+                                <span className={`inline-flex sm:min-w-10 justify-center px-1.5 sm:px-3 py-1 rounded-lg text-xs font-black ${rankBadge}`}>#{rank}</span>
                             </div>
-                            <p className="col-span-6 font-black text-gray-900 truncate">{row.sellerName}</p>
-                            <p className="col-span-2 text-right font-black text-indigo-600">{row.conversions}</p>
+                            <p className="col-span-5 sm:col-span-6 font-black text-gray-900 truncate min-w-0">{row.sellerName}</p>
+                            <p className="col-span-3 sm:col-span-2 text-right font-black text-indigo-600">{row.conversions}</p>
                             <p className="col-span-2 text-right text-sm font-bold text-gray-600">{row.conversionPct}%</p>
                         </div>
                     );

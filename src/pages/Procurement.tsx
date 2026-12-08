@@ -239,8 +239,8 @@ const ShipmentProgressTrack: React.FC<{ shipment: ShipmentRow }> = ({ shipment }
 
     return (
         <div className="rounded-3xl border border-slate-100 bg-slate-50/80 p-4">
-            <div className="mb-3 flex items-center justify-between text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
-                <span>{shipment.origin_city}, {shipment.origin_country}</span>
+            <div className="mb-3 flex items-center justify-between gap-3 text-[10px] font-black uppercase tracking-[0.25em] text-slate-400">
+                <span className="min-w-0 truncate">{shipment.origin_city}, {shipment.origin_country}</span>
                 <span>Chile</span>
             </div>
             <div className="relative h-12">
@@ -1066,7 +1066,7 @@ const Procurement: React.FC = () => {
 
     if (!canViewProcurement) {
         return (
-            <div className="max-w-3xl mx-auto premium-card p-10 text-center">
+            <div className="max-w-3xl mx-auto premium-card p-6 sm:p-10 text-center">
                 <AlertTriangle className="mx-auto mb-4 text-amber-500" size={36} />
                 <h2 className="text-2xl font-black text-slate-900 mb-2">Sin acceso al módulo de compras</h2>
                 <p className="text-slate-500 font-medium">Tu perfil no tiene permisos para ver solicitudes ni embarques.</p>
@@ -1075,20 +1075,20 @@ const Procurement: React.FC = () => {
     }
 
     return (
-        <div className="max-w-7xl mx-auto space-y-8">
+        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
+                <div className="min-w-0">
                     <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">Módulo de Compras</p>
-                    <h1 className="text-4xl font-black tracking-tight text-slate-900">Solicitudes e importaciones en tránsito</h1>
+                    <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">Solicitudes e importaciones en tránsito</h1>
                     <p className="text-slate-500 font-medium mt-2">
                         Planificación comercial y visibilidad de compras sin alterar stock automáticamente.
                     </p>
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                     {canRequestProducts && (
                         <button
                             onClick={openCreateRequestModal}
-                            className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700"
                         >
                             <Plus size={18} />
                             Nueva Solicitud
@@ -1097,7 +1097,7 @@ const Procurement: React.FC = () => {
                     {canManageProcurement && (
                         <button
                             onClick={() => openShipmentModal()}
-                            className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-800 shadow-sm transition-all hover:bg-slate-50"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-800 shadow-sm transition-all hover:bg-slate-50"
                         >
                             <ShipWheel size={18} />
                             Nueva Importación
@@ -1106,36 +1106,36 @@ const Procurement: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div className="premium-card border-l-4 border-l-indigo-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Solicitudes Activas</p>
-                            <h3 className="text-3xl font-black text-slate-900">{requests.filter((item) => item.status !== 'closed').length}</h3>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+                <div className="premium-card border-l-4 border-l-indigo-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Solicitudes Activas</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{requests.filter((item) => item.status !== 'closed').length}</h3>
                         </div>
-                        <div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-indigo-50 p-3 text-indigo-600">
                             <ClipboardList size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-sky-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Importaciones Activas</p>
-                            <h3 className="text-3xl font-black text-slate-900">{activeShipments.length}</h3>
+                <div className="premium-card border-l-4 border-l-sky-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Importaciones Activas</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{activeShipments.length}</h3>
                         </div>
-                        <div className="rounded-2xl bg-sky-50 p-3 text-sky-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-sky-50 p-3 text-sky-600">
                             <Plane size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-emerald-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Solicitudes Urgentes</p>
-                            <h3 className="text-3xl font-black text-slate-900">{requests.filter((item) => item.priority === 'high' && item.status !== 'closed').length}</h3>
+                <div className="premium-card border-l-4 col-span-2 md:col-span-1 border-l-emerald-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Solicitudes Urgentes</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{requests.filter((item) => item.priority === 'high' && item.status !== 'closed').length}</h3>
                         </div>
-                        <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-emerald-50 p-3 text-emerald-600">
                             <CheckCircle2 size={24} />
                         </div>
                     </div>
@@ -1146,13 +1146,13 @@ const Procurement: React.FC = () => {
                 <div className="grid grid-cols-2 gap-2">
                     <button
                         onClick={() => setActiveTab('shipments')}
-                        className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'shipments' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
+                        className={`rounded-2xl px-2 sm:px-4 py-3 text-xs sm:text-sm font-black transition-all ${activeTab === 'shipments' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
                     >
                         Importaciones en Tránsito
                     </button>
                     <button
                         onClick={() => setActiveTab('requests')}
-                        className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'requests' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
+                        className={`rounded-2xl px-2 sm:px-4 py-3 text-xs sm:text-sm font-black transition-all ${activeTab === 'requests' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
                     >
                         Solicitudes de Productos
                     </button>
@@ -1162,18 +1162,18 @@ const Procurement: React.FC = () => {
             {activeTab === 'requests' && (
                 <div className="space-y-6">
                     {canViewStockAnalytics && (
-                        <div className="rounded-[2rem] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-rose-50 p-6 shadow-sm">
+                        <div className="rounded-[2rem] border border-amber-200 bg-gradient-to-r from-amber-50 via-white to-rose-50 p-4 sm:p-6 shadow-sm">
                             <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                                <div>
+                                <div className="min-w-0">
                                     <p className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-600">Alertas de reposición</p>
-                                    <h3 className="mt-2 text-2xl font-black text-slate-900">Productos con stock tensionado por ventas</h3>
+                                    <h3 className="mt-2 text-xl sm:text-2xl font-black text-slate-900">Productos con stock tensionado por ventas</h3>
                                     <p className="mt-2 max-w-2xl text-sm font-medium text-slate-500">
                                         Estas sugerencias nacen de la rotación de 30 días y no reemplazan tus solicitudes manuales. Sirven para abrir compras más fundamentadas.
                                     </p>
                                 </div>
                                 <button
                                     onClick={() => void fetchRotationMetrics()}
-                                    className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 shadow-sm transition-all hover:bg-slate-50"
+                                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 shadow-sm transition-all hover:bg-slate-50"
                                 >
                                     <RefreshCw size={16} />
                                     Recalcular alertas
@@ -1189,13 +1189,13 @@ const Procurement: React.FC = () => {
                             ) : rotationMetrics.length > 0 ? (
                                 <div className="mt-5 grid grid-cols-1 gap-4 xl:grid-cols-3">
                                     {rotationMetrics.slice(0, 6).map((metric) => (
-                                        <div key={metric.inventory_id} className="rounded-3xl border border-white/80 bg-white p-5 shadow-sm">
+                                        <div key={metric.inventory_id} className="rounded-3xl border border-white/80 bg-white p-4 sm:p-5 shadow-sm">
                                             <div className="flex items-start justify-between gap-3">
-                                                <div>
-                                                    <p className="text-lg font-black text-slate-900">{metric.name}</p>
+                                                <div className="min-w-0">
+                                                    <p className="text-lg font-black text-slate-900 break-words">{metric.name}</p>
                                                     <p className="mt-1 text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">{metric.sku || 'SIN-SKU'}</p>
                                                 </div>
-                                                <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${metric.alert_level === 'critical' ? 'border-rose-200 bg-rose-50 text-rose-700' : metric.alert_level === 'low' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-indigo-200 bg-indigo-50 text-indigo-700'}`}>
+                                                <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${metric.alert_level === 'critical' ? 'border-rose-200 bg-rose-50 text-rose-700' : metric.alert_level === 'low' ? 'border-amber-200 bg-amber-50 text-amber-700' : 'border-indigo-200 bg-indigo-50 text-indigo-700'}`}>
                                                     {metric.alert_level}
                                                 </span>
                                             </div>
@@ -1248,28 +1248,28 @@ const Procurement: React.FC = () => {
                                 value={search}
                                 onChange={(event) => setSearch(event.target.value)}
                                 placeholder="Buscar por SKU, producto, nota o solicitante..."
-                                className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+                                className="w-full rounded-2xl border border-slate-200 bg-white py-3 sm:py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
                             />
                         </div>
-                        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | RequestStatus)} className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
+                        <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | RequestStatus)} className="min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
                             <option value="all">Todos los estados</option>
                             {Object.entries(REQUEST_STATUS_LABELS).map(([value, label]) => (
                                 <option key={value} value={value}>{label}</option>
                             ))}
                         </select>
-                        <select value={reasonFilter} onChange={(event) => setReasonFilter(event.target.value as 'all' | RequestReason)} className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
+                        <select value={reasonFilter} onChange={(event) => setReasonFilter(event.target.value as 'all' | RequestReason)} className="min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
                             <option value="all">Todos los motivos</option>
                             {Object.entries(REQUEST_REASON_LABELS).map(([value, label]) => (
                                 <option key={value} value={value}>{label}</option>
                             ))}
                         </select>
-                        <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value as 'all' | RequestPriority)} className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
+                        <select value={priorityFilter} onChange={(event) => setPriorityFilter(event.target.value as 'all' | RequestPriority)} className="min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
                             <option value="all">Todas las prioridades</option>
                             {Object.entries(REQUEST_PRIORITY_LABELS).map(([value, label]) => (
                                 <option key={value} value={value}>{label}</option>
                             ))}
                         </select>
-                        <select value={requesterFilter} onChange={(event) => setRequesterFilter(event.target.value)} className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
+                        <select value={requesterFilter} onChange={(event) => setRequesterFilter(event.target.value)} className="min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:py-4 font-bold text-slate-700 outline-none focus:border-indigo-300">
                             <option value="all">Todos los solicitantes</option>
                             {profiles.map((requester) => (
                                 <option key={requester.id} value={requester.id}>{getUserLabel(requester)}</option>
@@ -1371,13 +1371,13 @@ const Procurement: React.FC = () => {
                                     const canEditOwnRequest = canRequestProducts && request.requester_id === profile?.id && request.status === 'pending';
 
                                     return (
-                                        <div key={request.id} className="premium-card space-y-4 p-5">
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div>
-                                                    <p className="text-lg font-black text-slate-900">{request.product_name_snapshot}</p>
+                                        <div key={request.id} className="premium-card space-y-4 p-4 sm:p-5">
+                                            <div className="flex items-start justify-between gap-3 sm:gap-4">
+                                                <div className="min-w-0">
+                                                    <p className="text-lg font-black text-slate-900 break-words">{request.product_name_snapshot}</p>
                                                     <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">{request.sku_snapshot}</p>
                                                 </div>
-                                                <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${REQUEST_STATUS_STYLES[request.status as RequestStatus]}`}>
+                                                <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${REQUEST_STATUS_STYLES[request.status as RequestStatus]}`}>
                                                     {REQUEST_STATUS_LABELS[request.status as RequestStatus]}
                                                 </span>
                                             </div>
@@ -1385,7 +1385,7 @@ const Procurement: React.FC = () => {
                                             <div className="grid grid-cols-2 gap-3 text-sm text-slate-600">
                                                 <div className="rounded-2xl bg-slate-50 p-3">
                                                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Solicitante</p>
-                                                    <p className="mt-1 font-bold text-slate-800">{getUserLabel(requester)}</p>
+                                                    <p className="mt-1 font-bold text-slate-800 break-words">{getUserLabel(requester)}</p>
                                                 </div>
                                                 <div className="rounded-2xl bg-slate-50 p-3">
                                                     <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Necesidad</p>
@@ -1421,16 +1421,16 @@ const Procurement: React.FC = () => {
                                             <div className="flex flex-wrap gap-2">
                                                 {canEditOwnRequest && (
                                                     <>
-                                                        <button onClick={() => openEditRequestModal(request)} className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-xs font-black text-indigo-700">
+                                                        <button onClick={() => openEditRequestModal(request)} className="flex-1 sm:flex-none rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 sm:py-2 text-xs font-black text-indigo-700">
                                                             Editar
                                                         </button>
-                                                        <button onClick={() => handleCloseRequest(request)} className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2 text-xs font-black text-rose-700">
+                                                        <button onClick={() => handleCloseRequest(request)} className="flex-1 sm:flex-none rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 sm:py-2 text-xs font-black text-rose-700">
                                                             Cerrar
                                                         </button>
                                                     </>
                                                 )}
                                                 {canManageProcurement && (
-                                                    <button onClick={() => openManageRequestModal(request)} className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-xs font-black text-slate-800">
+                                                    <button onClick={() => openManageRequestModal(request)} className="flex-1 sm:flex-none rounded-2xl border border-slate-200 bg-white px-4 py-2.5 sm:py-2 text-xs font-black text-slate-800">
                                                         Gestionar
                                                     </button>
                                                 )}
@@ -1441,7 +1441,7 @@ const Procurement: React.FC = () => {
                             </div>
 
                             {filteredRequests.length === 0 && (
-                                <div className="premium-card p-10 text-center">
+                                <div className="premium-card p-6 sm:p-10 text-center">
                                     <Filter className="mx-auto mb-4 text-slate-300" size={36} />
                                     <h3 className="text-xl font-black text-slate-900 mb-2">No hay solicitudes para los filtros actuales</h3>
                                     <p className="text-slate-500 font-medium">Prueba cambiando estado, prioridad o texto de búsqueda.</p>
@@ -1453,7 +1453,7 @@ const Procurement: React.FC = () => {
             )}
 
             {activeTab === 'shipments' && (
-                <div className="space-y-8">
+                <div className="space-y-6 sm:space-y-8">
                     {loading ? (
                         <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
                             {[1, 2].map((index) => (
@@ -1465,7 +1465,7 @@ const Procurement: React.FC = () => {
                             <div>
                                 <div className="mb-4 flex items-center justify-between">
                                     <div>
-                                        <h2 className="text-2xl font-black text-slate-900">Importaciones activas</h2>
+                                        <h2 className="text-xl sm:text-2xl font-black text-slate-900">Importaciones activas</h2>
                                         <p className="text-slate-500 font-medium">Seguimiento visual de embarques y vuelos en camino a Chile.</p>
                                     </div>
                                 </div>
@@ -1478,14 +1478,14 @@ const Procurement: React.FC = () => {
                                             <button
                                                 key={shipment.id}
                                                 onClick={() => setSelectedShipment(shipment)}
-                                                className="premium-card group w-full space-y-4 p-6 text-left transition-all hover:-translate-y-1 hover:shadow-2xl"
+                                                className="premium-card group w-full space-y-4 p-4 sm:p-6 text-left transition-all hover:-translate-y-1 hover:shadow-2xl"
                                             >
                                                 <div className="flex items-start justify-between gap-4">
-                                                    <div>
+                                                    <div className="min-w-0">
                                                         <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400">{shipment.origin_city}, {shipment.origin_country}</p>
-                                                        <h3 className="mt-2 text-2xl font-black text-slate-900">{shipment.supplier_name}</h3>
+                                                        <h3 className="mt-2 text-xl sm:text-2xl font-black text-slate-900 break-words">{shipment.supplier_name}</h3>
                                                     </div>
-                                                    <div className={`rounded-3xl p-4 ${shipment.transport_mode === 'air' ? 'bg-sky-50 text-sky-600' : 'bg-indigo-50 text-indigo-600'}`}>
+                                                    <div className={`shrink-0 rounded-2xl sm:rounded-3xl p-3 sm:p-4 ${shipment.transport_mode === 'air' ? 'bg-sky-50 text-sky-600' : 'bg-indigo-50 text-indigo-600'}`}>
                                                         <VehicleIcon size={28} />
                                                     </div>
                                                 </div>
@@ -1501,10 +1501,10 @@ const Procurement: React.FC = () => {
                                                     </div>
                                                     <div className="col-span-2 rounded-2xl bg-slate-50 p-4">
                                                         <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Seguimiento</p>
-                                                        <p className="mt-1 font-bold text-slate-900">{shipment.tracking_number?.trim() || 'Sin seguimiento'}</p>
+                                                        <p className="mt-1 font-bold text-slate-900 break-all">{shipment.tracking_number?.trim() || 'Sin seguimiento'}</p>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center justify-between">
+                                                <div className="flex flex-wrap items-center justify-between gap-2">
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${SHIPMENT_STATUS_STYLES[shipment.status as ShipmentStatus]}`}>
                                                             {SHIPMENT_STATUS_LABELS[shipment.status as ShipmentStatus]}
@@ -1532,7 +1532,7 @@ const Procurement: React.FC = () => {
                                 </div>
 
                                 {activeShipments.length === 0 && (
-                                    <div className="premium-card mt-4 p-10 text-center">
+                                    <div className="premium-card mt-4 p-6 sm:p-10 text-center">
                                         <ShipWheel className="mx-auto mb-4 text-slate-300" size={36} />
                                         <h3 className="text-xl font-black text-slate-900 mb-2">No hay importaciones activas</h3>
                                         <p className="text-slate-500 font-medium">Cuando compras registre un embarque o vuelo, aparecerá aquí.</p>
@@ -1541,7 +1541,7 @@ const Procurement: React.FC = () => {
                             </div>
 
                             <div>
-                                <h2 className="text-2xl font-black text-slate-900">Historial cerrado</h2>
+                                <h2 className="text-xl sm:text-2xl font-black text-slate-900">Historial cerrado</h2>
                                 <p className="text-slate-500 font-medium mb-4">Importaciones que ya fueron marcadas en bodega y cerraron su flujo, sin mover stock automáticamente.</p>
                                 <div className="space-y-3">
                                     {closedShipments.map((shipment) => (
@@ -1551,11 +1551,11 @@ const Procurement: React.FC = () => {
                                             className="w-full rounded-3xl border border-slate-200 bg-white px-5 py-4 text-left shadow-sm transition-all hover:border-emerald-200 hover:bg-emerald-50/40"
                                         >
                                             <div className="flex items-start justify-between gap-4">
-                                                <div>
-                                                    <p className="text-sm font-black text-slate-900">{shipment.supplier_name}</p>
+                                                <div className="min-w-0">
+                                                    <p className="text-sm font-black text-slate-900 break-words">{shipment.supplier_name}</p>
                                                     <p className="mt-1 text-xs font-medium text-slate-500">{shipment.origin_city}, {shipment.origin_country} · ETA {formatDate(shipment.eta_date)}</p>
                                                 </div>
-                                                <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${SHIPMENT_STATUS_STYLES[shipment.status as ShipmentStatus]}`}>
+                                                <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-wide ${SHIPMENT_STATUS_STYLES[shipment.status as ShipmentStatus]}`}>
                                                     {SHIPMENT_STATUS_LABELS[shipment.status as ShipmentStatus]}
                                                 </span>
                                             </div>
@@ -1574,25 +1574,25 @@ const Procurement: React.FC = () => {
             )}
 
             {showRequestModal && (
-                <div className="fixed inset-0 z-[220] overflow-y-auto bg-black/60 p-4 backdrop-blur-sm" onClick={() => setShowRequestModal(false)}>
+                <div className="fixed inset-0 z-[220] overflow-y-auto overscroll-contain bg-black/60 p-3 sm:p-4 backdrop-blur-sm" onClick={() => setShowRequestModal(false)}>
                     <div className="flex min-h-full items-start justify-center py-6 sm:py-8">
                     <div
-                        className="rounded-[2rem] bg-white shadow-2xl max-h-[80vh] overflow-hidden"
+                        className="rounded-[2rem] bg-white shadow-2xl max-h-[88dvh] sm:max-h-[80vh] overflow-hidden"
                         style={{ width: 'min(100%, 540px)' }}
                         onClick={(event) => event.stopPropagation()}
                     >
-                        <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4">
-                            <div>
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-indigo-500">{editingRequest ? 'Editar' : 'Nueva'}</p>
                                 <h3 className="text-xl font-black text-slate-900 sm:text-2xl">Solicitud de producto</h3>
                             </div>
-                            <button onClick={() => setShowRequestModal(false)} className="rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
+                            <button onClick={() => setShowRequestModal(false)} className="shrink-0 rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveRequest} className="flex max-h-[calc(80vh-80px)] flex-col">
-                            <div className="space-y-4 overflow-y-auto px-5 py-4">
+                        <form onSubmit={handleSaveRequest} className="flex max-h-[calc(88dvh-80px)] sm:max-h-[calc(80vh-80px)] flex-col">
+                            <div className="space-y-4 overflow-y-auto overscroll-contain px-5 py-4">
                                 <div>
                                     <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Buscar producto</label>
                                     <div className="relative mb-3">
@@ -1609,7 +1609,7 @@ const Procurement: React.FC = () => {
                                                 }
                                             }}
                                             placeholder="Busca por SKU o nombre..."
-                                            className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300"
+                                            className="w-full rounded-2xl border border-slate-200 bg-white py-3 sm:py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300"
                                         />
                                     </div>
                                     {showRequestSuggestions && requestProductSearch.trim() && (
@@ -1632,11 +1632,11 @@ const Procurement: React.FC = () => {
                                                         }}
                                                         className="flex w-full items-start justify-between gap-3 border-b border-slate-100 px-4 py-3 text-left last:border-b-0 hover:bg-slate-50"
                                                     >
-                                                        <div>
-                                                            <p className="font-black text-slate-900">{item.name}</p>
+                                                        <div className="min-w-0">
+                                                            <p className="font-black text-slate-900 break-words">{item.name}</p>
                                                             <p className="text-xs font-bold uppercase tracking-widest text-slate-400">{item.sku || 'SIN-SKU'}</p>
                                                         </div>
-                                                        <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600">
+                                                        <span className="shrink-0 rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-slate-600">
                                                             Stock {item.stock_qty || 0}
                                                         </span>
                                                     </button>
@@ -1776,20 +1776,20 @@ const Procurement: React.FC = () => {
             )}
 
             {showShipmentModal && canManageProcurement && (
-                <div className="fixed inset-0 z-[225] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={closeShipmentModal}>
-                    <div className="w-full max-w-4xl rounded-[2rem] bg-white shadow-2xl max-h-[92vh] overflow-hidden" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                            <div>
+                <div className="fixed inset-0 z-[225] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={closeShipmentModal}>
+                    <div className="w-full max-w-4xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl max-h-[92dvh] sm:max-h-[92vh] overflow-hidden" onClick={(event) => event.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 sm:py-5">
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-sky-500">{editingShipment ? 'Editar' : 'Nueva'}</p>
-                                <h3 className="text-2xl font-black text-slate-900">Importación en tránsito</h3>
+                                <h3 className="text-xl sm:text-2xl font-black text-slate-900">Importación en tránsito</h3>
                             </div>
-                            <button onClick={closeShipmentModal} className="rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
+                            <button onClick={closeShipmentModal} className="shrink-0 rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveShipment} className="flex max-h-[calc(92vh-88px)] flex-col">
-                            <div className="space-y-5 overflow-y-auto p-6">
+                        <form onSubmit={handleSaveShipment} className="flex max-h-[calc(92dvh-76px)] sm:max-h-[calc(92vh-88px)] flex-col">
+                            <div className="space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
                                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                     <div>
                                         <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Proveedor</label>
@@ -1889,9 +1889,9 @@ const Procurement: React.FC = () => {
                                     />
                                 </div>
 
-                                <div className="space-y-4 rounded-[2rem] border border-slate-100 bg-slate-50/80 p-5">
-                                    <div className="flex items-center justify-between">
-                                        <div>
+                                <div className="space-y-4 rounded-[2rem] border border-slate-100 bg-slate-50/80 p-4 sm:p-5">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div className="min-w-0">
                                             <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400">Productos en la importación</p>
                                             <h4 className="text-xl font-black text-slate-900">Detalle de carga</h4>
                                         </div>
@@ -1929,7 +1929,7 @@ const Procurement: React.FC = () => {
 
                                     <div className="space-y-3">
                                         {shipmentForm.items.map((item, index) => (
-                                            <div key={item.localId} className="grid grid-cols-1 gap-3 rounded-2xl bg-white p-4 md:grid-cols-[1.2fr_0.8fr_1.2fr_0.5fr_auto]">
+                                            <div key={item.localId} className="grid grid-cols-2 gap-3 rounded-2xl bg-white p-4 md:grid-cols-[1.2fr_0.8fr_1.2fr_0.5fr_auto]">
                                                 <select
                                                     value={item.productId}
                                                     onChange={(event) => {
@@ -1944,7 +1944,7 @@ const Procurement: React.FC = () => {
                                                         };
                                                         setShipmentForm((current) => ({ ...current, items: nextItems }));
                                                     }}
-                                                    className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
+                                                    className="col-span-2 md:col-span-1 min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
                                                 >
                                                     <option value="">Tomar desde inventario (opcional)</option>
                                                     {inventory.map((inventoryItem) => (
@@ -1961,7 +1961,7 @@ const Procurement: React.FC = () => {
                                                         setShipmentForm((current) => ({ ...current, items: nextItems }));
                                                     }}
                                                     placeholder="SKU (opcional)"
-                                                    className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
+                                                    className="col-span-2 md:col-span-1 min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
                                                 />
                                                 <input
                                                     value={item.productNameSnapshot}
@@ -1971,7 +1971,7 @@ const Procurement: React.FC = () => {
                                                         setShipmentForm((current) => ({ ...current, items: nextItems }));
                                                     }}
                                                     placeholder="Nombre del producto"
-                                                    className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
+                                                    className="col-span-2 md:col-span-1 min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
                                                 />
                                                 <input
                                                     type="number"
@@ -1982,7 +1982,7 @@ const Procurement: React.FC = () => {
                                                         nextItems[index] = { ...nextItems[index], qty: Math.max(1, Number(event.target.value || 1)) };
                                                         setShipmentForm((current) => ({ ...current, items: nextItems }));
                                                     }}
-                                                    className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
+                                                    className="min-w-0 rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
                                                 />
                                                 <button
                                                     type="button"
@@ -1997,7 +1997,7 @@ const Procurement: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 px-6 py-5 sm:flex-row sm:justify-end">
+                            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 sm:flex-row sm:justify-end">
                                 <button type="button" onClick={closeShipmentModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2011,14 +2011,14 @@ const Procurement: React.FC = () => {
             )}
 
             {selectedShipment && (
-                <div className="fixed inset-0 z-[230] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setSelectedShipment(null)}>
-                    <div className="w-full max-w-4xl rounded-[2rem] bg-white shadow-2xl max-h-[92vh] overflow-hidden" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                            <div>
+                <div className="fixed inset-0 z-[230] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={() => setSelectedShipment(null)}>
+                    <div className="flex flex-col w-full max-w-4xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl max-h-[92dvh] sm:max-h-[92vh] overflow-hidden" onClick={(event) => event.stopPropagation()}>
+                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 sm:py-5">
+                            <div className="min-w-0 flex-1 basis-48">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-sky-500">Importación</p>
-                                <h3 className="text-2xl font-black text-slate-900">{selectedShipment.supplier_name}</h3>
+                                <h3 className="text-xl sm:text-2xl font-black text-slate-900 break-words">{selectedShipment.supplier_name}</h3>
                             </div>
-                            <div className="flex items-center gap-3">
+                            <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
                                 {canViewStockAnalytics && (selectedShipment.status === 'received' || selectedShipment.status === 'in_warehouse') && (
                                     <button
                                         onClick={() => openShipmentReceiptModal(selectedShipment)}
@@ -2046,13 +2046,13 @@ const Procurement: React.FC = () => {
                                         Editar
                                     </button>
                                 )}
-                                <button onClick={() => setSelectedShipment(null)} className="rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
+                                <button onClick={() => setSelectedShipment(null)} className="shrink-0 rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
                                     <X size={18} />
                                 </button>
                             </div>
                         </div>
 
-                        <div className="space-y-6 overflow-y-auto p-6">
+                        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto overscroll-contain p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
                                 <div className="space-y-4">
                                     <ShipmentProgressTrack shipment={selectedShipment} />
@@ -2075,7 +2075,7 @@ const Procurement: React.FC = () => {
                                         </div>
                                         <div className="col-span-2 rounded-2xl bg-slate-50 p-4">
                                             <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">N° seguimiento</p>
-                                            <p className="mt-1 font-bold text-slate-900">{selectedShipment.tracking_number?.trim() || 'Sin seguimiento'}</p>
+                                            <p className="mt-1 font-bold text-slate-900 break-all">{selectedShipment.tracking_number?.trim() || 'Sin seguimiento'}</p>
                                         </div>
                                     </div>
                                     <div className="rounded-2xl bg-white border border-slate-200 p-4">
@@ -2087,7 +2087,7 @@ const Procurement: React.FC = () => {
                                 </div>
 
                                 <div className="space-y-4">
-                                    <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-5">
+                                    <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-4 sm:p-5">
                                         <div className="mb-4 flex items-center gap-2">
                                             <Package className="text-slate-500" size={18} />
                                             <h4 className="text-lg font-black text-slate-900">Productos que vienen</h4>
@@ -2101,11 +2101,11 @@ const Procurement: React.FC = () => {
                                             {shipmentDetailItems.map((item) => (
                                                 <div key={item.id} className="rounded-2xl bg-white p-4 shadow-sm">
                                                     <div className="flex items-start justify-between gap-4">
-                                                        <div>
-                                                            <p className="font-black text-slate-900">{item.product_name_snapshot}</p>
+                                                        <div className="min-w-0">
+                                                            <p className="font-black text-slate-900 break-words">{item.product_name_snapshot}</p>
                                                             <p className="text-xs font-black uppercase tracking-widest text-slate-400">{item.sku_snapshot}</p>
                                                         </div>
-                                                        <span className="rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-black text-indigo-700">
+                                                        <span className="shrink-0 rounded-full border border-indigo-200 bg-indigo-50 px-3 py-1 text-xs font-black text-indigo-700">
                                                             {item.qty} uds
                                                         </span>
                                                     </div>
@@ -2119,7 +2119,7 @@ const Procurement: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-5">
+                                    <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-4 sm:p-5">
                                         <div className="mb-4 flex items-center gap-2">
                                             <Link2 className="text-slate-500" size={18} />
                                             <h4 className="text-lg font-black text-slate-900">Solicitudes vinculadas</h4>
@@ -2148,21 +2148,21 @@ const Procurement: React.FC = () => {
             )}
 
             {showShipmentReceiptModal && shipmentReceiptTarget && canViewStockAnalytics && (
-                <div className="fixed inset-0 z-[232] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={closeShipmentReceiptModal}>
-                    <div className="w-full max-w-4xl rounded-[2rem] bg-white shadow-2xl max-h-[92vh] overflow-hidden" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                            <div>
+                <div className="fixed inset-0 z-[232] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={closeShipmentReceiptModal}>
+                    <div className="w-full max-w-4xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl max-h-[92dvh] sm:max-h-[92vh] overflow-hidden" onClick={(event) => event.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 sm:py-5">
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-emerald-500">Ingreso a stock</p>
-                                <h3 className="text-2xl font-black text-slate-900">{shipmentReceiptTarget.supplier_name}</h3>
+                                <h3 className="text-xl sm:text-2xl font-black text-slate-900 break-words">{shipmentReceiptTarget.supplier_name}</h3>
                             </div>
-                            <button onClick={closeShipmentReceiptModal} className="rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
+                            <button onClick={closeShipmentReceiptModal} className="shrink-0 rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveShipmentReceipt} className="flex max-h-[calc(92vh-88px)] flex-col">
-                            <div className="space-y-5 overflow-y-auto p-6">
-                                <div className="rounded-[2rem] border border-emerald-100 bg-emerald-50/70 p-5">
+                        <form onSubmit={handleSaveShipmentReceipt} className="flex max-h-[calc(92dvh-76px)] sm:max-h-[calc(92vh-88px)] flex-col">
+                            <div className="space-y-5 overflow-y-auto overscroll-contain p-5 sm:p-6">
+                                <div className="rounded-[2rem] border border-emerald-100 bg-emerald-50/70 p-4 sm:p-5">
                                     <p className="text-sm font-bold text-slate-800">
                                         Registrar este ingreso mueve stock de forma explícita y deja trazabilidad por línea de embarque.
                                     </p>
@@ -2173,8 +2173,8 @@ const Procurement: React.FC = () => {
 
                                 <div className="space-y-3">
                                     {shipmentReceiptLines.map((line, index) => (
-                                        <div key={line.shipmentItemId} className="grid grid-cols-1 gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 md:grid-cols-[auto_1.3fr_0.8fr_0.8fr_1.3fr]">
-                                            <label className="flex items-center justify-center">
+                                        <div key={line.shipmentItemId} className="grid grid-cols-2 gap-3 rounded-2xl border border-slate-100 bg-slate-50/60 p-4 md:grid-cols-[auto_1.3fr_0.8fr_0.8fr_1.3fr]">
+                                            <label className="col-span-2 md:col-span-1 flex items-center justify-start md:justify-center">
                                                 <input
                                                     type="checkbox"
                                                     checked={line.include}
@@ -2187,8 +2187,8 @@ const Procurement: React.FC = () => {
                                                     className="h-5 w-5 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
                                                 />
                                             </label>
-                                            <div>
-                                                <p className="font-black text-slate-900">{line.productNameSnapshot}</p>
+                                            <div className="col-span-2 md:col-span-1 min-w-0">
+                                                <p className="font-black text-slate-900 break-words">{line.productNameSnapshot}</p>
                                                 <p className="mt-1 text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">{line.skuSnapshot || 'SIN-SKU'}</p>
                                                 {!line.productId && (
                                                     <p className="mt-2 text-xs font-bold text-rose-600">No está vinculado a inventario. No se puede ingresar hasta mapearlo.</p>
@@ -2217,7 +2217,7 @@ const Procurement: React.FC = () => {
                                                     className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 font-bold text-slate-800 outline-none focus:border-emerald-300"
                                                 />
                                             </div>
-                                            <div className="rounded-2xl bg-white p-3 text-sm text-slate-600">
+                                            <div className="col-span-2 md:col-span-1 rounded-2xl bg-white p-3 text-sm text-slate-600">
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Destino</p>
                                                 <p className="mt-1 font-bold text-slate-900">
                                                     {line.productId
@@ -2241,7 +2241,7 @@ const Procurement: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 px-6 py-5 sm:flex-row sm:justify-end">
+                            <div className="flex flex-col-reverse gap-3 border-t border-slate-100 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-6 sm:py-5 sm:flex-row sm:justify-end">
                                 <button type="button" onClick={closeShipmentReceiptModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2255,20 +2255,20 @@ const Procurement: React.FC = () => {
             )}
 
             {requestToManage && canManageProcurement && (
-                <div className="fixed inset-0 z-[235] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setRequestToManage(null)}>
-                    <div className="w-full max-w-2xl rounded-[2rem] bg-white shadow-2xl" onClick={(event) => event.stopPropagation()}>
-                        <div className="flex items-center justify-between border-b border-slate-100 px-6 py-5">
-                            <div>
+                <div className="fixed inset-0 z-[235] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4" onClick={() => setRequestToManage(null)}>
+                    <div className="w-full max-w-2xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain" onClick={(event) => event.stopPropagation()}>
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-6 sm:py-5">
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-emerald-500">Gestión</p>
-                                <h3 className="text-2xl font-black text-slate-900">{requestToManage.product_name_snapshot}</h3>
+                                <h3 className="text-xl sm:text-2xl font-black text-slate-900 break-words">{requestToManage.product_name_snapshot}</h3>
                             </div>
-                            <button onClick={() => setRequestToManage(null)} className="rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
+                            <button onClick={() => setRequestToManage(null)} className="shrink-0 rounded-2xl bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200">
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <form onSubmit={handleSaveManagedRequest} className="space-y-5 p-6">
-                            <div className="rounded-[2rem] border border-slate-100 bg-slate-50/80 p-5">
+                        <form onSubmit={handleSaveManagedRequest} className="space-y-5 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
+                            <div className="rounded-[2rem] border border-slate-100 bg-slate-50/80 p-4 sm:p-5">
                                 <p className="text-sm font-bold text-slate-800">
                                     Solicitante: {getUserLabel(profilesById.get(requestToManage.requester_id))}
                                 </p>

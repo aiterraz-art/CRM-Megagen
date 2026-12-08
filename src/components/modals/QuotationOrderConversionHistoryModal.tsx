@@ -90,12 +90,12 @@ const QuotationOrderConversionHistoryModal = ({
     );
 
     const modalContent = (
-        <div className="fixed inset-0 z-[275] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
-            <div className="w-full max-w-5xl max-h-[92vh] rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-[275] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3 md:p-6">
+            <div className="w-full max-w-5xl max-h-[92dvh] sm:max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
                 <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6 md:py-5 border-b border-gray-100">
                     <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Trazabilidad de conversión</p>
-                        <h3 className="text-xl md:text-2xl font-black text-gray-900 mt-1">Cotización #{quotationFolio ?? '-'}</h3>
+                        <h3 className="text-lg sm:text-xl md:text-2xl font-black text-gray-900 mt-1">Cotización #{quotationFolio ?? '-'}</h3>
                         <p className="text-sm font-medium text-gray-500 mt-1 truncate">{clientName}</p>
                     </div>
                     <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 transition-colors shrink-0">
@@ -103,7 +103,7 @@ const QuotationOrderConversionHistoryModal = ({
                     </button>
                 </div>
 
-                <div className="flex-1 min-h-0 overflow-auto bg-gray-50 p-4 md:p-6">
+                <div className="flex-1 min-h-0 overflow-auto overscroll-contain bg-gray-50 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 md:p-6">
                     {loading ? (
                         <div className="rounded-[1.5rem] border border-gray-200 bg-white p-6 text-center text-sm font-bold text-gray-500">
                             Cargando historial...
@@ -123,7 +123,7 @@ const QuotationOrderConversionHistoryModal = ({
                                 const lastLog = attempt.logs[attempt.logs.length - 1];
 
                                 return (
-                                    <div key={attempt.attemptId} className="rounded-[1.5rem] border border-gray-200 bg-white p-5 shadow-sm space-y-4">
+                                    <div key={attempt.attemptId} className="rounded-[1.5rem] border border-gray-200 bg-white p-4 sm:p-5 shadow-sm space-y-4">
                                         <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                                             <div className="min-w-0">
                                                 <p className="text-sm font-black text-gray-900">Intento {attempt.attemptId.slice(0, 8)}</p>
@@ -131,7 +131,7 @@ const QuotationOrderConversionHistoryModal = ({
                                                     Último evento: {lastLog ? formatDateTime(lastLog.created_at) : '-'}
                                                 </p>
                                             </div>
-                                            <span className={`inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${summary.className}`}>
+                                            <span className={`self-start md:self-auto inline-flex items-center gap-2 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${summary.className}`}>
                                                 {summary.icon}
                                                 {summary.label}
                                             </span>
@@ -145,12 +145,12 @@ const QuotationOrderConversionHistoryModal = ({
                                                             <p className="text-sm font-black text-gray-900">{stageLabels[log.stage] || log.stage}</p>
                                                             <p className="text-xs font-medium text-gray-500">{formatDateTime(log.created_at)}</p>
                                                         </div>
-                                                        <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${statusStyles[log.status] || 'bg-gray-100 text-gray-700'}`}>
+                                                        <span className={`self-start md:self-auto px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${statusStyles[log.status] || 'bg-gray-100 text-gray-700'}`}>
                                                             {log.status}
                                                         </span>
                                                     </div>
                                                     {log.message && (
-                                                        <p className={`mt-2 text-sm font-medium ${log.status === 'failed' ? 'text-red-700' : 'text-gray-700'}`}>
+                                                        <p className={`mt-2 text-sm font-medium break-words ${log.status === 'failed' ? 'text-red-700' : 'text-gray-700'}`}>
                                                             {log.message}
                                                         </p>
                                                     )}

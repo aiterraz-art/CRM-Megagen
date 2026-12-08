@@ -2300,17 +2300,17 @@ const Quotations: React.FC = () => {
     }, [availableSellers, effectiveRole, profile?.email, profile?.full_name, profile?.id, profile?.status, selectedSellerId]);
 
     return (
-        <div className="space-y-8 max-w-6xl mx-auto">
+        <div className="space-y-6 sm:space-y-8 max-w-6xl mx-auto">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900 tracking-tight">Cotizaciones</h2>
-                    <p className="text-gray-400 font-medium mt-1 text-lg">Administra y sigue tus propuestas comerciales</p>
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">Cotizaciones</h2>
+                    <p className="text-gray-400 font-medium mt-1 text-sm sm:text-lg">Administra y sigue tus propuestas comerciales</p>
                 </div>
                 <button
                     onClick={() => setIsClientModalOpen(true)}
                     disabled={submitting}
-                    className="bg-side-gradient text-white px-8 py-4 rounded-[2rem] font-bold flex items-center shadow-xl shadow-indigo-100 active:scale-95 transition-all disabled:opacity-50"
+                    className="w-full md:w-auto justify-center bg-side-gradient text-white px-8 py-4 rounded-[2rem] font-bold flex items-center shadow-xl shadow-indigo-100 active:scale-95 transition-all disabled:opacity-50"
                 >
                     <Plus size={20} className="mr-3" />
                     {submitting ? 'Generando...' : 'Generar Cotización'}
@@ -2324,17 +2324,17 @@ const Quotations: React.FC = () => {
                     <input
                         type="text"
                         placeholder="Buscar por cliente o folio..."
-                        className="w-full pl-14 pr-6 py-4 bg-white border border-transparent rounded-3xl shadow-sm focus:ring-4 focus:ring-indigo-50 outline-none transition-all text-gray-600 font-medium"
+                        className="w-full pl-14 pr-6 py-3 sm:py-4 bg-white border border-transparent rounded-3xl shadow-sm focus:ring-4 focus:ring-indigo-50 outline-none transition-all text-gray-600 font-medium text-base"
                         value={quotationSearch}
                         onChange={(e) => setQuotationSearch(e.target.value)}
                     />
                 </div>
-                <div className="flex gap-2">
+                <div className="flex gap-2 overflow-x-auto no-scrollbar -mx-1 px-1 md:mx-0 md:px-0">
                     {FILTER_OPTIONS.map((filter) => (
                         <button
                             key={filter.value}
                             onClick={() => setActiveFilter(filter.value)}
-                            className={`px-6 py-4 rounded-3xl font-bold text-sm transition-all shadow-sm ${activeFilter === filter.value ? 'bg-white text-indigo-600 border border-indigo-100' : 'bg-gray-50 text-gray-400 hover:bg-white border border-transparent'}`}
+                            className={`shrink-0 whitespace-nowrap px-4 py-3 sm:px-6 sm:py-4 rounded-3xl font-bold text-sm transition-all shadow-sm ${activeFilter === filter.value ? 'bg-white text-indigo-600 border border-indigo-100' : 'bg-gray-50 text-gray-400 hover:bg-white border border-transparent'}`}
                         >
                             {filter.label}
                         </button>
@@ -2383,7 +2383,7 @@ const Quotations: React.FC = () => {
                         <div key={i} className="bg-white rounded-2xl p-4 h-32 animate-pulse shadow-sm"></div>
                     ))
                 ) : filteredQuotations.length === 0 ? (
-                    <div className="md:col-span-2 bg-white rounded-[2rem] border border-gray-100 p-12 text-center">
+                    <div className="md:col-span-2 bg-white rounded-[2rem] border border-gray-100 p-6 sm:p-12 text-center">
                         <p className="text-lg font-black text-gray-900">No hay cotizaciones para este filtro</p>
                         <p className="text-sm text-gray-500 mt-2">Ajusta búsqueda o estado para ver resultados.</p>
                     </div>
@@ -2397,12 +2397,12 @@ const Quotations: React.FC = () => {
                         return (
                         <div key={q.id} className="premium-card p-4 flex flex-col justify-between group">
                             <div className="space-y-3">
-                                <div className="flex justify-between items-start">
-                                    <div className="w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center border border-indigo-100 text-indigo-600 font-black text-sm uppercase shadow-sm">
+                                <div className="flex justify-between items-start gap-2">
+                                    <div className="shrink-0 w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center border border-indigo-100 text-indigo-600 font-black text-sm uppercase shadow-sm">
                                         {(q.client_name || 'CL').substring(0, 2)}
                                     </div>
-                                    <div className="flex flex-col items-end gap-1">
-                                        <div className="flex gap-1">
+                                    <div className="flex flex-col items-end gap-1 min-w-0">
+                                        <div className="flex flex-wrap justify-end gap-1">
                                             {/* Stage Badge */}
                                             {q.stage && (
                                                 <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wide border ${q.stage === 'won' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
@@ -2431,7 +2431,7 @@ const Quotations: React.FC = () => {
                                                 {q.interaction_type}
                                             </span>
                                         )}
-                                        <p className="text-[9px] font-bold text-gray-400 italic">Folio {q.folio || 'N/A'}</p>
+                                        <p className="text-[9px] font-bold text-gray-400 italic break-all text-right">Folio {q.folio || 'N/A'}</p>
                                     </div>
                                 </div>
 
@@ -2448,7 +2448,7 @@ const Quotations: React.FC = () => {
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-2 py-2 border-t border-gray-50">
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="text-[9px] text-gray-400 font-black uppercase tracking-widest mb-1">Vendedor</p>
                                         <p className="text-[11px] font-bold text-gray-700 truncate">{q.seller_name}</p>
                                     </div>
@@ -2479,7 +2479,7 @@ const Quotations: React.FC = () => {
                             <div className="pt-3 mt-auto space-y-2">
                                 <button
                                     onClick={() => setSelectedForTemplate(q)}
-                                    className="w-full bg-gray-900 text-white py-2 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-lg active:scale-95 transition-all flex items-center justify-center hover:bg-indigo-700 hover:shadow-indigo-100"
+                                    className="w-full bg-gray-900 text-white py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-lg active:scale-95 transition-all flex items-center justify-center hover:bg-indigo-700 hover:shadow-indigo-100"
                                 >
                                     <Eye size={12} className="mr-1.5" />
                                     Ver Documento
@@ -2488,7 +2488,7 @@ const Quotations: React.FC = () => {
                                     <button
                                         onClick={() => openQuoteViaWhatsApp(q)}
                                         disabled={!hasWhatsappTarget || isConvertedQuotation}
-                                        className={`flex-1 min-w-[78px] px-2 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${!hasWhatsappTarget || isConvertedQuotation
+                                        className={`flex-1 min-w-[78px] px-2 py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${!hasWhatsappTarget || isConvertedQuotation
                                                 ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
                                                 : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-600 hover:text-white'
                                             }`}
@@ -2507,7 +2507,7 @@ const Quotations: React.FC = () => {
                                     <button
                                         onClick={() => openQuoteViaEmail(q)}
                                         disabled={!hasEmailTarget || isConvertedQuotation}
-                                        className={`flex-1 min-w-[86px] px-2 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${!hasEmailTarget || isConvertedQuotation
+                                        className={`flex-1 min-w-[86px] px-2 py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${!hasEmailTarget || isConvertedQuotation
                                                 ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
                                                 : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-600 hover:text-white'
                                             }`}
@@ -2527,7 +2527,7 @@ const Quotations: React.FC = () => {
                                         <button
                                             onClick={() => handleConvertToOrder(q)}
                                             disabled={submitting || !canConvertOrder || isConvertedQuotation}
-                                            className={`flex-1 min-w-[110px] px-2 py-2 rounded-lg text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${submitting || !canConvertOrder || isConvertedQuotation
+                                            className={`flex-1 min-w-[110px] px-2 py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${submitting || !canConvertOrder || isConvertedQuotation
                                                 ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
                                                 : 'bg-green-50 text-green-600 border-green-100 hover:bg-green-600 hover:text-white'
                                                 }`}
@@ -2555,7 +2555,7 @@ const Quotations: React.FC = () => {
                                         {q.location && (
                                             <button
                                                 onClick={() => setSelectedLocation(q)}
-                                                className="p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-indigo-600 hover:bg-indigo-50 transition-all"
+                                                className="p-2.5 md:p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-indigo-600 hover:bg-indigo-50 transition-all"
                                                 title="Ver Ubicación"
                                             >
                                                 <MapPin size={14} />
@@ -2565,7 +2565,7 @@ const Quotations: React.FC = () => {
                                             {canViewOrderConversionTrace && (
                                                 <button
                                                     onClick={() => void openConversionHistory(q)}
-                                                    className="p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-slate-700 hover:bg-slate-50 transition-all"
+                                                    className="p-2.5 md:p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-slate-700 hover:bg-slate-50 transition-all"
                                                     title="Ver trazabilidad de conversión"
                                                 >
                                                     <History size={14} />
@@ -2576,7 +2576,7 @@ const Quotations: React.FC = () => {
                                                 <button
                                                     onClick={() => handleEditQuotation(q)}
                                                     disabled={isConvertedQuotation}
-                                                    className={`p-2 bg-white rounded-lg border border-gray-100 transition-all ${isConvertedQuotation
+                                                    className={`p-2.5 md:p-2 bg-white rounded-lg border border-gray-100 transition-all ${isConvertedQuotation
                                                         ? 'text-gray-300 cursor-not-allowed'
                                                         : 'text-gray-400 hover:text-amber-600 hover:bg-amber-50'
                                                         }`}
@@ -2589,7 +2589,7 @@ const Quotations: React.FC = () => {
                                                 <button
                                                     onClick={() => handleDeleteQuotation(q.id)}
                                                     disabled={isDeleting === q.id}
-                                                    className={`p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-red-600 hover:bg-red-50 transition-all ${isDeleting === q.id ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                                    className={`p-2.5 md:p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-red-600 hover:bg-red-50 transition-all ${isDeleting === q.id ? 'opacity-50 cursor-not-allowed' : ''}`}
                                                     title="Eliminar"
                                                 >
                                                     {isDeleting === q.id ? (
@@ -2610,12 +2610,12 @@ const Quotations: React.FC = () => {
             </div>
 
             {!loading && quotationTotals.filtered > QUOTATIONS_PAGE_SIZE && (
-                <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:flex-row">
+                <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-6 shadow-sm sm:flex-row">
                     <p className="text-xs font-bold uppercase tracking-widest text-gray-400">
                         Mostrando {filteredQuotations.length} de {quotationTotals.filtered} cotización(es). Página {currentPage} de {totalQuotationPages}.
                     </p>
 
-                    <div className="flex items-center gap-3">
+                    <div className="flex w-full items-center justify-between gap-3 sm:w-auto sm:justify-start">
                         <button
                             type="button"
                             onClick={() => setCurrentPage((page) => Math.max(1, page - 1))}
@@ -2662,7 +2662,7 @@ const Quotations: React.FC = () => {
             {
                 selectedLocation && (
                     <div className="fixed inset-0 z-[2000] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                        <div className="bg-white w-full max-w-4xl h-[600px] rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 relative flex flex-col">
+                        <div className="bg-white w-full max-w-4xl h-[75dvh] sm:h-[600px] rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 relative flex flex-col">
                             <div className="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur px-4 py-2 rounded-xl shadow-lg border border-gray-100">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Ubicación de Creación</p>
                                 <p className="font-bold text-indigo-600">Folio: {selectedLocation.folio}</p>
@@ -2721,9 +2721,9 @@ const Quotations: React.FC = () => {
 
             {
                 isClientModalOpen && (
-                    <div className="fixed inset-0 z-[2000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="bg-white w-full max-w-md rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
-                            <div className="p-6 bg-gradient-to-br from-indigo-600 to-purple-700 text-white flex justify-between items-center">
+                    <div className="fixed inset-0 z-[2000] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+                        <div className="bg-white w-full sm:max-w-md rounded-t-[2rem] sm:rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[92dvh] sm:max-h-none">
+                            <div className="p-5 sm:p-6 bg-gradient-to-br from-indigo-600 to-purple-700 text-white flex justify-between items-center shrink-0">
                                 <div className="flex items-center space-x-2">
                                     <User size={20} />
                                     <h3 className="font-bold text-lg">Seleccionar Cliente</h3>
@@ -2732,19 +2732,19 @@ const Quotations: React.FC = () => {
                                     <XIcon size={20} />
                                 </button>
                             </div>
-                            <div className="p-6 space-y-4">
+                            <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
                                 <div className="relative">
                                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                                     <input
                                         type="text"
                                         placeholder="Buscar cliente por nombre..."
-                                        className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-transparent rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium"
+                                        className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-transparent rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium text-base"
                                         value={clientSelectorSearch}
                                         onChange={(e) => setClientSelectorSearch(e.target.value)}
                                         autoFocus
                                     />
                                 </div>
-                                <div className="max-h-64 overflow-y-auto space-y-2 pr-1">
+                                <div className="max-h-[50dvh] sm:max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">
                                     {availableClients
                                         .filter(c => c.name.toLowerCase().includes(clientSelectorSearch.toLowerCase()))
                                         .map(client => (
@@ -2753,11 +2753,11 @@ const Quotations: React.FC = () => {
                                                 onClick={() => handleClientSelect(client)}
                                                 className="w-full p-4 flex items-center justify-between bg-white border border-gray-100 hover:border-indigo-300 hover:bg-indigo-50 rounded-2xl transition-all group"
                                             >
-                                                <div className="text-left">
-                                                    <p className="font-bold text-gray-900 group-hover:text-indigo-700 transition-colors uppercase text-sm">{client.name}</p>
+                                                <div className="text-left min-w-0">
+                                                    <p className="font-bold text-gray-900 group-hover:text-indigo-700 transition-colors uppercase text-sm break-words">{client.name}</p>
                                                     <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{client.zone || 'Sin Zona'}</p>
                                                 </div>
-                                                <ChevronRight size={18} className="text-gray-300 group-hover:text-indigo-500 transition-colors" />
+                                                <ChevronRight size={18} className="shrink-0 text-gray-300 group-hover:text-indigo-500 transition-colors" />
                                             </button>
                                         ))
                                     }
@@ -2775,19 +2775,19 @@ const Quotations: React.FC = () => {
 
             {
                 quotationPendingOrder && (
-                    <div className="fixed inset-0 z-[2100] bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="bg-white w-full max-w-lg rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300">
-                            <div className="p-6 bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex justify-between items-center">
-                                <div>
+                    <div className="fixed inset-0 z-[2100] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+                        <div className="bg-white w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[92dvh]">
+                            <div className="p-5 sm:p-6 bg-gradient-to-br from-emerald-600 to-teal-700 text-white flex justify-between items-center gap-3 shrink-0">
+                                <div className="min-w-0">
                                     <h3 className="font-bold text-lg">Comprobante de Pago</h3>
-                                    <p className="text-white/80 text-sm">{quotationPendingOrder.client_name}</p>
+                                    <p className="text-white/80 text-sm truncate">{quotationPendingOrder.client_name}</p>
                                 </div>
                                 <button onClick={closePaymentProofModal} className="p-2 hover:bg-white/20 rounded-full transition-all">
                                     <XIcon size={20} />
                                 </button>
                             </div>
 
-                            <div className="p-6 space-y-4">
+                            <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 space-y-4 overflow-y-auto overscroll-contain">
                                 <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm font-medium text-amber-900">
                                     Este cliente no tiene crédito. Debes adjuntar el comprobante de pago para generar el pedido y enviarlo a facturación.
                                 </div>
@@ -2853,7 +2853,7 @@ const Quotations: React.FC = () => {
                                     />
                                     {paymentProofFile && (
                                         <div className="rounded-2xl border border-gray-100 bg-white px-4 py-3">
-                                            <p className="text-sm font-bold text-gray-800">{paymentProofFile.name}</p>
+                                            <p className="text-sm font-bold text-gray-800 break-all">{paymentProofFile.name}</p>
                                             <p className="text-xs text-gray-500 mt-1">{(paymentProofFile.size / 1024 / 1024).toFixed(2)} MB</p>
                                         </div>
                                     )}
@@ -2877,7 +2877,7 @@ const Quotations: React.FC = () => {
                                     )}
                                 </div>
 
-                                <div className="flex gap-3 pt-2">
+                                <div className="flex flex-col-reverse sm:flex-row gap-3 pt-2">
                                     <button
                                         type="button"
                                         onClick={closePaymentProofModal}
@@ -2910,14 +2910,14 @@ const Quotations: React.FC = () => {
             {/* Item Entry Modal */}
             {
                 isItemModalOpen && selectedClient && (
-                    <div className="fixed inset-0 z-[2000] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="bg-white w-full max-w-2xl rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[85dvh]">
-                            <div className="p-6 bg-gradient-to-br from-indigo-600 to-purple-700 text-white flex justify-between items-center shrink-0">
-                                <div>
+                    <div className="fixed inset-0 z-[2000] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+                        <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 flex flex-col max-h-[92dvh] sm:max-h-[85dvh]">
+                            <div className="p-5 sm:p-6 bg-gradient-to-br from-indigo-600 to-purple-700 text-white flex justify-between items-center gap-3 shrink-0">
+                                <div className="min-w-0">
                                     <h3 className="font-bold text-lg">Detalles de Cotización</h3>
-                                    <p className="text-white/80 text-sm">Cliente: {selectedClient.name}</p>
+                                    <p className="text-white/80 text-sm truncate">Cliente: {selectedClient.name}</p>
                                 </div>
-                                <div className="flex gap-2">
+                                <div className="flex gap-2 shrink-0">
                                     {canSimulateLocation && (
                                         <button
                                             onClick={() => setIsLocationPickerOpen(true)}
@@ -2933,7 +2933,7 @@ const Quotations: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="p-6 overflow-y-auto">
+                            <div className="p-4 sm:p-6 overflow-y-auto overscroll-contain">
                                 {isDiscountLimited && (
                                     <div className="mb-4 p-3 rounded-xl border border-indigo-100 bg-indigo-50 text-indigo-800 text-xs font-bold">
                                         Vista comercial: costos y márgenes internos no se muestran en esta pantalla.
@@ -2981,7 +2981,7 @@ const Quotations: React.FC = () => {
                                             <button
                                                 type="button"
                                                 onClick={() => setIsSellerDirectoryModalOpen(true)}
-                                                className="rounded-2xl border border-indigo-200 bg-white px-4 py-2 text-xs font-black uppercase tracking-widest text-indigo-700 transition hover:bg-indigo-100"
+                                                className="rounded-2xl border border-indigo-200 bg-white px-4 py-3 md:py-2 text-xs font-black uppercase tracking-widest text-indigo-700 transition hover:bg-indigo-100"
                                             >
                                                 Agregar vendedor externo
                                             </button>
@@ -2989,7 +2989,7 @@ const Quotations: React.FC = () => {
                                         <select
                                             value={selectedSellerId || ''}
                                             onChange={(e) => setSelectedSellerId(e.target.value || null)}
-                                            className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-4 py-3 text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                                            className="mt-3 w-full rounded-2xl border border-indigo-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-gray-800 outline-none focus:ring-2 focus:ring-indigo-500"
                                         >
                                             <option value="">Selecciona un vendedor</option>
                                             {availableSellers.map((seller) => (
@@ -3007,7 +3007,7 @@ const Quotations: React.FC = () => {
 
                                 <div className="space-y-4">
                                     {formItems.map((item, index) => (
-                                        <div key={index} className="grid grid-cols-1 md:grid-cols-12 gap-3 p-4 bg-gray-50 rounded-2xl border border-gray-100 relative group">
+                                        <div key={index} className="grid grid-cols-2 md:grid-cols-12 gap-3 p-3 sm:p-4 bg-gray-50 rounded-2xl border border-gray-100 relative group">
                                             {(() => {
                                                 const resolvedProduct = resolveInventoryProduct(item);
                                                 const selectedProduct = item?.productId ? resolvedProduct : null;
@@ -3029,11 +3029,11 @@ const Quotations: React.FC = () => {
                                                     (suggestionsLoading || suggestions.length > 0);
                                                 return (
                                                     <>
-                                            <div className="col-span-1 md:col-span-3 relative">
+                                            <div className="col-span-2 md:col-span-3 relative">
                                                 <label className="text-[10px] uppercase font-bold text-gray-400">Código (SKU)</label>
                                                 <input
                                                     type="text"
-                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
                                                     placeholder="SKU..."
                                                     value={item.code}
                                                     onChange={(e) => {
@@ -3051,7 +3051,7 @@ const Quotations: React.FC = () => {
                                                 />
                                                 {codeSuggestionVisible && (
                                                     <div
-                                                        className="absolute z-50 w-64 max-h-72 overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-xl shadow-2xl mt-1"
+                                                        className="absolute z-50 w-full sm:w-64 max-h-72 overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-xl shadow-2xl mt-1"
                                                         onMouseDown={(e) => e.preventDefault()}
                                                     >
                                                         {suggestionsLoading && suggestions.length === 0 && (
@@ -3093,11 +3093,11 @@ const Quotations: React.FC = () => {
                                                     </div>
                                                 )}
                                             </div>
-                                            <div className="col-span-1 md:col-span-9 relative">
+                                            <div className="col-span-2 md:col-span-9 relative">
                                                 <label className="text-[10px] uppercase font-bold text-gray-400">Descripción</label>
                                                 <input
                                                     type="text"
-                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
                                                     placeholder="Descripción del producto..."
                                                     value={item.detail}
                                                     onChange={(e) => {
@@ -3144,9 +3144,9 @@ const Quotations: React.FC = () => {
                                                                     setActiveSuggestion(null);
                                                                 }}
                                                             >
-                                                                <div className="flex justify-between items-center">
-                                                                    <span className="text-xs font-bold text-gray-900">{p.name}</span>
-                                                                    <div className="flex items-center gap-2">
+                                                                <div className="flex justify-between items-center gap-2">
+                                                                    <span className="min-w-0 text-xs font-bold text-gray-900 break-words">{p.name}</span>
+                                                                    <div className="flex shrink-0 items-center gap-2">
                                                                         <span className="text-[10px] bg-gray-100 px-2 py-0.5 rounded font-mono">{p.sku}</span>
                                                                         <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-700">
                                                                             {getSuggestionMatchLabel(p, item.detail, 'detail')}
@@ -3167,7 +3167,7 @@ const Quotations: React.FC = () => {
                                                 <input
                                                     type="number"
                                                     min="1"
-                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
                                                     value={item.qty}
                                                     onChange={(e) => {
                                                         const newItems = [...formItems];
@@ -3183,7 +3183,7 @@ const Quotations: React.FC = () => {
                                                     min="0"
                                                     step="1"
                                                     disabled={!allowManualUnitPrice}
-                                                    className={`w-full border rounded-lg px-3 py-2 text-sm font-medium outline-none ${allowManualUnitPrice
+                                                    className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm font-medium outline-none ${allowManualUnitPrice
                                                         ? 'bg-white border-gray-200 focus:ring-2 focus:ring-indigo-500'
                                                         : 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
                                                         }`}
@@ -3202,7 +3202,7 @@ const Quotations: React.FC = () => {
                                                     type="number"
                                                     min="0"
                                                     max="100"
-                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                                                    className="w-full bg-white border border-gray-200 rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
                                                     value={item.discountPct || 0}
                                                     onChange={(e) => {
                                                         const discountPct = Math.max(0, Math.min(100, parseFloat(e.target.value) || 0));
@@ -3221,7 +3221,7 @@ const Quotations: React.FC = () => {
                                                     min="0"
                                                     step="1"
                                                     disabled={!allowManualNetPrice}
-                                                    className={`w-full border rounded-lg px-3 py-2 text-sm font-medium outline-none ${allowManualNetPrice
+                                                    className={`w-full border rounded-lg px-3 py-2.5 sm:py-2 text-base sm:text-sm font-medium outline-none ${allowManualNetPrice
                                                         ? 'bg-white border-gray-200 focus:ring-2 focus:ring-indigo-500'
                                                         : 'bg-gray-100 border-gray-200 text-gray-400 cursor-not-allowed'
                                                         }`}
@@ -3233,18 +3233,18 @@ const Quotations: React.FC = () => {
                                                     }}
                                                 />
                                             </div>
-                                            <div className="col-span-1 md:col-span-12 flex items-end justify-between md:justify-end gap-3">
+                                            <div className="col-span-2 md:col-span-12 flex items-end justify-between md:justify-end gap-3">
                                                 <p className="text-xs font-bold text-gray-400 uppercase tracking-wider">
                                                     Desc. aplicado: {getEffectiveDiscountPct(item).toFixed(2)}%
                                                 </p>
                                                 <p className="font-black text-lg text-gray-700">{formatMoney((item.qty || 0) * (item.netPrice || item.price || 0))}</p>
                                             </div>
                                             {selectedProduct && (
-                                                <div className="col-span-1 md:col-span-12 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2">
+                                                <div className="col-span-2 md:col-span-12 rounded-xl border border-indigo-100 bg-indigo-50 px-3 py-2">
                                                     <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Producto seleccionado</p>
                                                     <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
                                                         <span className="font-black text-indigo-900">{selectedProduct.sku || 'SIN-SKU'}</span>
-                                                        <span className="font-medium text-indigo-800">{selectedProduct.name || 'Sin nombre'}</span>
+                                                        <span className="font-medium text-indigo-800 break-words">{selectedProduct.name || 'Sin nombre'}</span>
                                                         <span className="font-black text-indigo-600">Stock actual: {selectedProduct.stock_qty ?? 0}</span>
                                                     </div>
                                                 </div>
@@ -3259,7 +3259,7 @@ const Quotations: React.FC = () => {
                                                         const newItems = formItems.filter((_, i) => i !== index);
                                                         setFormItems(newItems);
                                                     }}
-                                                    className="absolute -top-2 -right-2 bg-red-100 text-red-500 p-1 rounded-full opacity-0 group-hover:opacity-100 transition-all"
+                                                    className="absolute -top-2 -right-2 bg-red-100 text-red-500 p-2 md:p-1 rounded-full opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-all"
                                                 >
                                                     <XIcon size={14} />
                                                 </button>
@@ -3275,7 +3275,7 @@ const Quotations: React.FC = () => {
                                     </button>
                                 </div>
 
-                                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
                                     <div>
                                         <label className="text-xs uppercase font-bold text-gray-400 mb-2 block">Condición de Pago</label>
                                         <div className="rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-4">
@@ -3288,7 +3288,7 @@ const Quotations: React.FC = () => {
                                     <div>
                                         <label className="text-xs uppercase font-bold text-gray-400 mb-2 block">Comentarios Adicionales</label>
                                         <textarea
-                                            className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none h-24 resize-none"
+                                            className="w-full bg-white border border-gray-200 rounded-xl px-4 py-3 text-base sm:text-sm font-medium focus:ring-2 focus:ring-indigo-500 outline-none h-24 resize-none"
                                             placeholder="Instrucciones de entrega..."
                                             value={formComments}
                                             onChange={(e) => setFormComments(e.target.value)}
@@ -3339,19 +3339,19 @@ const Quotations: React.FC = () => {
 
 
                             {createError && (
-                                <div className="mx-6 mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-center gap-3">
+                                <div className="mx-4 sm:mx-6 mb-4 bg-red-50 border border-red-200 text-red-700 px-4 py-3 rounded-lg flex items-start sm:items-center gap-3">
                                     <span className="font-bold">Error:</span>
-                                    <span className="text-sm">{createError}</span>
+                                    <span className="text-sm min-w-0 break-words">{createError}</span>
                                 </div>
                             )}
 
                             {isSellerDirectoryModalOpen && (
-                                <div className="fixed inset-0 z-[2200] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-                                    <div className="w-full max-w-2xl rounded-[2rem] bg-white shadow-2xl border border-gray-100 overflow-hidden">
-                                        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-5">
-                                            <div>
+                                <div className="fixed inset-0 z-[2200] flex items-end sm:items-center justify-center bg-black/50 sm:p-4 backdrop-blur-sm">
+                                    <div className="w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[92dvh]">
+                                        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-5 sm:px-6 py-5 shrink-0">
+                                            <div className="min-w-0">
                                                 <p className="text-[10px] font-black uppercase tracking-[0.24em] text-indigo-500">Catálogo comercial</p>
-                                                <h3 className="mt-1 text-2xl font-black text-gray-900">Agregar vendedor externo</h3>
+                                                <h3 className="mt-1 text-xl sm:text-2xl font-black text-gray-900">Agregar vendedor externo</h3>
                                                 <p className="mt-2 text-sm font-medium text-gray-500">
                                                     Úsalo para vendedores que deben aparecer en la cotización, pero no necesitan acceso al CRM.
                                                 </p>
@@ -3366,7 +3366,7 @@ const Quotations: React.FC = () => {
                                             </button>
                                         </div>
 
-                                        <div className="px-6 py-5 space-y-5">
+                                        <div className="px-5 sm:px-6 py-5 space-y-5 overflow-y-auto overscroll-contain">
                                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                                 <div>
                                                     <label className="mb-2 block text-[11px] font-black uppercase tracking-widest text-gray-400">
@@ -3377,7 +3377,7 @@ const Quotations: React.FC = () => {
                                                         value={newSellerName}
                                                         onChange={(e) => setNewSellerName(e.target.value)}
                                                         placeholder="Ej. Daniela Carvajal"
-                                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none transition focus:border-indigo-300 focus:bg-white"
                                                     />
                                                 </div>
                                                 <div>
@@ -3389,7 +3389,7 @@ const Quotations: React.FC = () => {
                                                         value={newSellerEmail}
                                                         onChange={(e) => setNewSellerEmail(e.target.value)}
                                                         placeholder="Ej. dcarvajal@externo.cl"
-                                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-700 outline-none transition focus:border-indigo-300 focus:bg-white"
+                                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none transition focus:border-indigo-300 focus:bg-white"
                                                     />
                                                 </div>
                                             </div>
@@ -3420,7 +3420,7 @@ const Quotations: React.FC = () => {
                                             </div>
                                         </div>
 
-                                        <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/80 px-6 py-4 sm:flex-row sm:justify-end">
+                                        <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/80 px-5 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 sm:flex-row sm:justify-end shrink-0">
                                             <button
                                                 type="button"
                                                 onClick={() => setIsSellerDirectoryModalOpen(false)}
@@ -3446,8 +3446,8 @@ const Quotations: React.FC = () => {
                             {
                                 isLocationPickerOpen && (
                                     <div className="fixed inset-0 z-[2100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                                        <div className="bg-white w-full max-w-4xl h-[600px] rounded-3xl shadow-2xl overflow-hidden relative flex flex-col">
-                                            <div className="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur px-4 py-2 rounded-xl shadow-lg border border-gray-100">
+                                        <div className="bg-white w-full max-w-4xl h-[75dvh] sm:h-[600px] rounded-3xl shadow-2xl overflow-hidden relative flex flex-col">
+                                            <div className="absolute top-4 left-4 right-16 sm:right-auto z-10 bg-white/90 backdrop-blur px-4 py-2 rounded-xl shadow-lg border border-gray-100">
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Simulación GPS</p>
                                                 <p className="font-bold text-indigo-600">Haz click en el mapa para fijar ubicación</p>
                                             </div>
@@ -3486,7 +3486,7 @@ const Quotations: React.FC = () => {
                                                     <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20">
                                                         <button
                                                             onClick={() => setIsLocationPickerOpen(false)}
-                                                            className="bg-green-500 text-white px-8 py-3 rounded-full font-bold shadow-xl hover:bg-green-600 transition-all active:scale-95 flex items-center"
+                                                            className="whitespace-nowrap bg-green-500 text-white px-6 sm:px-8 py-3 rounded-full font-bold shadow-xl hover:bg-green-600 transition-all active:scale-95 flex items-center"
                                                         >
                                                             <CheckCircle2 size={18} className="mr-2" />
                                                             Confirmar Ubicación
@@ -3499,7 +3499,7 @@ const Quotations: React.FC = () => {
                                 )
                             }
 
-                            <div className="p-4 md:p-6 border-t border-gray-100 bg-gray-50 flex flex-col md:flex-row justify-between items-center shrink-0 gap-3 md:gap-0">
+                            <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6 border-t border-gray-100 bg-gray-50 flex flex-col md:flex-row justify-between items-center shrink-0 gap-3 md:gap-0">
                                 <div className="w-full md:w-auto text-center md:text-left">
                                     <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Total Estimado</p>
                                     <p className="text-xl md:text-2xl font-black text-indigo-600">
@@ -3530,17 +3530,17 @@ const Quotations: React.FC = () => {
 
             {/* Interaction Type Selection Modal */}
             {isInteractionModalOpen && (
-                <div className="fixed inset-0 z-[2200] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                    <div className="bg-white w-full max-w-sm rounded-[2.5rem] shadow-2xl p-8 animate-in zoom-in duration-300">
+                <div className="fixed inset-0 z-[2200] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4">
+                    <div className="bg-white w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 animate-in zoom-in duration-300">
                         <div className="text-center space-y-4">
-                            <div className="w-16 h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-6 text-indigo-600">
+                            <div className="w-14 h-14 sm:w-16 sm:h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-4 sm:mb-6 text-indigo-600">
                                 <MapPin size={32} />
                             </div>
-                            <h3 className="text-2xl font-black text-gray-900 leading-tight">¿Cómo se realizó esta atención?</h3>
+                            <h3 className="text-xl sm:text-2xl font-black text-gray-900 leading-tight">¿Cómo se realizó esta atención?</h3>
                             <p className="text-gray-400 font-medium text-sm">Capturaremos tu ubicación actual para el registro.</p>
                         </div>
 
-                        <div className="mt-8 space-y-3">
+                        <div className="mt-6 sm:mt-8 space-y-3">
                             {[
                                 { id: 'Presencial', icon: <User size={18} />, desc: 'Visita en clínica', disabled: !hasOnSiteVisit },
                                 { id: 'WhatsApp', icon: <MessageSquare size={18} />, desc: 'Conversación digital', disabled: false },
@@ -3573,7 +3573,7 @@ const Quotations: React.FC = () => {
                                 </div>
                             )}
 
-                        <div className="mt-8 flex gap-3">
+                        <div className="mt-6 sm:mt-8 flex gap-3">
                             <button
                                 onClick={() => setIsInteractionModalOpen(false)}
                                 className="flex-1 py-4 text-gray-400 font-bold text-sm hover:text-gray-600"
@@ -3593,7 +3593,7 @@ const Quotations: React.FC = () => {
             )}
             {/* Empty State Help */}
             {!loading && quotations.length === 0 && (
-                <div className="bg-indigo-50/50 border-2 border-dashed border-indigo-100 rounded-[3rem] p-12 text-center mt-8">
+                <div className="bg-indigo-50/50 border-2 border-dashed border-indigo-100 rounded-3xl sm:rounded-[3rem] p-6 sm:p-12 text-center mt-8">
 
                     <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center mx-auto mb-6 shadow-sm">
                         <ShoppingBag className="text-indigo-400" size={28} />

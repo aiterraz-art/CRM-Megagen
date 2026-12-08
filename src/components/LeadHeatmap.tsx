@@ -53,7 +53,7 @@ const LeadHeatmap = ({ leads, onCall, onWhatsApp, onEmail }: Props) => {
 
     if (mappableLeads.length === 0) {
         return (
-            <div className="premium-card p-10 text-center">
+            <div className="premium-card p-6 sm:p-10 text-center">
                 <MapPin className="mx-auto mb-3 text-gray-300" size={40} />
                 <p className="text-gray-500 font-bold">No hay leads con coordenadas para mostrar en el mapa.</p>
             </div>
@@ -63,7 +63,7 @@ const LeadHeatmap = ({ leads, onCall, onWhatsApp, onEmail }: Props) => {
     const selectedHasPhone = normalizeChileanPhone(selectedLead?.phone || null);
 
     return (
-        <div className="premium-card p-3 h-[72vh] min-h-[520px] overflow-hidden">
+        <div className="premium-card p-3 h-[72vh] min-h-[420px] sm:min-h-[520px] overflow-hidden">
             <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}>
                 <Map
                     defaultCenter={center}

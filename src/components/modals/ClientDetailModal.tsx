@@ -1128,7 +1128,7 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
 };
 
 const EmptyState = ({ message }: { message: string }) => (
-    <div className="p-12 text-center flex flex-col items-center justify-center opacity-40">
+    <div className="p-8 sm:p-12 text-center flex flex-col items-center justify-center opacity-40">
         <div className="w-16 h-16 bg-gray-200 rounded-full mb-4"></div>
         <p className="font-bold text-gray-900">{message}</p>
     </div>

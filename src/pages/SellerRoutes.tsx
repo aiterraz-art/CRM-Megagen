@@ -215,9 +215,9 @@ const SellerRoutes = () => {
     if (!apiKey) return <div className="p-8">Missing Google Maps API Key</div>;
 
     return (
-        <div className="flex h-[calc(100vh-100px)] gap-6">
-            <div className="w-80 flex flex-col gap-4 shrink-0">
-                <div className="bg-white p-6 rounded-3xl shadow-sm border border-gray-100 space-y-4">
+        <div className="flex flex-col md:flex-row md:h-[calc(100vh-100px)] gap-4 md:gap-6">
+            <div className="w-full md:w-80 flex flex-col gap-4 shrink-0">
+                <div className="bg-white p-5 md:p-6 rounded-3xl shadow-sm border border-gray-100 space-y-4">
                     <h2 className="font-black text-xl text-gray-900 flex items-center">
                         <RouteIcon className="mr-2 text-indigo-600" size={24} />
                         Rutas de Venta
@@ -228,7 +228,7 @@ const SellerRoutes = () => {
                         <div className="relative">
                             <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                             <select
-                                className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-transparent rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none appearance-none"
+                                className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-transparent rounded-xl text-base sm:text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none appearance-none"
                                 value={selectedUser}
                                 onChange={(e) => setSelectedUser(e.target.value)}
                             >
@@ -246,7 +246,7 @@ const SellerRoutes = () => {
                             <Calendar className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={16} />
                             <input
                                 type="date"
-                                className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-transparent rounded-xl text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
+                                className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-transparent rounded-xl text-base sm:text-sm font-bold focus:ring-2 focus:ring-indigo-500 outline-none"
                                 value={selectedDate}
                                 onChange={(e) => setSelectedDate(e.target.value)}
                             />
@@ -263,7 +263,7 @@ const SellerRoutes = () => {
                     </button>
                 </div>
 
-                <div className="flex-1 bg-white p-4 rounded-3xl shadow-sm border border-gray-100 overflow-y-auto">
+                <div className="flex-1 max-h-[50dvh] md:max-h-none bg-white p-4 rounded-3xl shadow-sm border border-gray-100 overflow-y-auto">
                     <h3 className="font-bold text-gray-900 mb-4 px-2">{timelineTitle}</h3>
                     <div className="space-y-3 relative">
                         <div className="absolute left-[19px] top-2 bottom-2 w-0.5 bg-gray-100 z-0"></div>
@@ -281,13 +281,13 @@ const SellerRoutes = () => {
                                         <div className={`w-10 h-10 rounded-full ${style.bg} text-white border-4 border-white shadow-sm flex items-center justify-center shrink-0 group-hover:scale-110 transition-transform text-[10px] font-black`}>
                                             {style.label}
                                         </div>
-                                        <div className="ml-3 bg-gray-50 p-3 rounded-xl flex-1 border border-transparent group-hover:border-indigo-100 group-hover:bg-indigo-50/30 transition-all">
+                                        <div className="ml-3 min-w-0 bg-gray-50 p-3 rounded-xl flex-1 border border-transparent group-hover:border-indigo-100 group-hover:bg-indigo-50/30 transition-all">
                                             <div className="flex justify-between items-center mb-1">
                                                 <span className="font-bold text-xs text-indigo-600 inline-flex items-center">
                                                     <Clock size={12} className="mr-1" /> {formatTime(point.timestamp)}
                                                 </span>
                                             </div>
-                                            <p className="text-xs font-medium text-gray-700">{pointDescription(point)}</p>
+                                            <p className="text-xs font-medium text-gray-700 break-words">{pointDescription(point)}</p>
                                         </div>
                                     </div>
                                 );
@@ -297,7 +297,7 @@ const SellerRoutes = () => {
                 </div>
             </div>
 
-            <div className="flex-1 bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100 relative">
+            <div className="flex-none h-[60dvh] min-h-[360px] md:h-auto md:min-h-0 md:flex-1 bg-white rounded-3xl shadow-xl overflow-hidden border border-gray-100 relative">
                 <APIProvider apiKey={apiKey}>
                     <Map
                         defaultCenter={{ lat: -33.4489, lng: -70.6693 }}

@@ -996,11 +996,198 @@ const Orders = () => {
 
     const orderStats = orderTotals;
 
+    const getOrderRowContext = (order: EnrichedOrder) => {
+        const canResend = canResendOrderEmail(canResendAnyOrder, profile?.id, order);
+        const canRetryEmail = canResend && ['failed', 'pending'].includes(String(order.payment_email_status || '').toLowerCase());
+        const canCancel = canCancelOrder(canCancelAnyOrder, profile?.id, order);
+        const canManageCourier = canManageCourierShipment;
+        const isCancelled = String(order.status || '').toLowerCase() === 'cancelled';
+        const isDispatchLocked = ['assigned', 'out_for_delivery', 'delivered'].includes(String(order.delivery_status || '').toLowerCase());
+        const hasCourier = isCourierShipment(order);
+        const canEditCourier = canManageCourier && !isCancelled && (!isDispatchLocked || hasCourier);
+        return { canResend, canRetryEmail, canCancel, canManageCourier, isCancelled, isDispatchLocked, hasCourier, canEditCourier };
+    };
+
+    const renderOrderStatusBadge = (order: EnrichedOrder) => (
+        <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${String(order.status || '').toLowerCase() === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
+            {order.status || 'N/A'}
+        </span>
+    );
+
+    const renderEmailStatus = (order: EnrichedOrder) => {
+        const { canRetryEmail } = getOrderRowContext(order);
+        return (
+            <div className="space-y-1">
+                <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${getPaymentEmailStatusStyles(order.payment_email_status)}`}>
+                    {getPaymentEmailStatusLabel(order.payment_email_status)}
+                </span>
+                {order.payment_email_error && (
+                    <p className="text-[11px] font-medium text-red-600 max-w-[200px] truncate" title={order.payment_email_error}>
+                        {order.payment_email_error}
+                    </p>
+                )}
+                {canRetryEmail ? (
+                    <button
+                        onClick={() => handleResendOrderEmail(order)}
+                        disabled={resendingOrderId === order.id}
+                        className="mt-2 inline-flex items-center px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-[11px] font-black uppercase tracking-wider hover:bg-red-100 transition-all disabled:opacity-50"
+                    >
+                        {resendingOrderId === order.id ? (
+                            <div className="w-4 h-4 border-2 border-red-700 border-t-transparent animate-spin rounded-full" />
+                        ) : (
+                            <>
+                                <Send size={14} className="mr-2" />
+                                Reenviar correo
+                            </>
+                        )}
+                    </button>
+                ) : null}
+            </div>
+        );
+    };
+
+    const renderDeliveryStatus = (order: EnrichedOrder) => {
+        const { hasCourier } = getOrderRowContext(order);
+        return (
+            <div className="space-y-1">
+                <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${getDeliveryStatusStyles(order.delivery_status)}`}>
+                    {getDeliveryStatusLabel(order.delivery_status)}
+                </span>
+                {hasCourier ? (
+                    <div className="space-y-1">
+                        <p className="text-[11px] font-black text-sky-700">
+                            {getCourierLabel(order.courier_name)}
+                        </p>
+                        <p className="text-[11px] font-medium text-gray-500 break-all">
+                            Seguimiento: {order.tracking_number || 'Sin número'}
+                        </p>
+                    </div>
+                ) : null}
+            </div>
+        );
+    };
+
+    // Acciones compartidas entre la tabla (desktop) y las tarjetas (móvil).
+    const renderOrderActions = (order: EnrichedOrder, variant: 'table' | 'card') => {
+        const { canResend, canCancel, canManageCourier, isCancelled, isDispatchLocked, hasCourier, canEditCourier } = getOrderRowContext(order);
+        const isCard = variant === 'card';
+        const containerClass = isCard ? 'grid grid-cols-2 gap-2' : 'flex flex-col items-start gap-2';
+        const sizeClass = isCard ? 'justify-center min-h-[40px] text-center' : '';
+        return (
+            <div className={containerClass}>
+                {order.payment_proof_path ? (
+                    <button
+                        onClick={() => openPaymentProofPreview(order)}
+                        className={`inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-[11px] font-black uppercase tracking-wider hover:bg-gray-50 transition-all ${sizeClass}`}
+                    >
+                        <Eye size={14} className="mr-2" />
+                        Ver comprobante
+                    </button>
+                ) : !isCard ? (
+                    <span className="text-xs text-gray-400 font-medium">Sin comprobante</span>
+                ) : null}
+
+                {order.delivery_photo_url ? (
+                    <button
+                        onClick={() => void openDeliveryProofPreview(order)}
+                        className={`inline-flex items-center px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-black uppercase tracking-wider hover:bg-emerald-100 transition-all ${sizeClass}`}
+                    >
+                        <Eye size={14} className="mr-2" />
+                        Ver entrega
+                    </button>
+                ) : !isCard ? (
+                    <span className="text-xs text-gray-400 font-medium">Sin prueba de entrega</span>
+                ) : null}
+
+                <button
+                    onClick={() => void openOrderPdfPreview(order)}
+                    className={`inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-[11px] font-black uppercase tracking-wider hover:bg-gray-50 transition-all ${sizeClass}`}
+                >
+                    <FileText size={14} className="mr-2" />
+                    Ver PDF
+                </button>
+
+                <button
+                    onClick={() => void openNotificationHistory(order)}
+                    className={`inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-[11px] font-black uppercase tracking-wider hover:bg-gray-50 transition-all ${sizeClass}`}
+                >
+                    <History size={14} className="mr-2" />
+                    Historial correo
+                </button>
+
+                {canResend ? (
+                    <button
+                        onClick={() => handleResendOrderEmail(order)}
+                        disabled={resendingOrderId === order.id}
+                        className={`inline-flex items-center px-3 py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-black uppercase tracking-wider hover:bg-indigo-700 transition-all disabled:opacity-50 ${sizeClass}`}
+                    >
+                        {resendingOrderId === order.id ? (
+                            <div className="w-4 h-4 border-2 border-white border-t-transparent animate-spin rounded-full" />
+                        ) : (
+                            <>
+                                <Send size={14} className="mr-2" />
+                                Reenviar
+                            </>
+                        )}
+                    </button>
+                ) : null}
+
+                {canManageCourier ? (
+                    <button
+                        onClick={() => openCourierModal(order)}
+                        disabled={!canEditCourier || savingCourierOrderId === order.id}
+                        title={
+                            !canEditCourier
+                                ? 'No se puede marcar encomienda en un pedido ya tomado por despacho local o cancelado.'
+                                : hasCourier
+                                    ? 'Editar datos de encomienda'
+                                    : 'Marcar pedido enviado por encomienda'
+                        }
+                        className={`inline-flex items-center px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 text-[11px] font-black uppercase tracking-wider hover:bg-sky-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass}`}
+                    >
+                        {savingCourierOrderId === order.id ? (
+                            <div className="w-4 h-4 border-2 border-sky-700 border-t-transparent animate-spin rounded-full" />
+                        ) : (
+                            <>
+                                <Truck size={14} className="mr-2" />
+                                {hasCourier ? 'Editar encomienda' : 'Marcar encomienda'}
+                            </>
+                        )}
+                    </button>
+                ) : null}
+
+                {canCancel ? (
+                    <button
+                        onClick={() => handleCancelOrder(order)}
+                        disabled={isCancelled || isDispatchLocked || cancellingOrderId === order.id}
+                        title={
+                            isCancelled
+                                ? 'Este pedido ya fue cancelado.'
+                                : isDispatchLocked
+                                    ? 'No se puede cancelar un pedido ya asignado a despacho o entregado.'
+                                    : 'Cancelar pedido y reabrir cotización'
+                        }
+                        className={`inline-flex items-center px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700 text-[11px] font-black uppercase tracking-wider hover:bg-amber-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass}`}
+                    >
+                        {cancellingOrderId === order.id ? (
+                            <div className="w-4 h-4 border-2 border-amber-700 border-t-transparent animate-spin rounded-full" />
+                        ) : (
+                            <>
+                                <RotateCcw size={14} className="mr-2" />
+                                Cancelar
+                            </>
+                        )}
+                    </button>
+                ) : null}
+            </div>
+        );
+    };
+
     return (
-        <div className="space-y-8 max-w-7xl mx-auto">
+        <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
                         <ShoppingCart className="text-indigo-600" />
                         Pedidos
                     </h2>
@@ -1009,17 +1196,17 @@ const Orders = () => {
                         <p className="text-xs text-gray-400 mt-2">Última actualización: {new Date(lastRefreshAt).toLocaleString('es-CL')}</p>
                     )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="grid grid-cols-2 gap-3 sm:flex sm:items-center">
                     <Link
                         to="/quotations"
-                        className="px-4 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-bold inline-flex items-center hover:bg-indigo-700 transition-all"
+                        className="px-3 sm:px-4 py-3 rounded-2xl bg-indigo-600 text-white text-sm font-bold inline-flex items-center justify-center hover:bg-indigo-700 transition-all"
                     >
                         <FileText size={16} className="mr-2" />
                         Ir a Cotizaciones
                     </Link>
                     <button
                         onClick={fetchOrders}
-                        className="px-4 py-3 rounded-2xl bg-white border border-gray-200 text-gray-700 text-sm font-bold inline-flex items-center hover:bg-gray-50 transition-all"
+                        className="px-3 sm:px-4 py-3 rounded-2xl bg-white border border-gray-200 text-gray-700 text-sm font-bold inline-flex items-center justify-center hover:bg-gray-50 transition-all"
                     >
                         <RefreshCw size={16} className="mr-2" />
                         Actualizar
@@ -1027,22 +1214,22 @@ const Orders = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
                 <div className="premium-card p-4">
                     <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Total Pedidos</p>
-                    <p className="text-3xl font-black text-gray-900 mt-2">{orderStats.total}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-gray-900 mt-2">{orderStats.total}</p>
                 </div>
                 <div className="premium-card p-4">
                     <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Completados</p>
-                    <p className="text-3xl font-black text-emerald-600 mt-2">{orderStats.completed}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-emerald-600 mt-2">{orderStats.completed}</p>
                 </div>
                 <div className="premium-card p-4">
                     <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Entregados</p>
-                    <p className="text-3xl font-black text-indigo-600 mt-2">{orderStats.delivered}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-indigo-600 mt-2">{orderStats.delivered}</p>
                 </div>
-                <div className="premium-card p-4">
+                <div className="premium-card p-4 col-span-2 md:col-span-1 min-w-0">
                     <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Monto Facturado</p>
-                    <p className="text-3xl font-black text-gray-900 mt-2">{formatMoney(orderStats.billedAmount)}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-gray-900 mt-2 break-words">{formatMoney(orderStats.billedAmount)}</p>
                 </div>
             </div>
 
@@ -1054,23 +1241,23 @@ const Orders = () => {
                             value={search}
                             onChange={(e) => setSearch(e.target.value)}
                             placeholder="Buscar por cliente, vendedor, folio pedido o cotización..."
-                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                     </div>
 
-                    <div className="grid grid-cols-1 gap-3 md:grid-cols-2 md:min-w-[320px]">
+                    <div className="grid grid-cols-2 gap-3 md:min-w-[320px]">
                         <input
                             type="date"
                             value={dateFrom}
                             onChange={(e) => setDateFrom(e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                             aria-label="Fecha desde"
                         />
                         <input
                             type="date"
                             value={dateTo}
                             onChange={(e) => setDateTo(e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                             aria-label="Fecha hasta"
                         />
                     </div>
@@ -1079,13 +1266,13 @@ const Orders = () => {
                         <div className="flex bg-gray-100 p-1 rounded-xl">
                             <button
                                 onClick={() => setViewMode('all')}
-                                className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${viewMode === 'all' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                                className={`flex-1 md:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all ${viewMode === 'all' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
                             >
                                 Todos
                             </button>
                             <button
                                 onClick={() => setViewMode('mine')}
-                                className={`px-4 py-2 text-xs font-bold rounded-lg transition-all ${viewMode === 'mine' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
+                                className={`flex-1 md:flex-none px-4 py-2 text-xs font-bold rounded-lg transition-all ${viewMode === 'mine' ? 'bg-white shadow text-gray-900' : 'text-gray-500 hover:text-gray-700'}`}
                             >
                                 Mis Pedidos
                             </button>
@@ -1111,7 +1298,7 @@ const Orders = () => {
                     </div>
                 )}
 
-                <div className="flex flex-wrap gap-2">
+                <div className="-mx-4 flex gap-2 overflow-x-auto no-scrollbar px-4 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
                     {([
                         { key: 'active', label: 'Activos' },
                         { key: 'completed', label: 'Completados' },
@@ -1120,7 +1307,7 @@ const Orders = () => {
                         <button
                             key={`order-${option.key}`}
                             onClick={() => setOrderStatusFilter(option.key)}
-                            className={`px-3 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border ${orderStatusFilter === option.key ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
+                            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border ${orderStatusFilter === option.key ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
                         >
                             {option.label}
                         </button>
@@ -1136,7 +1323,7 @@ const Orders = () => {
                         <button
                             key={`delivery-${option.key}`}
                             onClick={() => setDeliveryStatusFilter(option.key)}
-                            className={`px-3 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border ${deliveryStatusFilter === option.key ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
+                            className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-xl text-[11px] font-black uppercase tracking-wider border ${deliveryStatusFilter === option.key ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-white text-gray-600 border-gray-200 hover:border-gray-300'}`}
                         >
                             {option.label}
                         </button>
@@ -1157,7 +1344,45 @@ const Orders = () => {
                     </div>
                 ) : (
                     <div className="space-y-4">
-                    <div className="overflow-x-auto">
+                    {/* Vista móvil: tarjetas */}
+                    <div className="md:hidden space-y-3">
+                        {paginatedOrders.map((order) => (
+                            <div key={order.id} className="rounded-2xl border border-gray-100 bg-white p-4 shadow-sm space-y-3">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <button
+                                            onClick={() => void openOrderItemsPreview(order)}
+                                            className="inline-flex items-center rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-black text-gray-900 hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 transition-all"
+                                        >
+                                            #{order.folio ?? '-'}
+                                        </button>
+                                        <p className="mt-2 font-bold text-gray-800 break-words">{order.client_name}</p>
+                                        <p className="text-xs font-medium text-gray-500 break-words">
+                                            <span className="font-bold text-indigo-600">Cot. #{order.quotation_folio ?? '-'}</span> · {order.seller_name}
+                                        </p>
+                                        <p className="text-[11px] font-medium text-gray-400 mt-1">{formatDate(order.created_at)}</p>
+                                    </div>
+                                    <p className="shrink-0 text-right font-black text-gray-900">{formatMoney(order.total_amount)}</p>
+                                </div>
+                                <div className="grid grid-cols-2 gap-3 rounded-xl bg-gray-50 p-3">
+                                    <div className="min-w-0 space-y-1">
+                                        <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Venta</p>
+                                        {renderOrderStatusBadge(order)}
+                                    </div>
+                                    <div className="min-w-0 space-y-1">
+                                        <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Despacho</p>
+                                        {renderDeliveryStatus(order)}
+                                    </div>
+                                    <div className="col-span-2 min-w-0 space-y-1">
+                                        <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Correo</p>
+                                        {renderEmailStatus(order)}
+                                    </div>
+                                </div>
+                                {renderOrderActions(order, 'card')}
+                            </div>
+                        ))}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full min-w-[1240px] text-sm">
                             <thead className="bg-gray-50 border-y border-gray-100">
                                 <tr>
@@ -1176,17 +1401,6 @@ const Orders = () => {
                             <tbody>
                                 {paginatedOrders.map((order) => (
                                     <tr key={order.id} className="border-b border-gray-100 last:border-0">
-                                        {(() => {
-                                            const canResend = canResendOrderEmail(canResendAnyOrder, profile?.id, order);
-                                            const canRetryEmail = canResend && ['failed', 'pending'].includes(String(order.payment_email_status || '').toLowerCase());
-                                            const canCancel = canCancelOrder(canCancelAnyOrder, profile?.id, order);
-                                            const canManageCourier = canManageCourierShipment;
-                                            const isCancelled = String(order.status || '').toLowerCase() === 'cancelled';
-                                            const isDispatchLocked = ['assigned', 'out_for_delivery', 'delivered'].includes(String(order.delivery_status || '').toLowerCase());
-                                            const hasCourier = isCourierShipment(order);
-                                            const canEditCourier = canManageCourier && !isCancelled && (!isDispatchLocked || hasCourier);
-                                            return (
-                                                <>
                                         <td className="px-4 py-3">
                                             <button
                                                 onClick={() => void openOrderItemsPreview(order)}
@@ -1199,168 +1413,19 @@ const Orders = () => {
                                         <td className="px-4 py-3 font-bold text-gray-800">{order.client_name}</td>
                                         <td className="px-4 py-3 font-medium text-gray-700">{order.seller_name}</td>
                                         <td className="px-4 py-3">
-                                            <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${String(order.status || '').toLowerCase() === 'completed' ? 'bg-emerald-100 text-emerald-700' : 'bg-gray-100 text-gray-600'}`}>
-                                                {order.status || 'N/A'}
-                                            </span>
+                                            {renderOrderStatusBadge(order)}
                                         </td>
                                         <td className="px-4 py-3">
-                                            <div className="space-y-1">
-                                                <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${getPaymentEmailStatusStyles(order.payment_email_status)}`}>
-                                                    {getPaymentEmailStatusLabel(order.payment_email_status)}
-                                                </span>
-                                                {order.payment_email_error && (
-                                                    <p className="text-[11px] font-medium text-red-600 max-w-[200px] truncate" title={order.payment_email_error}>
-                                                        {order.payment_email_error}
-                                                    </p>
-                                                )}
-                                                {canRetryEmail ? (
-                                                    <button
-                                                        onClick={() => handleResendOrderEmail(order)}
-                                                        disabled={resendingOrderId === order.id}
-                                                        className="mt-2 inline-flex items-center px-3 py-2 rounded-xl border border-red-200 bg-red-50 text-red-700 text-[11px] font-black uppercase tracking-wider hover:bg-red-100 transition-all disabled:opacity-50"
-                                                    >
-                                                        {resendingOrderId === order.id ? (
-                                                            <div className="w-4 h-4 border-2 border-red-700 border-t-transparent animate-spin rounded-full" />
-                                                        ) : (
-                                                            <>
-                                                                <Send size={14} className="mr-2" />
-                                                                Reenviar correo
-                                                            </>
-                                                        )}
-                                                    </button>
-                                                ) : null}
-                                            </div>
+                                            {renderEmailStatus(order)}
                                         </td>
                                         <td className="px-4 py-3">
-                                            <div className="space-y-1">
-                                                <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${getDeliveryStatusStyles(order.delivery_status)}`}>
-                                                    {getDeliveryStatusLabel(order.delivery_status)}
-                                                </span>
-                                                {hasCourier ? (
-                                                    <div className="space-y-1">
-                                                        <p className="text-[11px] font-black text-sky-700">
-                                                            {getCourierLabel(order.courier_name)}
-                                                        </p>
-                                                        <p className="text-[11px] font-medium text-gray-500 break-all">
-                                                            Seguimiento: {order.tracking_number || 'Sin número'}
-                                                        </p>
-                                                    </div>
-                                                ) : null}
-                                            </div>
+                                            {renderDeliveryStatus(order)}
                                         </td>
                                         <td className="px-4 py-3 text-right font-black text-gray-900">{formatMoney(order.total_amount)}</td>
                                         <td className="px-4 py-3 font-medium text-gray-500">{formatDate(order.created_at)}</td>
                                         <td className="px-4 py-3">
-                                            <div className="flex flex-col items-start gap-2">
-                                                {order.payment_proof_path ? (
-                                                    <button
-                                                        onClick={() => openPaymentProofPreview(order)}
-                                                        className="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-[11px] font-black uppercase tracking-wider hover:bg-gray-50 transition-all"
-                                                    >
-                                                        <Eye size={14} className="mr-2" />
-                                                        Ver comprobante
-                                                    </button>
-                                                ) : (
-                                                    <span className="text-xs text-gray-400 font-medium">Sin comprobante</span>
-                                                )}
-
-                                                {order.delivery_photo_url ? (
-                                                    <button
-                                                        onClick={() => void openDeliveryProofPreview(order)}
-                                                        className="inline-flex items-center px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-black uppercase tracking-wider hover:bg-emerald-100 transition-all"
-                                                    >
-                                                        <Eye size={14} className="mr-2" />
-                                                        Ver entrega
-                                                    </button>
-                                                ) : (
-                                                    <span className="text-xs text-gray-400 font-medium">Sin prueba de entrega</span>
-                                                )}
-
-                                                <button
-                                                    onClick={() => void openOrderPdfPreview(order)}
-                                                    className="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-[11px] font-black uppercase tracking-wider hover:bg-gray-50 transition-all"
-                                                >
-                                                    <FileText size={14} className="mr-2" />
-                                                    Ver PDF
-                                                </button>
-
-                                                <button
-                                                    onClick={() => void openNotificationHistory(order)}
-                                                    className="inline-flex items-center px-3 py-2 rounded-xl border border-gray-200 bg-white text-gray-700 text-[11px] font-black uppercase tracking-wider hover:bg-gray-50 transition-all"
-                                                >
-                                                    <History size={14} className="mr-2" />
-                                                    Historial correo
-                                                </button>
-
-                                                {canResend ? (
-                                                    <button
-                                                        onClick={() => handleResendOrderEmail(order)}
-                                                        disabled={resendingOrderId === order.id}
-                                                        className="inline-flex items-center px-3 py-2 rounded-xl bg-indigo-600 text-white text-[11px] font-black uppercase tracking-wider hover:bg-indigo-700 transition-all disabled:opacity-50"
-                                                    >
-                                                        {resendingOrderId === order.id ? (
-                                                            <div className="w-4 h-4 border-2 border-white border-t-transparent animate-spin rounded-full" />
-                                                        ) : (
-                                                            <>
-                                                                <Send size={14} className="mr-2" />
-                                                                Reenviar
-                                                            </>
-                                                        )}
-                                                    </button>
-                                                ) : null}
-
-                                                {canManageCourier ? (
-                                                    <button
-                                                        onClick={() => openCourierModal(order)}
-                                                        disabled={!canEditCourier || savingCourierOrderId === order.id}
-                                                        title={
-                                                            !canEditCourier
-                                                                ? 'No se puede marcar encomienda en un pedido ya tomado por despacho local o cancelado.'
-                                                                : hasCourier
-                                                                    ? 'Editar datos de encomienda'
-                                                                    : 'Marcar pedido enviado por encomienda'
-                                                        }
-                                                        className="inline-flex items-center px-3 py-2 rounded-xl border border-sky-200 bg-sky-50 text-sky-700 text-[11px] font-black uppercase tracking-wider hover:bg-sky-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                                    >
-                                                        {savingCourierOrderId === order.id ? (
-                                                            <div className="w-4 h-4 border-2 border-sky-700 border-t-transparent animate-spin rounded-full" />
-                                                        ) : (
-                                                            <>
-                                                                <Truck size={14} className="mr-2" />
-                                                                {hasCourier ? 'Editar encomienda' : 'Marcar encomienda'}
-                                                            </>
-                                                        )}
-                                                    </button>
-                                                ) : null}
-
-                                                {canCancel ? (
-                                                    <button
-                                                        onClick={() => handleCancelOrder(order)}
-                                                        disabled={isCancelled || isDispatchLocked || cancellingOrderId === order.id}
-                                                        title={
-                                                            isCancelled
-                                                                ? 'Este pedido ya fue cancelado.'
-                                                                : isDispatchLocked
-                                                                    ? 'No se puede cancelar un pedido ya asignado a despacho o entregado.'
-                                                                    : 'Cancelar pedido y reabrir cotización'
-                                                        }
-                                                        className="inline-flex items-center px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700 text-[11px] font-black uppercase tracking-wider hover:bg-amber-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                                                    >
-                                                        {cancellingOrderId === order.id ? (
-                                                            <div className="w-4 h-4 border-2 border-amber-700 border-t-transparent animate-spin rounded-full" />
-                                                        ) : (
-                                                            <>
-                                                                <RotateCcw size={14} className="mr-2" />
-                                                                Cancelar
-                                                            </>
-                                                        )}
-                                                    </button>
-                                                ) : null}
-                                            </div>
+                                            {renderOrderActions(order, 'table')}
                                         </td>
-                                                </>
-                                            );
-                                        })()}
                                     </tr>
                                 ))}
                             </tbody>
@@ -1482,15 +1547,15 @@ const Orders = () => {
             />
 
             {courierModalOrder ? (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/55 p-4">
-                    <div className="w-full max-w-lg rounded-[2rem] bg-white p-6 shadow-2xl shadow-slate-900/20">
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/55 sm:p-4">
+                    <div className="w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-[2rem] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 shadow-2xl shadow-slate-900/20 max-h-[92dvh] overflow-y-auto overscroll-contain">
                         <div className="flex items-start gap-4">
-                            <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
+                            <div className="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl bg-sky-100 text-sky-700">
                                 <PackageCheck size={26} />
                             </div>
-                            <div className="flex-1">
+                            <div className="flex-1 min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.24em] text-sky-600">Encomienda</p>
-                                <h3 className="mt-1 text-2xl font-black text-slate-900">
+                                <h3 className="mt-1 text-xl sm:text-2xl font-black text-slate-900">
                                     Pedido #{courierModalOrder.folio ?? '-'}
                                 </h3>
                                 <p className="mt-2 text-sm font-medium text-slate-500">
@@ -1528,7 +1593,7 @@ const Orders = () => {
                                     value={trackingNumber}
                                     onChange={(event) => setTrackingNumber(event.target.value)}
                                     placeholder="Ej. 123456789CL"
-                                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-sm font-bold text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white focus:ring-2 focus:ring-sky-200"
+                                    className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-4 text-base sm:text-sm font-bold text-slate-900 outline-none transition focus:border-sky-400 focus:bg-white focus:ring-2 focus:ring-sky-200"
                                 />
                             </div>
 
@@ -1539,7 +1604,7 @@ const Orders = () => {
                             ) : null}
                         </div>
 
-                        <div className="mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                        <div className="mt-6 sm:mt-8 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                             <button
                                 type="button"
                                 onClick={closeCourierModal}

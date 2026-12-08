@@ -522,7 +522,7 @@ const Schedule = () => {
             <div className="flex-1 space-y-4 md:space-y-6 flex flex-col min-w-0">
                 <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 shrink-0">
                     <div>
-                        <h2 className="text-3xl md:text-4xl font-black text-gray-900">Agenda</h2>
+                        <h2 className="text-2xl sm:text-3xl md:text-4xl font-black text-gray-900">Agenda</h2>
                         {isSupervisor && <p className="text-xs text-gray-400 font-bold uppercase tracking-widest mt-1">Vista de Supervisor</p>}
                         {googleCalendarNotice && (
                             <div className="mt-2 flex flex-wrap items-center gap-3 max-w-2xl">
@@ -548,7 +548,7 @@ const Schedule = () => {
                                     <select
                                         value={selectedSellerId}
                                         onChange={(e) => setSelectedSellerId(e.target.value)}
-                                        className="bg-transparent border-none text-gray-800 font-bold text-sm focus:ring-0 p-0 pr-6 w-full sm:w-40 cursor-pointer outline-none"
+                                        className="bg-transparent border-none text-gray-800 font-bold text-base sm:text-sm focus:ring-0 p-0 pr-6 w-full sm:w-40 cursor-pointer outline-none"
                                     >
                                         {sellers.map((seller) => (
                                             <option key={seller.id} value={seller.id}>{seller.full_name || seller.email}</option>
@@ -605,7 +605,7 @@ const Schedule = () => {
                     <div className="premium-card p-5 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div>
                             <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Bloque horario seleccionado</p>
-                            <h3 className="text-xl font-black text-gray-900 mt-1">
+                            <h3 className="text-lg sm:text-xl font-black text-gray-900 mt-1 break-words">
                                 {rangeLabel ? `${toDateKey(focusedDate)} · ${rangeLabel}` : 'Selecciona un rango en la agenda diaria'}
                             </h3>
                             <p className="text-sm text-gray-500 mt-1">
@@ -843,7 +843,7 @@ const Schedule = () => {
                             {tasks.slice(0, 5).map((task) => (
                                 <div key={task.id} className="bg-white/5 border border-white/10 p-4 rounded-2xl group hover:bg-white/10 transition-all cursor-pointer">
                                     <div className="flex justify-between items-start">
-                                        <p className="text-xs font-black text-white">{task.title}</p>
+                                        <p className="text-xs font-black text-white break-words">{task.title}</p>
                                     </div>
                                     <p className="text-[9px] text-white/40 mt-1 uppercase font-bold">
                                         {task.clients?.name ? `Cliente: ${task.clients.name}` : 'Interno'}
@@ -854,7 +854,7 @@ const Schedule = () => {
                     )}
                 </div>
 
-                <div className="bg-white rounded-[2.5rem] shadow-sm border border-gray-100 p-5 md:p-6 space-y-6 flex flex-col min-h-[320px] xl:flex-1">
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] shadow-sm border border-gray-100 p-5 md:p-6 space-y-6 flex flex-col min-h-[320px] xl:flex-1">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <div className="w-2 h-8 rounded-full bg-indigo-500" />

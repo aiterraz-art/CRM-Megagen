@@ -108,22 +108,22 @@ const CollectionClientDetailModal = ({
     };
 
     return (
-        <div className="fixed inset-0 z-[2200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-            <div className="bg-white w-full max-w-6xl max-h-[90dvh] rounded-[2rem] shadow-2xl overflow-hidden flex flex-col">
-                <div className="px-6 py-5 bg-slate-900 text-white flex items-start justify-between gap-4">
-                    <div>
+        <div className="fixed inset-0 z-[2200] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-white w-full max-w-6xl max-h-[92dvh] sm:max-h-[90dvh] rounded-t-[2rem] sm:rounded-[2rem] shadow-2xl overflow-hidden flex flex-col">
+                <div className="px-5 py-4 sm:px-6 sm:py-5 bg-slate-900 text-white flex items-start justify-between gap-3 sm:gap-4">
+                    <div className="min-w-0">
                         <p className="text-[11px] uppercase tracking-[0.24em] text-white/60 font-black">Detalle de cobranza + CRM</p>
-                        <h3 className="text-2xl font-black mt-2">{clientSummary?.client_name || 'Cliente'}</h3>
+                        <h3 className="text-xl sm:text-2xl font-black mt-2 break-words">{clientSummary?.client_name || 'Cliente'}</h3>
                         <p className="mt-1 text-sm text-white/70">{clientSummary?.client_rut || 'Sin RUT'}</p>
-                        <p className="mt-2 text-xs text-white/60">
+                        <p className="mt-2 text-xs text-white/60 break-all">
                             {clientSummary?.seller_name || clientSummary?.seller_email || 'Sin vendedor asignado'}
                         </p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-col-reverse items-end gap-2 shrink-0 sm:flex-row sm:items-center">
                         <button
                             onClick={() => void handleDownloadOverduePdf()}
                             disabled={loading || downloadingPdf || overdueInvoices.length === 0}
-                            className="px-3 py-2 rounded-xl bg-white text-slate-900 text-sm font-black inline-flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="px-3 py-2 rounded-xl bg-white text-slate-900 text-xs sm:text-sm font-black inline-flex items-center gap-2 whitespace-nowrap disabled:opacity-50 disabled:cursor-not-allowed"
                             title={overdueInvoices.length > 0 ? 'Descargar PDF de facturas vencidas' : 'Este cliente no tiene facturas vencidas'}
                         >
                             <Download size={16} />
@@ -138,7 +138,7 @@ const CollectionClientDetailModal = ({
                     </div>
                 </div>
 
-                <div className="flex-1 overflow-y-auto bg-gray-50 p-6">
+                <div className="flex-1 overflow-y-auto overscroll-contain bg-gray-50 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-6">
                     {loading ? (
                         <div className="space-y-4 animate-pulse">
                             <div className="h-24 rounded-2xl bg-white border border-gray-100" />
@@ -151,27 +151,27 @@ const CollectionClientDetailModal = ({
                         </div>
                     ) : (
                         <div className="space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                            <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                                 <div className="bg-white rounded-2xl border border-gray-100 p-4">
                                     <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400 font-black">Facturas pendientes</p>
-                                    <p className="mt-2 text-3xl font-black text-gray-900">{debtSnapshot?.documents || 0}</p>
+                                    <p className="mt-2 text-xl sm:text-3xl font-black break-words text-gray-900">{debtSnapshot?.documents || 0}</p>
                                 </div>
                                 <div className="bg-white rounded-2xl border border-gray-100 p-4">
                                     <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400 font-black">Deuda pendiente</p>
-                                    <p className="mt-2 text-3xl font-black text-slate-900">{formatMoney(debtSnapshot?.outstanding_total)}</p>
+                                    <p className="mt-2 text-xl sm:text-3xl font-black break-words text-slate-900">{formatMoney(debtSnapshot?.outstanding_total)}</p>
                                 </div>
                                 <div className="bg-white rounded-2xl border border-gray-100 p-4">
                                     <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400 font-black">Deuda vencida</p>
-                                    <p className="mt-2 text-3xl font-black text-red-600">{formatMoney(debtSnapshot?.overdue_total)}</p>
+                                    <p className="mt-2 text-xl sm:text-3xl font-black break-words text-red-600">{formatMoney(debtSnapshot?.overdue_total)}</p>
                                 </div>
                                 <div className="bg-white rounded-2xl border border-gray-100 p-4">
                                     <p className="text-[10px] uppercase tracking-[0.22em] text-gray-400 font-black">Mora máxima</p>
-                                    <p className="mt-2 text-3xl font-black text-amber-600">{debtSnapshot?.max_aging_days || 0}</p>
+                                    <p className="mt-2 text-xl sm:text-3xl font-black break-words text-amber-600">{debtSnapshot?.max_aging_days || 0}</p>
                                     <p className="text-xs text-gray-500 mt-1">días</p>
                                 </div>
                             </div>
 
-                            <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
                                 <div className="xl:col-span-1 bg-white rounded-2xl border border-gray-100 p-4">
                                     <div className="flex items-center gap-2 mb-3">
                                         <AlertTriangle size={18} className="text-amber-500" />
@@ -206,7 +206,7 @@ const CollectionClientDetailModal = ({
                                     </div>
                                 </div>
 
-                                <div className="xl:col-span-2 grid grid-cols-1 gap-6">
+                                <div className="xl:col-span-2 grid grid-cols-1 gap-4 sm:gap-6">
                                     <DetailTable
                                         title="Facturas pendientes"
                                         icon={<Calendar size={18} className="text-amber-500" />}
@@ -215,13 +215,13 @@ const CollectionClientDetailModal = ({
                                         renderRow={(invoice: CollectionInvoiceSummary) => (
                                             <div key={invoice.id} className="rounded-xl border border-gray-100 p-3 bg-gray-50/70">
                                                 <div className="flex items-start justify-between gap-3">
-                                                    <div>
-                                                        <p className="font-black text-gray-900">{invoice.document_number || 'Sin documento'}</p>
+                                                    <div className="min-w-0">
+                                                        <p className="font-black text-gray-900 break-all">{invoice.document_number || 'Sin documento'}</p>
                                                         <p className="text-xs text-gray-500 mt-1">
                                                             Emisión: {formatDate(invoice.issue_date)} · Vencimiento: {formatDate(invoice.due_date)}
                                                         </p>
                                                     </div>
-                                                    <div className="text-right">
+                                                    <div className="text-right shrink-0">
                                                         <p className="font-black text-gray-900">{formatMoney(invoice.outstanding_amount)}</p>
                                                         <p className={`text-xs font-bold mt-1 ${invoice.aging_days > 0 ? 'text-red-600' : 'text-gray-500'}`}>
                                                             {invoice.aging_days > 0 ? `${invoice.aging_days} días de mora` : 'Al día'}
@@ -243,13 +243,13 @@ const CollectionClientDetailModal = ({
                                         renderRow={(order) => (
                                             <div key={order.id} className="rounded-xl border border-gray-100 p-3 bg-gray-50/70">
                                                 <div className="flex items-start justify-between gap-3">
-                                                    <div>
+                                                    <div className="min-w-0">
                                                         <p className="font-black text-gray-900">Pedido #{order.folio || order.id.slice(0, 8)}</p>
                                                         <p className="text-xs text-gray-500 mt-1">
                                                             {formatDateTime(order.created_at)} · {order.seller_name || 'Sin vendedor'}
                                                         </p>
                                                     </div>
-                                                    <div className="text-right">
+                                                    <div className="text-right shrink-0">
                                                         <p className="font-black text-gray-900">{formatMoney(order.total_amount)}</p>
                                                         <p className="text-xs text-gray-500 mt-1">
                                                             {order.status || 'Sin estado'} · {order.delivery_status || 'Sin despacho'}
@@ -268,13 +268,13 @@ const CollectionClientDetailModal = ({
                                         renderRow={(quotation) => (
                                             <div key={quotation.id} className="rounded-xl border border-gray-100 p-3 bg-gray-50/70">
                                                 <div className="flex items-start justify-between gap-3">
-                                                    <div>
+                                                    <div className="min-w-0">
                                                         <p className="font-black text-gray-900">Cotización #{quotation.folio || quotation.id.slice(0, 8)}</p>
                                                         <p className="text-xs text-gray-500 mt-1">
                                                             {formatDateTime(quotation.created_at)} · {quotation.seller_name || 'Sin vendedor'}
                                                         </p>
                                                     </div>
-                                                    <div className="text-right">
+                                                    <div className="text-right shrink-0">
                                                         <p className="font-black text-gray-900">{formatMoney(quotation.total_amount)}</p>
                                                         <p className={`text-xs font-bold mt-1 ${quotation.has_order ? 'text-emerald-600' : 'text-gray-500'}`}>
                                                             {quotation.has_order ? 'Pedido generado' : quotation.status || 'Sin estado'}

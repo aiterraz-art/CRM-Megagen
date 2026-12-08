@@ -318,7 +318,7 @@ const VisitLog = () => {
 
     return (
         <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} libraries={['places']}>
-            <div className="max-w-4xl mx-auto space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+            <div className="max-w-4xl mx-auto space-y-5 sm:space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
                 {/* Visual Evidence Modal */}
                 {showEvidence && visitId && (
                     <VisualEvidence
@@ -398,25 +398,25 @@ const VisitLog = () => {
 
 
                 {/* Header Info */}
-                <div className="premium-card p-8 flex flex-col md:flex-row items-center justify-between gap-8 relative overflow-hidden">
+                <div className="premium-card p-5 sm:p-8 flex flex-col md:flex-row items-center justify-between gap-5 sm:gap-8 relative overflow-hidden">
                     <div className="absolute top-0 right-0 p-8 opacity-5">
                         <Navigation size={120} />
                     </div>
-                    <div className="flex items-center space-x-6">
-                        <div className="w-20 h-20 bg-dental-50 rounded-[2rem] flex items-center justify-center border border-dental-100 shadow-xl shadow-dental-50">
-                            <span className="text-3xl font-black text-dental-600">{client.name.substring(0, 2)}</span>
+                    <div className="flex items-center gap-4 sm:gap-0 sm:space-x-6 w-full md:w-auto min-w-0">
+                        <div className="w-14 h-14 sm:w-20 sm:h-20 shrink-0 bg-dental-50 rounded-2xl sm:rounded-[2rem] flex items-center justify-center border border-dental-100 shadow-xl shadow-dental-50">
+                            <span className="text-xl sm:text-3xl font-black text-dental-600">{client.name.substring(0, 2)}</span>
                         </div>
-                        <div>
-                            <h2 className="text-3xl font-black text-gray-900">{client.name}</h2>
-                            <div className="flex items-center text-gray-400 font-bold text-sm mt-1">
-                                <MapPin size={16} className="mr-2 text-dental-400" />
+                        <div className="min-w-0">
+                            <h2 className="text-2xl sm:text-3xl font-black text-gray-900 break-words">{client.name}</h2>
+                            <div className="flex items-start sm:items-center text-gray-400 font-bold text-sm mt-1 min-w-0 break-words">
+                                <MapPin size={16} className="mr-2 text-dental-400 shrink-0 mt-0.5 sm:mt-0" />
                                 {client.address}
                             </div>
                         </div>
                     </div>
                     {isVirtualFlow ? (
                         <div className="flex flex-col items-center">
-                            <div className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] mb-2 bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center gap-2">
+                            <div className="px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] mb-2 text-center bg-indigo-50 text-indigo-600 border border-indigo-100 flex items-center gap-2">
                                 <Headset size={14} /> Gestión virtual · {getVirtualChannelLabel(activeVisit?.channel)}
                             </div>
                             <p className="text-xs text-gray-400 font-bold">SIN GEOLOCALIZACIÓN</p>
@@ -432,9 +432,9 @@ const VisitLog = () => {
                 </div>
 
                 {!visitId ? (
-                    <div className="premium-card p-12 text-center space-y-8 bg-side-gradient/5 border-dashed border-2 border-dental-200">
+                    <div className="premium-card p-6 sm:p-12 text-center space-y-6 sm:space-y-8 bg-side-gradient/5 border-dashed border-2 border-dental-200">
                         <div className="space-y-2">
-                            <h3 className="text-2xl font-black text-gray-900">Ready to start?</h3>
+                            <h3 className="text-xl sm:text-2xl font-black text-gray-900">Ready to start?</h3>
                             <p className="text-gray-400 font-medium">Your location is verified. Please check-in to begin logging the visit.</p>
                         </div>
                         <button
@@ -446,15 +446,15 @@ const VisitLog = () => {
                         </button>
                     </div>
                 ) : (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                         {isVirtualFlow ? (
                             <button
                                 onClick={() => virtualChannelUrl && openVirtualChannel(virtualChannelUrl)}
                                 disabled={!virtualChannelUrl}
-                                className="premium-card p-8 flex items-center justify-between group hover:border-dental-400 transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
+                                className="premium-card p-5 sm:p-8 flex items-center justify-between gap-3 group hover:border-dental-400 transition-all text-left disabled:opacity-50 disabled:cursor-not-allowed"
                             >
-                                <div className="flex items-center space-x-4">
-                                    <div className="p-4 bg-indigo-50 text-indigo-600 rounded-2xl group-hover:bg-indigo-600 group-hover:text-white transition-all">
+                                <div className="flex items-center space-x-4 min-w-0">
+                                    <div className="p-4 shrink-0 bg-indigo-50 text-indigo-600 rounded-2xl group-hover:bg-indigo-600 group-hover:text-white transition-all">
                                         <Headset size={24} />
                                     </div>
                                     <div>
@@ -469,10 +469,10 @@ const VisitLog = () => {
                         ) : (
                             <button
                                 onClick={() => setShowEvidence(true)}
-                                className="premium-card p-8 flex items-center justify-between group hover:border-dental-400 transition-all text-left"
+                                className="premium-card p-5 sm:p-8 flex items-center justify-between gap-3 group hover:border-dental-400 transition-all text-left"
                             >
-                                <div className="flex items-center space-x-4">
-                                    <div className="p-4 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all">
+                                <div className="flex items-center space-x-4 min-w-0">
+                                    <div className="p-4 shrink-0 bg-blue-50 text-blue-600 rounded-2xl group-hover:bg-blue-600 group-hover:text-white transition-all">
                                         <Camera size={24} />
                                     </div>
                                     <div>
@@ -486,10 +486,10 @@ const VisitLog = () => {
 
                         <button
                             onClick={handleQuotationClick}
-                            className="premium-card p-8 flex items-center justify-between group hover:border-dental-400 transition-all text-left"
+                            className="premium-card p-5 sm:p-8 flex items-center justify-between gap-3 group hover:border-dental-400 transition-all text-left"
                         >
-                            <div className="flex items-center space-x-4">
-                                <div className="p-4 bg-teal-50 text-teal-600 rounded-2xl group-hover:bg-teal-600 group-hover:text-white transition-all">
+                            <div className="flex items-center space-x-4 min-w-0">
+                                <div className="p-4 shrink-0 bg-teal-50 text-teal-600 rounded-2xl group-hover:bg-teal-600 group-hover:text-white transition-all">
                                     <ShoppingCart size={24} />
                                 </div>
                                 <div>
@@ -508,7 +508,7 @@ const VisitLog = () => {
                         <button
                             onClick={() => setShowNotesModal(true)}
                             disabled={finishing}
-                            className="md:col-span-2 p-6 bg-red-50 text-red-600 rounded-2xl font-black text-lg hover:bg-red-600 hover:text-white transition-all shadow-lg active:scale-95"
+                            className="md:col-span-2 p-5 sm:p-6 bg-red-50 text-red-600 rounded-2xl font-black text-lg hover:bg-red-600 hover:text-white transition-all shadow-lg active:scale-95"
                         >
                             {finishing ? "Procesando..." : isVirtualFlow ? "Finalizar Gestión" : "Finalizar Visita"}
                         </button>

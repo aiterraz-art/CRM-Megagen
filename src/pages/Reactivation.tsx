@@ -141,10 +141,10 @@ const Reactivation = () => {
     }, [statusFilter]);
 
     return (
-        <div className="space-y-8 max-w-7xl mx-auto">
+        <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
                         <HeartPulse className="text-rose-600" />
                         Reactivación
                     </h2>
@@ -153,7 +153,7 @@ const Reactivation = () => {
                 <button
                     onClick={() => void fetchCases()}
                     disabled={loading}
-                    className="flex items-center gap-2 rounded-2xl border border-gray-200 px-5 py-3 text-xs font-black uppercase tracking-widest text-gray-600 transition-all hover:bg-gray-50 disabled:opacity-40"
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-gray-200 px-5 py-3 text-xs font-black uppercase tracking-widest text-gray-600 transition-all hover:bg-gray-50 disabled:opacity-40"
                 >
                     <RefreshCw size={14} className={loading ? 'animate-spin' : ''} />
                     Actualizar
@@ -183,7 +183,7 @@ const Reactivation = () => {
 
             {mainTab === 'console' ? <ReactivationConsole /> : (
               <>
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-6">
                 <KPICard title="Casos abiertos" value={String(totals.open)} icon={HeartPulse} color="rose"
                     detail="Asignados y sin cerrar" />
                 <KPICard title="Reactivados del mes" value={String(totals.wonMonth)} icon={Trophy} color="emerald"
@@ -194,7 +194,7 @@ const Reactivation = () => {
                     detail="Llevan días sin un intento" />
             </div>
 
-            <div className="premium-card p-6 space-y-4">
+            <div className="premium-card p-4 sm:p-6 space-y-4">
                 <div className="flex flex-col lg:flex-row gap-3">
                     <div className="flex-1 relative">
                         <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -202,13 +202,13 @@ const Reactivation = () => {
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Buscar por nombre, RUT o comuna..."
-                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                            className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                         />
                     </div>
                     <select
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value as any)}
-                        className="px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-bold outline-none"
+                        className="w-full lg:w-auto px-4 py-3 rounded-xl border border-gray-200 bg-white text-base sm:text-sm font-bold outline-none"
                     >
                         <option value="open">Abiertos</option>
                         <option value="won">Reactivados</option>
@@ -218,7 +218,7 @@ const Reactivation = () => {
                     <select
                         value={segmentFilter}
                         onChange={(event) => setSegmentFilter(event.target.value as any)}
-                        className="px-4 py-3 rounded-xl border border-gray-200 bg-white text-sm font-bold outline-none"
+                        className="w-full lg:w-auto px-4 py-3 rounded-xl border border-gray-200 bg-white text-base sm:text-sm font-bold outline-none"
                     >
                         <option value="all">Todos los segmentos</option>
                         <option value="cooling">Enfriándose</option>
@@ -241,7 +241,7 @@ const Reactivation = () => {
                     ))}
                 </div>
             ) : cases.length === 0 ? (
-                <div className="flex flex-col items-center justify-center p-16 bg-gray-50 rounded-[3rem] border-2 border-dashed border-gray-200">
+                <div className="flex flex-col items-center justify-center p-8 sm:p-16 bg-gray-50 rounded-3xl sm:rounded-[3rem] border-2 border-dashed border-gray-200">
                     <HeartPulse size={48} className="text-gray-300" />
                     <h3 className="text-xl font-bold text-gray-900 mt-4">No tienes casos en esta vista</h3>
                     <p className="text-gray-500 mt-2 text-center max-w-md">
@@ -256,11 +256,11 @@ const Reactivation = () => {
                         const esAbierto = row.status === 'open';
 
                         return (
-                            <div key={row.id} className="premium-card p-6">
+                            <div key={row.id} className="premium-card p-4 sm:p-6">
                                 <div className="flex flex-col xl:flex-row xl:items-center gap-4 justify-between">
                                     <div className="min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <h3 className="text-lg font-black text-gray-900 truncate">{row.client_name}</h3>
+                                            <h3 className="text-lg font-black text-gray-900 truncate max-w-full">{row.client_name}</h3>
                                             <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${SEGMENT_STYLES[row.segment]}`}>
                                                 {SEGMENT_LABELS[row.segment]}
                                             </span>
@@ -354,8 +354,8 @@ const Reactivation = () => {
             )}
 
             {!loading && totals.total > CASES_PAGE_SIZE && (
-                <div className="flex flex-col items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:flex-row">
-                    <p className="text-xs font-bold uppercase tracking-widest text-gray-400">
+                <div className="flex flex-col items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-6 shadow-sm sm:flex-row">
+                    <p className="text-center sm:text-left text-xs font-bold uppercase tracking-widest text-gray-400">
                         Mostrando {cases.length} de {totals.total} caso(s). Página {currentPage} de {totalPages}.
                     </p>
                     <div className="flex items-center gap-3">

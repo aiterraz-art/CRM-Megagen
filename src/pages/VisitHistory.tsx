@@ -856,17 +856,117 @@ const VisitHistory = () => {
         XLSX.writeFile(workbook, `${scopeLabel}_${filters.from}_${filters.to}.xlsx`);
     };
 
+    const getCanSellThisVisit = (visit: VisitHistoryItem) => canConvertColdVisitToSale
+        && (visit.visit_type || '').toLowerCase() === 'cold_visit'
+        && visit.conversion_status === 'pending'
+        && normalizeVisitStatus(visit.status) !== 'cancelled';
+
+    const renderDurationBadge = (visit: VisitHistoryItem) => (
+        <div className="flex items-center text-xs font-black text-dental-600 bg-dental-50 w-fit px-3 py-2 rounded-xl uppercase tracking-widest">
+            <Timer size={12} className="mr-1.5 shrink-0" />
+            {normalizeVisitStatus(visit.status) === 'in_progress' || normalizeVisitStatus(visit.status) === 'in-progress' ? (
+                <LiveDuration start={visit.check_in_time} />
+            ) : (
+                <span>{formatVisitDuration(visit)}</span>
+            )}
+        </div>
+    );
+
+    const renderLocationLinks = (visit: VisitHistoryItem) => (
+        <div className="flex flex-wrap gap-2">
+            {typeof visit.lat === 'number' && typeof visit.lng === 'number' && (
+                <a
+                    href={`https://www.google.com/maps?q=${visit.lat},${visit.lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-2 bg-gray-50 text-gray-500 rounded-xl hover:bg-dental-50 hover:text-dental-600 transition-all border border-transparent hover:border-dental-100 text-xs font-black uppercase tracking-widest"
+                    title="Ver ubicacion check-in"
+                >
+                    <MapPin size={14} />
+                    IN
+                </a>
+            )}
+            {typeof visit.check_out_lat === 'number' && typeof visit.check_out_lng === 'number' && (
+                <a
+                    href={`https://www.google.com/maps?q=${visit.check_out_lat},${visit.check_out_lng}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-3 py-2 bg-gray-50 text-gray-500 rounded-xl hover:bg-indigo-50 hover:text-indigo-600 transition-all border border-transparent hover:border-indigo-100 text-xs font-black uppercase tracking-widest"
+                    title="Ver ubicacion check-out"
+                >
+                    <ExternalLink size={14} />
+                    OUT
+                </a>
+            )}
+        </div>
+    );
+
+    const renderClientChips = (visit: VisitHistoryItem) => (
+        <div className="mt-1 flex flex-wrap gap-2">
+            <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${isProspectStatus(visit.client_status) ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
+                {getVisitTypeLabel(visit)}
+            </span>
+            {visit.doctor_name && (
+                <span className="text-[10px] font-black text-indigo-600">Dr(a). {visit.doctor_name}</span>
+            )}
+            {visit.client_rut && (
+                <span className="text-[10px] font-black text-slate-500">RUT {visit.client_rut}</span>
+            )}
+        </div>
+    );
+
+    const renderStatusBadge = (visit: VisitHistoryItem) => (
+        <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest ${getVisitStatusClass(visit.status)}`}>
+            {getVisitStatusLabel(visit.status)}
+        </span>
+    );
+
+    const renderConversionBadge = (visit: VisitHistoryItem) => (
+        <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${getConversionClass(visit)}`}>
+            {getConversionLabel(visit)}
+        </span>
+    );
+
+    const renderNotes = (visit: VisitHistoryItem, clampClass: string) => (
+        <div className="flex items-start gap-2">
+            <ClipboardList size={16} className="text-gray-300 mt-1 shrink-0" />
+            <p className={`text-sm font-medium text-gray-600 ${clampClass} leading-relaxed`}>
+                {getVirtualOutcomeLabel(visit.outcome) && (
+                    <span className="block text-[10px] font-black uppercase tracking-widest text-sky-700">{getVirtualOutcomeLabel(visit.outcome)}</span>
+                )}
+                {visit.notes || <span className="italic text-gray-400">Sin notas registradas</span>}
+            </p>
+        </div>
+    );
+
+    const renderAction = (visit: VisitHistoryItem, fullWidth = false) => (
+        getCanSellThisVisit(visit) ? (
+            <button
+                type="button"
+                onClick={() => handleSellColdVisit(visit)}
+                className={`${fullWidth ? 'w-full justify-center' : ''} inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-dental-600 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-dental-200 hover:bg-dental-700 transition-all`}
+            >
+                <ShoppingCart size={16} />
+                Vender
+            </button>
+        ) : (
+            <span className="text-xs font-black uppercase tracking-widest text-gray-300">
+                {visit.conversion_status === 'converted' ? 'Vendida' : 'Sin acción'}
+            </span>
+        )
+    );
+
     if (!canViewVisitSummary) return <Navigate to="/" replace />;
 
     return (
         <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY} libraries={['places']}>
-            <div className="space-y-8 animate-in fade-in duration-700">
+            <div className="space-y-6 sm:space-y-8 animate-in fade-in duration-700">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                    <div>
-                        <h1 className="text-4xl font-black text-gray-900 tracking-tight mb-2">Historial de Visitas</h1>
+                    <div className="min-w-0">
+                        <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight mb-2">Historial de Visitas</h1>
                         <p className="text-gray-500 font-medium">Aquí se muestran visitas a clientes, visitas en frío y gestiones virtuales. Desde este módulo también puedes convertir una visita en frío en venta.</p>
                     </div>
-                    <div className="flex flex-wrap items-center gap-3">
+                    <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                         <button
                             type="button"
                             onClick={handleExportExcel}
@@ -885,7 +985,7 @@ const VisitHistory = () => {
                     </div>
                 </div>
 
-                <div className="bg-white rounded-[2.5rem] p-6 shadow-xl shadow-gray-200/50 border border-gray-50">
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] p-4 sm:p-6 shadow-xl shadow-gray-200/50 border border-gray-50">
                     <div className="flex items-center gap-2 mb-5">
                         <Filter size={18} className="text-gray-400" />
                         <p className="text-sm font-black text-gray-700 uppercase tracking-widest">Filtros</p>
@@ -899,7 +999,7 @@ const VisitHistory = () => {
                                     type="date"
                                     value={filters.from}
                                     onChange={(event) => updateFilter('from', event.target.value)}
-                                    className="w-full pl-12 pr-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                    className="w-full pl-12 pr-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                                 />
                             </div>
                         </label>
@@ -911,7 +1011,7 @@ const VisitHistory = () => {
                                     type="date"
                                     value={filters.to}
                                     onChange={(event) => updateFilter('to', event.target.value)}
-                                    className="w-full pl-12 pr-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                    className="w-full pl-12 pr-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                                 />
                             </div>
                         </label>
@@ -922,7 +1022,7 @@ const VisitHistory = () => {
                                 <select
                                     value={filters.seller}
                                     onChange={(event) => updateFilter('seller', event.target.value)}
-                                    className="w-full appearance-none pl-12 pr-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                    className="w-full appearance-none pl-12 pr-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                                 >
                                     <option value="all">Todos los vendedores</option>
                                     {sellerOptions.map((seller) => (
@@ -938,7 +1038,7 @@ const VisitHistory = () => {
                             <select
                                 value={filters.type}
                                 onChange={(event) => updateFilter('type', sanitizeTypeFilter(event.target.value))}
-                                className="w-full appearance-none px-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                className="w-full appearance-none px-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                             >
                                 <option value="cold_visit">Visita en Frio</option>
                                 <option value="virtual">Gestión virtual</option>
@@ -950,7 +1050,7 @@ const VisitHistory = () => {
                             <select
                                 value={filters.status}
                                 onChange={(event) => updateFilter('status', sanitizeStatusFilter(event.target.value))}
-                                className="w-full appearance-none px-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                className="w-full appearance-none px-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                             >
                                 <option value="all">Todos</option>
                                 <option value="in_progress">En curso</option>
@@ -963,7 +1063,7 @@ const VisitHistory = () => {
                             <select
                                 value={filters.conversion}
                                 onChange={(event) => updateFilter('conversion', sanitizeConversionFilter(event.target.value))}
-                                className="w-full appearance-none px-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                className="w-full appearance-none px-4 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 font-bold focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                             >
                                 <option value="pending">Sin convertir</option>
                                 <option value="converted">Convertidas</option>
@@ -989,14 +1089,77 @@ const VisitHistory = () => {
                                 placeholder="Buscar por cliente, vendedor, ubicacion o notas..."
                                 value={filters.q}
                                 onChange={(event) => updateFilter('q', event.target.value)}
-                                className="w-full pl-12 pr-6 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-dental-500/30 outline-none transition-all"
+                                className="w-full pl-12 pr-6 py-4 bg-gray-50/50 border border-transparent rounded-2xl text-base text-gray-900 placeholder:text-gray-400 focus:bg-white focus:border-dental-500/30 outline-none transition-all"
                             />
                         </div>
                     </div>
                 </div>
 
-                <div className="bg-white rounded-[2.5rem] shadow-xl shadow-gray-200/50 border border-gray-50 overflow-hidden">
-                    <div className="overflow-x-auto">
+                <div className="bg-white rounded-3xl sm:rounded-[2.5rem] shadow-xl shadow-gray-200/50 border border-gray-50 overflow-hidden">
+                    {/* Vista móvil: tarjetas */}
+                    <div className="md:hidden divide-y divide-gray-50">
+                        {loading ? (
+                            Array.from({ length: 4 }).map((_, index) => (
+                                <div key={index} className="p-4 animate-pulse">
+                                    <div className="h-20 bg-gray-100 rounded-xl w-full"></div>
+                                </div>
+                            ))
+                        ) : filteredVisits.length > 0 ? (
+                            filteredVisits.map((visit) => (
+                                <div key={visit.id} className="p-4 space-y-3">
+                                    <div className="flex items-start gap-3">
+                                        <div className={`w-10 h-10 shrink-0 rounded-2xl flex items-center justify-center ${isProspectStatus(visit.client_status) ? 'bg-amber-100 text-amber-600' : 'bg-dental-100 text-dental-600'}`}>
+                                            <User size={18} />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="font-black text-gray-900 leading-tight break-words">{visit.client_name}</p>
+                                            {renderClientChips(visit)}
+                                        </div>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-gray-500">
+                                        <span className="text-gray-900">{format(parseISO(visit.check_in_time), 'dd MMM yyyy', { locale: es })}</span>
+                                        <span>{formatHour(visit.check_in_time)} – {formatHour(visit.check_out_time)}</span>
+                                        {renderDurationBadge(visit)}
+                                    </div>
+                                    <div className="flex items-center gap-2 min-w-0">
+                                        <Users size={14} className="text-indigo-500 shrink-0" />
+                                        <p className="text-sm font-black text-gray-900 truncate">{visit.sales_rep_name}</p>
+                                    </div>
+                                    <div className="flex flex-wrap gap-2">
+                                        {renderStatusBadge(visit)}
+                                        {renderConversionBadge(visit)}
+                                    </div>
+                                    <div className="flex items-start gap-2">
+                                        <MapPin size={16} className="text-gray-300 mt-0.5 shrink-0" />
+                                        <p className="text-sm font-medium text-gray-600 leading-relaxed break-words min-w-0">
+                                            {buildLocationLabel(visit)}
+                                        </p>
+                                    </div>
+                                    {renderLocationLinks(visit)}
+                                    {renderNotes(visit, 'line-clamp-4 break-words min-w-0')}
+                                    <div className={getCanSellThisVisit(visit) ? '' : 'text-right'}>
+                                        {renderAction(visit, true)}
+                                    </div>
+                                </div>
+                            ))
+                        ) : (
+                            <div className="px-4 py-14 text-center">
+                                <div className="max-w-xs mx-auto space-y-4">
+                                    <div className="w-16 h-16 bg-gray-50 rounded-3xl flex items-center justify-center mx-auto text-gray-200">
+                                        <Search size={32} />
+                                    </div>
+                                    <p className="text-gray-400 font-bold">No se encontraron visitas para los filtros seleccionados.</p>
+                                    <button
+                                        onClick={resetFilters}
+                                        className="text-dental-600 text-sm font-black uppercase tracking-widest border-b-2 border-dental-600/20 hover:border-dental-600 transition-all"
+                                    >
+                                        Restablecer filtros
+                                    </button>
+                                </div>
+                            </div>
+                        )}
+                    </div>
+                    <div className="hidden md:block overflow-x-auto">
                         <table className="w-full text-left min-w-[1500px]">
                             <thead>
                                 <tr className="bg-gray-50/50 border-b border-gray-100">
@@ -1024,12 +1187,6 @@ const VisitHistory = () => {
                                     ))
                                 ) : filteredVisits.length > 0 ? (
                                     filteredVisits.map((visit) => {
-                                        const isColdVisit = (visit.visit_type || '').toLowerCase() === 'cold_visit';
-                                        const canSellThisVisit = canConvertColdVisitToSale
-                                            && isColdVisit
-                                            && visit.conversion_status === 'pending'
-                                            && normalizeVisitStatus(visit.status) !== 'cancelled';
-
                                         return (
                                             <tr key={visit.id} className="hover:bg-gray-50/80 transition-colors group">
                                                 <td className="px-6 py-6 text-sm font-bold text-gray-900 whitespace-nowrap">
@@ -1042,14 +1199,7 @@ const VisitHistory = () => {
                                                     {formatHour(visit.check_out_time)}
                                                 </td>
                                                 <td className="px-6 py-6">
-                                                    <div className="flex items-center text-xs font-black text-dental-600 bg-dental-50 w-fit px-3 py-2 rounded-xl uppercase tracking-widest">
-                                                        <Timer size={12} className="mr-1.5 shrink-0" />
-                                                        {normalizeVisitStatus(visit.status) === 'in_progress' || normalizeVisitStatus(visit.status) === 'in-progress' ? (
-                                                            <LiveDuration start={visit.check_in_time} />
-                                                        ) : (
-                                                            <span>{formatVisitDuration(visit)}</span>
-                                                        )}
-                                                    </div>
+                                                    {renderDurationBadge(visit)}
                                                 </td>
                                                 <td className="px-6 py-6">
                                                     <div className="flex items-center space-x-3">
@@ -1071,17 +1221,7 @@ const VisitHistory = () => {
                                                         </div>
                                                         <div>
                                                             <p className="font-black text-gray-900 leading-tight">{visit.client_name}</p>
-                                                            <div className="mt-1 flex flex-wrap gap-2">
-                                                                <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-widest ${isProspectStatus(visit.client_status) ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>
-                                                                    {getVisitTypeLabel(visit)}
-                                                                </span>
-                                                                {visit.doctor_name && (
-                                                                    <span className="text-[10px] font-black text-indigo-600">Dr(a). {visit.doctor_name}</span>
-                                                                )}
-                                                                {visit.client_rut && (
-                                                                    <span className="text-[10px] font-black text-slate-500">RUT {visit.client_rut}</span>
-                                                                )}
-                                                            </div>
+                                                            {renderClientChips(visit)}
                                                         </div>
                                                     </div>
                                                 </td>
@@ -1093,70 +1233,20 @@ const VisitHistory = () => {
                                                                 {buildLocationLabel(visit)}
                                                             </p>
                                                         </div>
-                                                        <div className="flex flex-wrap gap-2">
-                                                            {typeof visit.lat === 'number' && typeof visit.lng === 'number' && (
-                                                                <a
-                                                                    href={`https://www.google.com/maps?q=${visit.lat},${visit.lng}`}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="inline-flex items-center gap-1 px-3 py-2 bg-gray-50 text-gray-500 rounded-xl hover:bg-dental-50 hover:text-dental-600 transition-all border border-transparent hover:border-dental-100 text-xs font-black uppercase tracking-widest"
-                                                                    title="Ver ubicacion check-in"
-                                                                >
-                                                                    <MapPin size={14} />
-                                                                    IN
-                                                                </a>
-                                                            )}
-                                                            {typeof visit.check_out_lat === 'number' && typeof visit.check_out_lng === 'number' && (
-                                                                <a
-                                                                    href={`https://www.google.com/maps?q=${visit.check_out_lat},${visit.check_out_lng}`}
-                                                                    target="_blank"
-                                                                    rel="noopener noreferrer"
-                                                                    className="inline-flex items-center gap-1 px-3 py-2 bg-gray-50 text-gray-500 rounded-xl hover:bg-indigo-50 hover:text-indigo-600 transition-all border border-transparent hover:border-indigo-100 text-xs font-black uppercase tracking-widest"
-                                                                    title="Ver ubicacion check-out"
-                                                                >
-                                                                    <ExternalLink size={14} />
-                                                                    OUT
-                                                                </a>
-                                                            )}
-                                                        </div>
+                                                        {renderLocationLinks(visit)}
                                                     </div>
                                                 </td>
                                                 <td className="px-6 py-6">
-                                                    <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest ${getVisitStatusClass(visit.status)}`}>
-                                                        {getVisitStatusLabel(visit.status)}
-                                                    </span>
+                                                    {renderStatusBadge(visit)}
                                                 </td>
                                                 <td className="px-6 py-6">
-                                                    <span className={`px-4 py-2 rounded-full text-[10px] font-black uppercase tracking-widest whitespace-nowrap ${getConversionClass(visit)}`}>
-                                                        {getConversionLabel(visit)}
-                                                    </span>
+                                                    {renderConversionBadge(visit)}
                                                 </td>
                                                 <td className="px-6 py-6 max-w-sm">
-                                                    <div className="flex items-start gap-2">
-                                                        <ClipboardList size={16} className="text-gray-300 mt-1 shrink-0" />
-                                                        <p className="text-sm font-medium text-gray-600 line-clamp-4 leading-relaxed">
-                                                            {getVirtualOutcomeLabel(visit.outcome) && (
-                                                                <span className="block text-[10px] font-black uppercase tracking-widest text-sky-700">{getVirtualOutcomeLabel(visit.outcome)}</span>
-                                                            )}
-                                                            {visit.notes || <span className="italic text-gray-400">Sin notas registradas</span>}
-                                                        </p>
-                                                    </div>
+                                                    {renderNotes(visit, 'line-clamp-4')}
                                                 </td>
                                                 <td className="px-6 py-6 text-right">
-                                                    {canSellThisVisit ? (
-                                                        <button
-                                                            type="button"
-                                                            onClick={() => handleSellColdVisit(visit)}
-                                                            className="inline-flex items-center gap-2 px-4 py-3 rounded-2xl bg-dental-600 text-white text-xs font-black uppercase tracking-widest shadow-lg shadow-dental-200 hover:bg-dental-700 transition-all"
-                                                        >
-                                                            <ShoppingCart size={16} />
-                                                            Vender
-                                                        </button>
-                                                    ) : (
-                                                        <span className="text-xs font-black uppercase tracking-widest text-gray-300">
-                                                            {visit.conversion_status === 'converted' ? 'Vendida' : 'Sin acción'}
-                                                        </span>
-                                                    )}
+                                                    {renderAction(visit)}
                                                 </td>
                                             </tr>
                                         );

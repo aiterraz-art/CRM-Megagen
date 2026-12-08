@@ -65,20 +65,20 @@ const OrderManagement = ({ visitId, onComplete }: { visitId: string, onComplete:
     };
 
     return (
-        <div className="flex h-full gap-8">
-            <div className="flex-1 space-y-6">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <h2 className="text-3xl font-extrabold text-gray-900">Product Catalog</h2>
+        <div className="flex flex-col lg:flex-row h-full gap-4 sm:gap-8">
+            <div className="flex-1 min-w-0 space-y-6">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                    <div className="min-w-0">
+                        <h2 className="text-2xl sm:text-3xl font-extrabold text-gray-900">Product Catalog</h2>
                         <p className="text-gray-400 font-medium">Browse and manage dental supplies</p>
                     </div>
                     <div className="flex items-center space-x-4">
-                        <div className="relative">
+                        <div className="relative flex-1 sm:flex-none">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                             <input
                                 type="text"
                                 placeholder="Search instruments..."
-                                className="pl-10 pr-4 py-3 bg-white border border-transparent rounded-2xl shadow-sm focus:ring-2 focus:ring-dental-500 outline-none w-64"
+                                className="pl-10 pr-4 py-3 bg-white border border-transparent rounded-2xl shadow-sm focus:ring-2 focus:ring-dental-500 outline-none w-full sm:w-64"
                                 value={search}
                                 onChange={(e) => setSearch(e.target.value)}
                             />
@@ -89,7 +89,7 @@ const OrderManagement = ({ visitId, onComplete }: { visitId: string, onComplete:
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 overflow-y-auto max-h-[calc(100vh-300px)] pr-2">
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-6 lg:overflow-y-auto lg:max-h-[calc(100vh-300px)] lg:pr-2">
                     {items.filter(i => i.name.toLowerCase().includes(search.toLowerCase())).map(item => (
                         <div key={item.id} className="premium-card p-4 space-y-4 group">
                             <div className="aspect-square bg-gray-50 rounded-[1.5rem] relative overflow-hidden flex items-center justify-center border border-gray-100">
@@ -101,7 +101,7 @@ const OrderManagement = ({ visitId, onComplete }: { visitId: string, onComplete:
                                 <Package size={48} className="text-gray-200 group-hover:scale-110 transition-transform duration-500" />
                                 <button
                                     onClick={() => addToCart(item)}
-                                    className="absolute bottom-3 right-3 premium-btn-accent !py-2 !px-4 !rounded-xl opacity-0 group-hover:opacity-100 translate-y-2 group-hover:translate-y-0 transition-all flex items-center text-xs"
+                                    className="absolute bottom-3 right-3 premium-btn-accent !py-2 !px-4 !rounded-xl md:opacity-0 md:group-hover:opacity-100 md:translate-y-2 md:group-hover:translate-y-0 transition-all flex items-center text-xs"
                                 >
                                     <Plus size={14} className="mr-1" /> Quick Add
                                 </button>
@@ -117,7 +117,7 @@ const OrderManagement = ({ visitId, onComplete }: { visitId: string, onComplete:
             </div>
 
             {/* Cart Sidebar (Matching Image 3) */}
-            <div className="w-80 bg-white rounded-[2.5rem] shadow-xl border border-gray-100 flex flex-col overflow-hidden">
+            <div className="w-full lg:w-80 shrink-0 bg-white rounded-3xl sm:rounded-[2.5rem] shadow-xl border border-gray-100 flex flex-col overflow-hidden">
                 <div className="p-6 border-b border-gray-50 flex items-center justify-between">
                     <div>
                         <h3 className="font-bold text-gray-900">Current Order</h3>

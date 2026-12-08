@@ -632,28 +632,28 @@ const Dispatch: React.FC = () => {
                 key={route.id}
                 type="button"
                 onClick={() => fetchRouteDetails(route)}
-                className="text-left bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm hover:shadow-lg hover:border-indigo-100 transition-all"
+                className="text-left min-w-0 bg-white p-4 sm:p-6 rounded-[2rem] border border-gray-100 shadow-sm hover:shadow-lg hover:border-indigo-100 transition-all"
             >
                 <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <div className="min-w-0">
                         <p className="text-[10px] uppercase tracking-widest font-black text-indigo-400">Ruta</p>
-                        <h3 className="text-xl font-black text-slate-900 mt-1">{route.name}</h3>
-                        <p className="text-sm font-bold text-indigo-600 mt-2">{driver?.full_name || driver?.email || 'Sin repartidor'}</p>
+                        <h3 className="text-lg sm:text-xl font-black text-slate-900 mt-1 break-words">{route.name}</h3>
+                        <p className="text-sm font-bold text-indigo-600 mt-2 break-all">{driver?.full_name || driver?.email || 'Sin repartidor'}</p>
                         <p className="text-xs text-gray-500 font-medium mt-1">{formatDateTime(route.created_at)}</p>
                     </div>
-                    <span className={`px-2 py-1 rounded-lg border text-[10px] font-black uppercase tracking-widest ${routeStatusClass(route.status)}`}>{routeStatusLabel(route.status)}</span>
+                    <span className={`shrink-0 px-2 py-1 rounded-lg border text-[10px] font-black uppercase tracking-widest ${routeStatusClass(route.status)}`}>{routeStatusLabel(route.status)}</span>
                 </div>
-                <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-                    <div className="bg-slate-50 rounded-2xl px-3 py-4">
-                        <p className="text-[10px] uppercase tracking-widest font-black text-slate-400">Total</p>
+                <div className="mt-5 grid grid-cols-3 gap-2 sm:gap-3 text-center">
+                    <div className="bg-slate-50 rounded-2xl px-1.5 sm:px-3 py-3 sm:py-4 min-w-0">
+                        <p className="text-[10px] uppercase tracking-wide sm:tracking-widest font-black truncate text-slate-400">Total</p>
                         <p className="text-2xl font-black text-slate-900 mt-1">{route.order_count}</p>
                     </div>
-                    <div className="bg-amber-50 rounded-2xl px-3 py-4">
-                        <p className="text-[10px] uppercase tracking-widest font-black text-amber-400">Pendientes</p>
+                    <div className="bg-amber-50 rounded-2xl px-1.5 sm:px-3 py-3 sm:py-4 min-w-0">
+                        <p className="text-[10px] uppercase tracking-wide sm:tracking-widest font-black truncate text-amber-400">Pendientes</p>
                         <p className="text-2xl font-black text-amber-600 mt-1">{route.pending_count}</p>
                     </div>
-                    <div className="bg-emerald-50 rounded-2xl px-3 py-4">
-                        <p className="text-[10px] uppercase tracking-widest font-black text-emerald-400">Entregados</p>
+                    <div className="bg-emerald-50 rounded-2xl px-1.5 sm:px-3 py-3 sm:py-4 min-w-0">
+                        <p className="text-[10px] uppercase tracking-wide sm:tracking-widest font-black truncate text-emerald-400">Entregados</p>
                         <p className="text-2xl font-black text-emerald-600 mt-1">{route.completed_count}</p>
                     </div>
                 </div>
@@ -1269,61 +1269,61 @@ const Dispatch: React.FC = () => {
     }
 
     return (
-        <div className="space-y-8 w-full mx-auto">
+        <div className="space-y-6 sm:space-y-8 w-full mx-auto">
             <div className="space-y-4">
                 <div className="flex flex-col lg:flex-row justify-between gap-4 lg:items-end">
-                    <div>
-                        <h2 className="text-4xl font-black text-gray-900 tracking-tight">Centro de Despacho</h2>
-                        <p className="text-gray-400 font-medium mt-1 text-lg">Carga facturas, valida pedidos CRM y arma rutas desde una cola controlada</p>
+                    <div className="min-w-0">
+                        <h2 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">Centro de Despacho</h2>
+                        <p className="text-gray-400 font-medium mt-1 text-sm sm:text-lg">Carga facturas, valida pedidos CRM y arma rutas desde una cola controlada</p>
                     </div>
 
-                    <div className="inline-flex bg-gray-100 p-1 rounded-2xl self-start lg:self-auto flex-wrap gap-1">
-                        <button onClick={() => setActiveTab('upload')} className={`px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'upload' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Carga</button>
-                        <button onClick={() => setActiveTab('queue')} className={`px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'queue' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Cola pendiente</button>
-                        <button onClick={() => setActiveTab('routes')} className={`px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'routes' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Rutas</button>
-                        <button onClick={() => setActiveTab('history')} className={`px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'history' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Historial</button>
+                    <div className="flex sm:inline-flex max-w-full overflow-x-auto no-scrollbar bg-gray-100 p-1 rounded-2xl self-stretch sm:self-start lg:self-auto sm:flex-wrap gap-1">
+                        <button onClick={() => setActiveTab('upload')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'upload' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Carga</button>
+                        <button onClick={() => setActiveTab('queue')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'queue' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Cola pendiente</button>
+                        <button onClick={() => setActiveTab('routes')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'routes' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Rutas</button>
+                        <button onClick={() => setActiveTab('history')} className={`shrink-0 whitespace-nowrap px-3 sm:px-4 py-2 rounded-xl text-sm font-black transition-all ${activeTab === 'history' ? 'bg-slate-900 text-white shadow' : 'text-gray-500 hover:text-gray-700'}`}>Historial</button>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div className="bg-white p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center justify-between">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+                    <div className="bg-white p-4 sm:p-6 rounded-3xl border border-gray-100 shadow-sm flex items-center justify-between gap-2">
                         <div>
                             <p className="text-[10px] uppercase font-black text-gray-400 tracking-widest">Lotes</p>
-                            <p className="text-3xl font-black text-gray-900">{batches.length}</p>
+                            <p className="text-2xl sm:text-3xl font-black text-gray-900">{batches.length}</p>
                         </div>
-                        <div className="w-12 h-12 bg-gray-50 rounded-2xl flex items-center justify-center text-gray-500"><FileSpreadsheet size={24} /></div>
+                        <div className="hidden sm:flex w-12 h-12 bg-gray-50 rounded-2xl items-center justify-center text-gray-500"><FileSpreadsheet size={24} /></div>
                     </div>
-                    <div className="bg-white p-6 rounded-3xl border border-amber-100 shadow-sm flex items-center justify-between">
+                    <div className="bg-white p-4 sm:p-6 rounded-3xl border border-amber-100 shadow-sm flex items-center justify-between gap-2">
                         <div>
                             <p className="text-[10px] uppercase font-black text-amber-400 tracking-widest">En cola</p>
-                            <p className="text-3xl font-black text-amber-600">{queuedItems.length}</p>
+                            <p className="text-2xl sm:text-3xl font-black text-amber-600">{queuedItems.length}</p>
                         </div>
-                        <div className="w-12 h-12 bg-amber-50 rounded-2xl flex items-center justify-center text-amber-500"><PackageCheck size={24} /></div>
+                        <div className="hidden sm:flex w-12 h-12 bg-amber-50 rounded-2xl items-center justify-center text-amber-500"><PackageCheck size={24} /></div>
                     </div>
-                    <div className="bg-white p-6 rounded-3xl border border-indigo-100 shadow-sm flex items-center justify-between">
+                    <div className="bg-white p-4 sm:p-6 rounded-3xl border border-indigo-100 shadow-sm flex items-center justify-between gap-2">
                         <div>
                             <p className="text-[10px] uppercase font-black text-indigo-400 tracking-widest">En ruta</p>
-                            <p className="text-3xl font-black text-indigo-600">{routedItems.length}</p>
+                            <p className="text-2xl sm:text-3xl font-black text-indigo-600">{routedItems.length}</p>
                         </div>
-                        <div className="w-12 h-12 bg-indigo-50 rounded-2xl flex items-center justify-center text-indigo-500"><Truck size={24} /></div>
+                        <div className="hidden sm:flex w-12 h-12 bg-indigo-50 rounded-2xl items-center justify-center text-indigo-500"><Truck size={24} /></div>
                     </div>
-                    <div className="bg-white p-6 rounded-3xl border border-emerald-100 shadow-sm flex items-center justify-between">
+                    <div className="bg-white p-4 sm:p-6 rounded-3xl border border-emerald-100 shadow-sm flex items-center justify-between gap-2">
                         <div>
                             <p className="text-[10px] uppercase font-black text-emerald-400 tracking-widest">Cerrados</p>
-                            <p className="text-3xl font-black text-emerald-600">{historyItems.length}</p>
+                            <p className="text-2xl sm:text-3xl font-black text-emerald-600">{historyItems.length}</p>
                         </div>
-                        <div className="w-12 h-12 bg-emerald-50 rounded-2xl flex items-center justify-center text-emerald-500"><CheckCircle2 size={24} /></div>
+                        <div className="hidden sm:flex w-12 h-12 bg-emerald-50 rounded-2xl items-center justify-center text-emerald-500"><CheckCircle2 size={24} /></div>
                     </div>
                 </div>
             </div>
 
             {activeTab === 'upload' && (
                 <div className="space-y-6">
-                    <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-sm">
+                    <div className="bg-white border border-gray-100 rounded-[2rem] p-4 sm:p-6 shadow-sm">
                         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
-                            <div>
+                            <div className="min-w-0">
                                 <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Importación oficial</p>
-                                <h3 className="text-2xl font-black text-gray-900 mt-1">Cargar rutas desde Excel</h3>
+                                <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-1">Cargar rutas desde Excel</h3>
                                 <p className="text-sm font-medium text-gray-500 mt-2">Columnas esperadas: <span className="font-black text-gray-700">numero_factura</span>, <span className="font-black text-gray-700">numero_pedido_crm</span> y <span className="font-black text-gray-700">direccion</span> opcional.</p>
                                 <p className="text-xs font-bold text-indigo-600 mt-2">Si la dirección viene vacía, se usa la dirección registrada del cliente en el CRM.</p>
                                 <p className="text-xs font-bold text-red-500 mt-2">Si una fila falla, se cancela la carga completa.</p>
@@ -1354,10 +1354,10 @@ const Dispatch: React.FC = () => {
                     </div>
 
                     {latestBatch && (
-                        <div className="bg-indigo-50 border border-indigo-100 rounded-[2rem] p-6">
+                        <div className="bg-indigo-50 border border-indigo-100 rounded-[2rem] p-4 sm:p-6">
                             <p className="text-[10px] uppercase tracking-widest font-black text-indigo-400">Última carga exitosa</p>
-                            <div className="mt-3 grid grid-cols-1 md:grid-cols-4 gap-4 text-sm font-bold text-slate-700">
-                                <div>
+                            <div className="mt-3 grid grid-cols-2 md:grid-cols-4 gap-4 text-sm font-bold text-slate-700">
+                                <div className="col-span-2 md:col-span-1">
                                     <p className="text-xs text-slate-400 uppercase tracking-widest">Archivo</p>
                                     <p className="mt-1 break-all">{latestBatch.file_name}</p>
                                 </div>
@@ -1378,7 +1378,7 @@ const Dispatch: React.FC = () => {
                     )}
 
                     {importErrors.length > 0 && (
-                        <div className="bg-red-50 border border-red-100 rounded-[2rem] p-6 space-y-4">
+                        <div className="bg-red-50 border border-red-100 rounded-[2rem] p-4 sm:p-6 space-y-4">
                             <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                                 <div>
                                     <h4 className="font-black text-red-700">Errores de importación</h4>
@@ -1389,7 +1389,7 @@ const Dispatch: React.FC = () => {
                                 </button>
                             </div>
                             <div className="overflow-x-auto rounded-2xl border border-red-100 bg-white">
-                                <table className="min-w-full text-sm">
+                                <table className="min-w-[640px] md:min-w-full text-sm">
                                     <thead className="bg-red-50 text-red-600 uppercase text-[10px] tracking-widest font-black">
                                         <tr>
                                             <th className="px-4 py-3 text-left">Fila</th>
@@ -1419,7 +1419,7 @@ const Dispatch: React.FC = () => {
 
             {activeTab === 'queue' && (
                 <div className="space-y-6">
-                    <div className="bg-white border border-gray-100 rounded-[2rem] p-5 shadow-sm">
+                    <div className="bg-white border border-gray-100 rounded-[2rem] p-4 sm:p-5 shadow-sm">
                         <div className="flex flex-col xl:flex-row gap-3 xl:items-center xl:justify-between">
                             <div className="flex-1">
                                 <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Cola pendiente</p>
@@ -1430,12 +1430,12 @@ const Dispatch: React.FC = () => {
                                     value={queueSearch}
                                     onChange={(event) => setQueueSearch(event.target.value)}
                                     placeholder="Buscar por factura, pedido, cliente, direccion, vendedor o repartidor"
-                                    className="min-w-[320px] rounded-xl border border-gray-200 px-4 py-3 text-sm font-medium outline-none focus:border-indigo-300"
+                                    className="w-full md:w-auto md:min-w-[320px] rounded-xl border border-gray-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-indigo-300"
                                 />
                                 <select
                                     value={bulkDriverId}
                                     onChange={(event) => setBulkDriverId(event.target.value)}
-                                    className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-bold outline-none focus:border-indigo-300"
+                                    className="w-full md:w-auto rounded-xl border border-gray-200 px-4 py-3 text-base sm:text-sm font-bold outline-none focus:border-indigo-300"
                                 >
                                     <option value="">Asignar repartidor a seleccionados</option>
                                     {drivers.map((driver) => (
@@ -1454,7 +1454,7 @@ const Dispatch: React.FC = () => {
                     </div>
 
                     {filteredQueueItems.length > 0 && (
-                        <div className="bg-white p-5 rounded-[2rem] shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between gap-4 md:items-center sticky bottom-6 z-20">
+                        <div className="bg-white p-4 sm:p-5 rounded-[2rem] shadow-sm border border-gray-100 flex flex-col md:flex-row justify-between gap-3 sm:gap-4 md:items-center sticky bottom-2 sm:bottom-6 z-20">
                             <label className="flex items-center gap-3 text-sm font-bold text-gray-700">
                                 <input
                                     type="checkbox"
@@ -1464,7 +1464,7 @@ const Dispatch: React.FC = () => {
                                 />
                                 Seleccionar visibles ({filteredQueueItems.length})
                             </label>
-                            <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-between sm:justify-start gap-3">
                                 <span className="text-sm font-black text-indigo-600">{selectedQueueIds.size} seleccionados</span>
                                 <button
                                     onClick={handleCreateRoutes}
@@ -1478,7 +1478,7 @@ const Dispatch: React.FC = () => {
                     )}
 
                     {filteredQueueItems.length === 0 ? (
-                        <div className="bg-white border border-gray-100 rounded-[2rem] p-10 text-center text-gray-400 font-bold">
+                        <div className="bg-white border border-gray-100 rounded-[2rem] p-6 sm:p-10 text-center text-gray-400 font-bold">
                             No hay items pendientes en la cola de despacho.
                         </div>
                     ) : (
@@ -1486,14 +1486,14 @@ const Dispatch: React.FC = () => {
                             {filteredQueueItems.map((item) => {
                                 const assignedDriver = item.assigned_driver_id ? driverMap[item.assigned_driver_id] : null;
                                 return (
-                                    <div key={item.id} className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm">
+                                    <div key={item.id} className="bg-white p-4 sm:p-6 rounded-[2rem] border border-gray-100 shadow-sm">
                                         <div className="flex flex-col xl:flex-row xl:items-start xl:justify-between gap-4">
-                                            <div className="flex items-start gap-4 flex-1">
+                                            <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
                                                 <input
                                                     type="checkbox"
                                                     checked={selectedQueueIds.has(item.id)}
                                                     onChange={() => toggleQueueSelection(item.id)}
-                                                    className="mt-1 w-5 h-5 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
+                                                    className="mt-1 w-5 h-5 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500"
                                                 />
                                                 <div className="space-y-3 flex-1 min-w-0">
                                                     <div className="flex flex-wrap items-center gap-2">
@@ -1504,11 +1504,11 @@ const Dispatch: React.FC = () => {
                                                     </div>
 
                                                     <div>
-                                                        <h3 className="text-xl font-black text-slate-900 break-words">{item.client_name_snapshot}</h3>
+                                                        <h3 className="text-lg sm:text-xl font-black text-slate-900 break-words">{item.client_name_snapshot}</h3>
                                                         <div className="mt-2 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 text-sm text-slate-600 font-medium">
-                                                            <p className="flex items-start gap-2"><Hash size={15} className="mt-0.5 text-slate-400" /> RUT: <span className="font-black text-slate-800">{item.client_rut_input}</span></p>
-                                                            <p className="flex items-start gap-2"><Building2 size={15} className="mt-0.5 text-slate-400" /> Vendedor: <span className="font-black text-slate-800">{item.seller_name_snapshot || item.seller_email_snapshot || 'Sin vendedor'}</span></p>
-                                                            <p className="flex items-start gap-2"><MapPin size={15} className="mt-0.5 text-slate-400" /> {item.client_address_snapshot || 'Sin dirección'}{item.client_office_snapshot ? ` (${item.client_office_snapshot})` : ''}</p>
+                                                            <p className="flex flex-wrap items-start gap-x-2 gap-y-0.5 min-w-0"><Hash size={15} className="mt-0.5 shrink-0 text-slate-400" /> RUT: <span className="font-black text-slate-800">{item.client_rut_input}</span></p>
+                                                            <p className="flex flex-wrap items-start gap-x-2 gap-y-0.5 min-w-0"><Building2 size={15} className="mt-0.5 shrink-0 text-slate-400" /> Vendedor: <span className="font-black text-slate-800 break-all">{item.seller_name_snapshot || item.seller_email_snapshot || 'Sin vendedor'}</span></p>
+                                                            <p className="flex items-start gap-2 min-w-0 break-words"><MapPin size={15} className="mt-0.5 shrink-0 text-slate-400" /> {item.client_address_snapshot || 'Sin dirección'}{item.client_office_snapshot ? ` (${item.client_office_snapshot})` : ''}</p>
                                                             <p className="flex items-start gap-2"><CalendarClock size={15} className="mt-0.5 text-slate-400" /> Cargado: <span className="font-black text-slate-800">{formatDateTime(item.imported_at)}</span></p>
                                                         </div>
                                                     </div>
@@ -1530,7 +1530,7 @@ const Dispatch: React.FC = () => {
                                                     <select
                                                         value={item.assigned_driver_id || ''}
                                                         onChange={(event) => persistAssignedDriver(item.id, event.target.value)}
-                                                        className="w-full rounded-xl border border-gray-200 px-4 py-3 text-sm font-bold outline-none focus:border-indigo-300"
+                                                        className="w-full rounded-xl border border-gray-200 px-4 py-3 text-base sm:text-sm font-bold outline-none focus:border-indigo-300"
                                                     >
                                                         <option value="">Seleccionar repartidor...</option>
                                                         {drivers.map((driver) => (
@@ -1558,43 +1558,43 @@ const Dispatch: React.FC = () => {
 
             {activeTab === 'routes' && (
                 <div className="space-y-6">
-                    <div className="bg-white border border-gray-100 rounded-[2rem] p-5 shadow-sm flex items-center justify-between gap-4">
-                        <div>
+                    <div className="bg-white border border-gray-100 rounded-[2rem] p-4 sm:p-5 shadow-sm flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                        <div className="min-w-0">
                             <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Rutas de despacho</p>
                             <p className="text-sm font-bold text-gray-700 mt-1">Revisa rutas activas y también las rutas cerradas recientes.</p>
                         </div>
-                        <button onClick={fetchRoutes} className="bg-white text-gray-700 px-4 py-2.5 rounded-xl text-sm font-bold flex items-center border border-gray-200 hover:bg-gray-50 transition-all">
+                        <button onClick={fetchRoutes} className="self-start sm:self-auto shrink-0 bg-white text-gray-700 px-4 py-2.5 rounded-xl text-sm font-bold flex items-center border border-gray-200 hover:bg-gray-50 transition-all">
                             <RotateCcw size={16} className="mr-2" /> Actualizar
                         </button>
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                        <div className="bg-white rounded-[2rem] border border-gray-100 p-5 shadow-sm">
+                    <div className="grid grid-cols-3 gap-3 sm:gap-4">
+                        <div className="bg-white rounded-[2rem] border border-gray-100 p-4 sm:p-5 shadow-sm">
                             <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Activas</p>
-                            <p className="mt-2 text-3xl font-black text-indigo-600">{activeRoutes.length}</p>
+                            <p className="mt-2 text-2xl sm:text-3xl font-black text-indigo-600">{activeRoutes.length}</p>
                         </div>
-                        <div className="bg-white rounded-[2rem] border border-gray-100 p-5 shadow-sm">
+                        <div className="bg-white rounded-[2rem] border border-gray-100 p-4 sm:p-5 shadow-sm">
                             <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Cerradas</p>
-                            <p className="mt-2 text-3xl font-black text-emerald-600">{closedRoutes.length}</p>
+                            <p className="mt-2 text-2xl sm:text-3xl font-black text-emerald-600">{closedRoutes.length}</p>
                         </div>
-                        <div className="bg-white rounded-[2rem] border border-gray-100 p-5 shadow-sm">
+                        <div className="bg-white rounded-[2rem] border border-gray-100 p-4 sm:p-5 shadow-sm">
                             <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Total rutas</p>
-                            <p className="mt-2 text-3xl font-black text-slate-900">{routes.length}</p>
+                            <p className="mt-2 text-2xl sm:text-3xl font-black text-slate-900">{routes.length}</p>
                         </div>
                     </div>
 
                     <div className="space-y-4">
                         <div className="flex items-center justify-between gap-3">
-                            <div>
-                                <h3 className="text-xl font-black text-slate-900">Rutas activas</h3>
+                            <div className="min-w-0">
+                                <h3 className="text-lg sm:text-xl font-black text-slate-900">Rutas activas</h3>
                                 <p className="text-sm font-bold text-gray-500 mt-1">Incluye rutas asignadas y en progreso.</p>
                             </div>
                             <span className="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-xs font-black uppercase tracking-widest">{activeRoutes.length}</span>
                         </div>
                         {activeRoutes.length === 0 ? (
-                            <div className="bg-white rounded-[2rem] p-10 border border-gray-100 text-center text-gray-400 font-bold">No hay rutas activas en este momento.</div>
+                            <div className="bg-white rounded-[2rem] p-6 sm:p-10 border border-gray-100 text-center text-gray-400 font-bold">No hay rutas activas en este momento.</div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
                                 {activeRoutes.map(renderRouteCard)}
                             </div>
                         )}
@@ -1602,16 +1602,16 @@ const Dispatch: React.FC = () => {
 
                     <div className="space-y-4">
                         <div className="flex items-center justify-between gap-3">
-                            <div>
-                                <h3 className="text-xl font-black text-slate-900">Rutas cerradas recientes</h3>
+                            <div className="min-w-0">
+                                <h3 className="text-lg sm:text-xl font-black text-slate-900">Rutas cerradas recientes</h3>
                                 <p className="text-sm font-bold text-gray-500 mt-1">Aquí podrás revisar rutas ya terminadas, incluyendo las de hoy.</p>
                             </div>
                             <span className="px-3 py-1 rounded-full bg-emerald-50 text-emerald-700 text-xs font-black uppercase tracking-widest">{closedRoutes.length}</span>
                         </div>
                         {closedRoutes.length === 0 ? (
-                            <div className="bg-white rounded-[2rem] p-10 border border-gray-100 text-center text-gray-400 font-bold">No hay rutas cerradas todavía.</div>
+                            <div className="bg-white rounded-[2rem] p-6 sm:p-10 border border-gray-100 text-center text-gray-400 font-bold">No hay rutas cerradas todavía.</div>
                         ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 sm:gap-6">
                                 {closedRoutes.map(renderRouteCard)}
                             </div>
                         )}
@@ -1621,7 +1621,7 @@ const Dispatch: React.FC = () => {
 
             {activeTab === 'history' && (
                 <div className="space-y-6">
-                    <div className="bg-white border border-gray-100 rounded-[2rem] p-5 shadow-sm">
+                    <div className="bg-white border border-gray-100 rounded-[2rem] p-4 sm:p-5 shadow-sm">
                         <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
                             <div>
                                 <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Historial</p>
@@ -1631,13 +1631,13 @@ const Dispatch: React.FC = () => {
                                 value={historySearch}
                                 onChange={(event) => setHistorySearch(event.target.value)}
                                 placeholder="Buscar por factura, pedido, cliente, direccion, vendedor o repartidor"
-                                className="min-w-[320px] rounded-xl border border-gray-200 px-4 py-3 text-sm font-medium outline-none focus:border-indigo-300"
+                                className="w-full xl:w-auto xl:min-w-[320px] rounded-xl border border-gray-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-indigo-300"
                             />
                         </div>
                     </div>
 
-                    <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-6">
-                        <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-sm space-y-4">
+                    <div className="grid grid-cols-1 xl:grid-cols-[360px_minmax(0,1fr)] gap-4 sm:gap-6">
+                        <div className="bg-white border border-gray-100 rounded-[2rem] p-4 sm:p-6 shadow-sm space-y-4">
                             <div className="flex items-center gap-2 text-slate-900 font-black">
                                 <HistoryIcon size={18} /> Lotes importados
                             </div>
@@ -1659,7 +1659,7 @@ const Dispatch: React.FC = () => {
                             )}
                         </div>
 
-                        <div className="bg-white border border-gray-100 rounded-[2rem] p-6 shadow-sm">
+                        <div className="bg-white border border-gray-100 rounded-[2rem] p-4 sm:p-6 shadow-sm min-w-0">
                             <div className="flex items-center gap-2 text-slate-900 font-black mb-4">
                                 <CheckCircle2 size={18} /> Despachos cerrados o cancelados
                             </div>
@@ -1667,7 +1667,7 @@ const Dispatch: React.FC = () => {
                                 <p className="text-sm text-gray-400 font-bold">No hay items de historial para mostrar.</p>
                             ) : (
                                 <div className="overflow-x-auto">
-                                    <table className="min-w-full text-sm">
+                                    <table className="min-w-[860px] md:min-w-full text-sm">
                                         <thead className="text-[10px] uppercase tracking-widest font-black text-gray-400">
                                             <tr>
                                                 <th className="text-left py-3 pr-4">Factura</th>
@@ -1722,20 +1722,20 @@ const Dispatch: React.FC = () => {
             )}
 
             {selectedRoute && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4">
                     <div className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm" onClick={() => setSelectedRoute(null)} />
-                    <div className="relative z-10 w-full max-w-5xl max-h-[90vh] overflow-hidden rounded-[2.5rem] bg-white shadow-2xl flex flex-col">
-                        <div className="bg-slate-900 p-8 text-white flex justify-between items-center shrink-0">
-                            <div>
-                                <h3 className="text-2xl font-black italic">{selectedRoute.name}</h3>
-                                <p className="text-slate-400 text-sm font-bold mt-1">{selectedRoute.driver_id ? (driverMap[selectedRoute.driver_id]?.full_name || driverMap[selectedRoute.driver_id]?.email || 'Repartidor') : 'Sin repartidor'}</p>
+                    <div className="relative z-10 w-full max-w-5xl max-h-[92dvh] sm:max-h-[90vh] overflow-hidden rounded-t-[2rem] sm:rounded-[2.5rem] bg-white shadow-2xl flex flex-col">
+                        <div className="bg-slate-900 p-5 sm:p-8 text-white flex justify-between items-center gap-3 shrink-0">
+                            <div className="min-w-0">
+                                <h3 className="text-xl sm:text-2xl font-black italic break-words">{selectedRoute.name}</h3>
+                                <p className="text-slate-400 text-sm font-bold mt-1 break-all">{selectedRoute.driver_id ? (driverMap[selectedRoute.driver_id]?.full_name || driverMap[selectedRoute.driver_id]?.email || 'Repartidor') : 'Sin repartidor'}</p>
                             </div>
-                            <button onClick={() => setSelectedRoute(null)} className="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-all">
+                            <button onClick={() => setSelectedRoute(null)} className="shrink-0 w-10 h-10 sm:w-12 sm:h-12 bg-white/10 rounded-full flex items-center justify-center hover:bg-white/20 transition-all">
                                 <X size={24} />
                             </button>
                         </div>
 
-                        <div className="flex-1 overflow-y-auto p-8 bg-gray-50/50">
+                        <div className="flex-1 overflow-y-auto overscroll-contain p-3 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-8 bg-gray-50/50">
                             {routeDetails === null ? (
                                 <div className="text-center py-20">
                                     <div className="animate-spin w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full mx-auto mb-4"></div>
@@ -1746,9 +1746,9 @@ const Dispatch: React.FC = () => {
                             ) : (
                                 <div className="space-y-6">
                                     {normalizeText(selectedRoute.status).toLowerCase() !== 'completed' && (
-                                        <div className="rounded-[2rem] border border-indigo-100 bg-white p-6 shadow-sm">
+                                        <div className="rounded-[1.5rem] sm:rounded-[2rem] border border-indigo-100 bg-white p-4 sm:p-6 shadow-sm">
                                             <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-5">
-                                                <div className="space-y-4 flex-1">
+                                                <div className="space-y-4 flex-1 min-w-0">
                                                     <div>
                                                         <p className="text-[10px] uppercase tracking-widest font-black text-indigo-400">Control de ruta</p>
                                                         <h4 className="mt-1 text-lg font-black text-slate-900">Editar ruta activa</h4>
@@ -1760,7 +1760,7 @@ const Dispatch: React.FC = () => {
                                                             <input
                                                                 value={routeEditState.name}
                                                                 onChange={(event) => setRouteEditState((prev) => ({ ...prev, name: event.target.value }))}
-                                                                className="mt-2 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold text-slate-900 outline-none focus:border-indigo-300"
+                                                                className="mt-2 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-bold text-slate-900 outline-none focus:border-indigo-300"
                                                             />
                                                         </div>
                                                         <div>
@@ -1768,7 +1768,7 @@ const Dispatch: React.FC = () => {
                                                             <select
                                                                 value={routeEditState.driverId}
                                                                 onChange={(event) => setRouteEditState((prev) => ({ ...prev, driverId: event.target.value }))}
-                                                                className="mt-2 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-bold text-slate-900 outline-none focus:border-indigo-300"
+                                                                className="mt-2 w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-bold text-slate-900 outline-none focus:border-indigo-300"
                                                             >
                                                                 <option value="">Selecciona repartidor</option>
                                                                 {drivers.map((driver) => (
@@ -1809,10 +1809,10 @@ const Dispatch: React.FC = () => {
 
                                     <div className="space-y-4">
                                     {routeDetails.map((item) => (
-                                        <div key={item.id} className="bg-white p-6 rounded-[2rem] border border-gray-100 shadow-sm flex flex-col xl:flex-row gap-4 xl:items-center xl:justify-between">
-                                            <div className="flex items-start gap-4 flex-1 min-w-0">
-                                                <div className="w-11 h-11 rounded-2xl bg-slate-50 text-slate-400 font-black flex items-center justify-center shrink-0">{item.sequence_order}</div>
-                                                <div className="min-w-0 space-y-2">
+                                        <div key={item.id} className="bg-white p-4 sm:p-6 rounded-[1.5rem] sm:rounded-[2rem] border border-gray-100 shadow-sm flex flex-col xl:flex-row gap-4 xl:items-center xl:justify-between">
+                                            <div className="flex items-start gap-3 sm:gap-4 flex-1 min-w-0">
+                                                <div className="w-9 h-9 sm:w-11 sm:h-11 rounded-2xl bg-slate-50 text-slate-400 font-black flex items-center justify-center shrink-0">{item.sequence_order}</div>
+                                                <div className="min-w-0 flex-1 space-y-2">
                                                     <div className="flex flex-wrap items-center gap-2">
                                                         <span className="px-2 py-1 rounded-lg bg-slate-900 text-white text-[10px] font-black uppercase tracking-widest">Factura {item.invoice_number || '—'}</span>
                                                         <span className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-black uppercase tracking-widest">Pedido #{item.order_folio || item.order_id.slice(0, 8)}</span>
@@ -1821,12 +1821,12 @@ const Dispatch: React.FC = () => {
                                                             <span className="px-2 py-1 rounded-lg border text-[10px] font-black uppercase tracking-widest bg-fuchsia-50 text-fuchsia-700 border-fuchsia-100">Dirección Excel</span>
                                                         )}
                                                     </div>
-                                                    <h4 className="font-black text-slate-900 text-lg">{item.client_name}</h4>
-                                                    <p className="text-sm text-slate-500 font-medium flex items-start gap-2"><MapPin size={15} className="mt-0.5 shrink-0" /> {item.client_address}{item.client_office ? ` (${item.client_office})` : ''}</p>
-                                                    <p className="text-xs font-bold text-slate-500 flex items-center gap-2"><User size={13} /> {item.seller_name || 'Sin vendedor'}</p>
+                                                    <h4 className="font-black text-slate-900 text-base sm:text-lg break-words">{item.client_name}</h4>
+                                                    <p className="text-sm text-slate-500 font-medium flex items-start gap-2 break-words"><MapPin size={15} className="mt-0.5 shrink-0" /> {item.client_address}{item.client_office ? ` (${item.client_office})` : ''}</p>
+                                                    <p className="text-xs font-bold text-slate-500 flex items-center gap-2 min-w-0"><User size={13} className="shrink-0" /> {item.seller_name || 'Sin vendedor'}</p>
                                                     <OrderFlowPills row={item} />
                                                     {normalizeText(selectedRoute.status).toLowerCase() !== 'completed' && (
-                                                        <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 space-y-3">
+                                                        <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 p-3 sm:p-4 space-y-3">
                                                             <div className="grid grid-cols-1 md:grid-cols-[120px_minmax(0,1fr)_auto] gap-3 items-start">
                                                                 <div>
                                                                     <label className="text-[10px] uppercase tracking-widest font-black text-gray-400">Orden</label>
@@ -1841,7 +1841,7 @@ const Dispatch: React.FC = () => {
                                                                                 notes: prev[item.id]?.notes ?? item.notes ?? ''
                                                                             }
                                                                         }))}
-                                                                        className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-bold text-slate-900 outline-none focus:border-indigo-300"
+                                                                        className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-base sm:text-sm font-bold text-slate-900 outline-none focus:border-indigo-300"
                                                                     />
                                                                 </div>
                                                                 <div>
@@ -1856,14 +1856,14 @@ const Dispatch: React.FC = () => {
                                                                                 notes: event.target.value
                                                                             }
                                                                         }))}
-                                                                        className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 outline-none focus:border-indigo-300 resize-none"
+                                                                        className="mt-2 w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-base sm:text-sm font-medium text-slate-700 outline-none focus:border-indigo-300 resize-none"
                                                                         placeholder="Ej: recibido por conserjería, reagendado, incidencia, etc."
                                                                     />
                                                                 </div>
                                                                 <button
                                                                     onClick={() => handleSaveRouteItem(item)}
                                                                     disabled={savingRouteItemId === item.id}
-                                                                    className="mt-6 px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all disabled:opacity-60"
+                                                                    className="w-full md:w-auto md:mt-6 px-4 py-3 md:py-2 rounded-xl bg-slate-900 text-white text-xs font-black uppercase tracking-widest hover:bg-slate-800 transition-all disabled:opacity-60"
                                                                 >
                                                                     {savingRouteItemId === item.id ? 'Guardando...' : 'Guardar item'}
                                                                 </button>
@@ -1871,9 +1871,9 @@ const Dispatch: React.FC = () => {
 
                                                         </div>
                                                     )}
-                                                    <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 p-4 space-y-3">
-                                                        <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-3 items-end">
-                                                            <div>
+                                                    <div className="mt-3 rounded-2xl border border-slate-100 bg-slate-50 p-3 sm:p-4 space-y-3">
+                                                        <div className="grid grid-cols-2 md:grid-cols-[minmax(0,1fr)_auto_auto] gap-2 sm:gap-3 items-end">
+                                                            <div className="col-span-2 md:col-span-1 min-w-0">
                                                                 <label className="text-[10px] uppercase tracking-widest font-black text-gray-400">Imagen de entrega manual</label>
                                                                 <input
                                                                     type="file"
@@ -1882,23 +1882,23 @@ const Dispatch: React.FC = () => {
                                                                         ...prev,
                                                                         [item.id]: event.target.files?.[0] || null
                                                                     }))}
-                                                                    className="mt-2 block w-full rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700"
+                                                                    className="mt-2 block w-full min-w-0 rounded-xl border border-gray-200 bg-white px-3 py-2 text-sm font-medium text-slate-700"
                                                                 />
                                                                 {proofDrafts[item.id] && (
-                                                                    <p className="mt-2 text-xs font-bold text-indigo-600">{proofDrafts[item.id]?.name}</p>
+                                                                    <p className="mt-2 text-xs font-bold text-indigo-600 break-all">{proofDrafts[item.id]?.name}</p>
                                                                 )}
                                                             </div>
                                                             <button
                                                                 onClick={() => handleAdminProofUpload(item, false)}
                                                                 disabled={uploadingProofItemId === item.id}
-                                                                className="px-4 py-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-black uppercase tracking-widest hover:bg-indigo-100 transition-all disabled:opacity-60"
+                                                                className="px-2 sm:px-4 py-3 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-black uppercase tracking-wide sm:tracking-widest hover:bg-indigo-100 transition-all disabled:opacity-60"
                                                             >
                                                                 {uploadingProofItemId === item.id ? 'Subiendo...' : 'Adjuntar imagen'}
                                                             </button>
                                                             <button
                                                                 onClick={() => handleDeleteProofPhoto(item)}
                                                                 disabled={deletingProofItemId === item.id || (!item.proof_photo_url && !item.delivery_photo_url)}
-                                                                className="px-4 py-3 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-black uppercase tracking-widest hover:bg-rose-50 transition-all disabled:opacity-50"
+                                                                className="px-2 sm:px-4 py-3 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-black uppercase tracking-wide sm:tracking-widest hover:bg-rose-50 transition-all disabled:opacity-50"
                                                             >
                                                                 {deletingProofItemId === item.id ? 'Eliminando...' : 'Eliminar foto'}
                                                             </button>
@@ -1906,7 +1906,7 @@ const Dispatch: React.FC = () => {
                                                                 <button
                                                                     onClick={() => handleAdminMarkClosed(item)}
                                                                     disabled={uploadingProofItemId === item.id}
-                                                                    className="px-4 py-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-black uppercase tracking-widest hover:bg-rose-100 transition-all disabled:opacity-60"
+                                                                    className="px-2 sm:px-4 py-3 rounded-xl border border-rose-200 bg-rose-50 text-rose-700 text-xs font-black uppercase tracking-wide sm:tracking-widest hover:bg-rose-100 transition-all disabled:opacity-60"
                                                                 >
                                                                     {uploadingProofItemId === item.id ? 'Guardando...' : 'Cliente cerrado'}
                                                                 </button>
@@ -1915,7 +1915,7 @@ const Dispatch: React.FC = () => {
                                                                 <button
                                                                     onClick={() => handleAdminProofUpload(item, true)}
                                                                     disabled={uploadingProofItemId === item.id}
-                                                                    className="px-4 py-3 rounded-xl bg-emerald-500 text-white text-xs font-black uppercase tracking-widest hover:bg-emerald-600 transition-all disabled:opacity-60"
+                                                                    className="px-2 sm:px-4 py-3 rounded-xl bg-emerald-500 text-white text-xs font-black uppercase tracking-wide sm:tracking-widest hover:bg-emerald-600 transition-all disabled:opacity-60"
                                                                 >
                                                                     {uploadingProofItemId === item.id ? 'Registrando...' : 'Marcar entregado'}
                                                                 </button>
@@ -1925,7 +1925,7 @@ const Dispatch: React.FC = () => {
                                                 </div>
                                             </div>
 
-                                            <div className="flex items-center gap-4 shrink-0">
+                                            <div className="flex items-center justify-end gap-4 shrink-0">
                                                 <div className="text-right">
                                                     <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">
                                                         {normalizeText(item.status).toLowerCase() === 'closed' ? 'Cerrado' : 'Entregado'}
@@ -1945,7 +1945,7 @@ const Dispatch: React.FC = () => {
                                                                 event.stopPropagation();
                                                                 handleDownloadImage(item.proof_photo_url!, `entrega_factura_${item.invoice_number || item.order_folio || item.id}.jpg`);
                                                             }}
-                                                            className="absolute top-1 right-1 w-7 h-7 bg-white/90 rounded-lg flex items-center justify-center text-indigo-600 opacity-0 group-hover/proof:opacity-100 transition-opacity shadow-lg"
+                                                            className="absolute top-1 right-1 w-7 h-7 bg-white/90 rounded-lg flex items-center justify-center text-indigo-600 opacity-100 sm:opacity-0 sm:group-hover/proof:opacity-100 transition-opacity shadow-lg"
                                                             title="Descargar foto"
                                                         >
                                                             <Download size={14} />
@@ -1956,7 +1956,7 @@ const Dispatch: React.FC = () => {
                                                                 void handleDeleteProofPhoto(item);
                                                             }}
                                                             disabled={deletingProofItemId === item.id}
-                                                            className="absolute bottom-1 right-1 w-7 h-7 bg-white/90 rounded-lg flex items-center justify-center text-rose-600 opacity-0 group-hover/proof:opacity-100 transition-opacity shadow-lg disabled:opacity-60"
+                                                            className="absolute bottom-1 right-1 w-7 h-7 bg-white/90 rounded-lg flex items-center justify-center text-rose-600 opacity-100 sm:opacity-0 sm:group-hover/proof:opacity-100 transition-opacity shadow-lg disabled:opacity-60"
                                                             title="Eliminar foto"
                                                         >
                                                             <Trash2 size={14} />
@@ -1981,7 +1981,7 @@ const Dispatch: React.FC = () => {
 
             {proofViewerUrl && (
                 <div className="fixed inset-0 z-[60] bg-black/95 flex items-center justify-center p-4">
-                    <div className="absolute top-8 right-8 flex gap-4">
+                    <div className="absolute top-[calc(1rem+env(safe-area-inset-top))] right-4 sm:top-8 sm:right-8 flex gap-3 sm:gap-4">
                         <button
                             onClick={() => handleDownloadImage(proofViewerUrl, 'prueba_entrega.jpg')}
                             className="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center text-white hover:bg-white/20 transition-all z-10"

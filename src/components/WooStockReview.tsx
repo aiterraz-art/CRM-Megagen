@@ -192,13 +192,13 @@ const WooStockReview: React.FC<Props> = ({ sendingEnabled, onChanged, runQueue }
     };
 
     return (
-        <div className="mt-6 rounded-3xl border border-gray-100 bg-gray-50/50 p-6 space-y-4">
-            <div className="flex flex-wrap gap-2">
+        <div className="mt-6 rounded-3xl border border-gray-100 bg-gray-50/50 p-4 sm:p-6 space-y-4">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible">
                 {TABS.map((t) => (
                     <button
                         key={t.key}
                         onClick={() => setTab(t.key)}
-                        className={`px-3 py-2 rounded-xl text-xs font-black transition-all ${tab === t.key ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
+                        className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-black transition-all ${tab === t.key ? 'bg-white text-indigo-600 shadow-sm' : 'text-gray-500 hover:text-gray-700'}`}
                     >
                         {t.label} <span className="ml-1 text-gray-400">{summary[t.key] ?? 0}</span>
                     </button>
@@ -212,7 +212,7 @@ const WooStockReview: React.FC<Props> = ({ sendingEnabled, onChanged, runQueue }
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     placeholder="Buscar por SKU o nombre"
-                    className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium focus:border-indigo-400 focus:outline-none bg-white"
+                    className="flex-1 rounded-xl border border-gray-200 px-4 py-2.5 text-base sm:text-sm font-medium focus:border-indigo-400 focus:outline-none bg-white"
                 />
                 {tab === 'match' && (
                     <>
@@ -247,8 +247,9 @@ const WooStockReview: React.FC<Props> = ({ sendingEnabled, onChanged, runQueue }
                 <p className={`text-sm font-bold ${message.tone === 'ok' ? 'text-emerald-600' : 'text-rose-600'}`}>{message.text}</p>
             )}
 
-            <div className="overflow-x-auto rounded-2xl border border-gray-100 bg-white">
-                <table className="w-full text-sm">
+            <p className="text-[11px] font-bold text-gray-400 md:hidden">Desliza horizontalmente para ver todas las columnas →</p>
+            <div className="overflow-x-auto overscroll-x-contain rounded-2xl border border-gray-100 bg-white">
+                <table className="w-full min-w-[760px] text-sm">
                     <thead className="bg-gray-50 text-[10px] uppercase tracking-widest text-gray-400">
                         <tr>
                             {selectable && (
@@ -311,11 +312,11 @@ const WooStockReview: React.FC<Props> = ({ sendingEnabled, onChanged, runQueue }
             </div>
 
             {total > PAGE_SIZE && (
-                <div className="flex items-center justify-between text-xs font-bold text-gray-500">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between text-xs font-bold text-gray-500">
                     <span>{total} SKU · página {page + 1} de {pages}</span>
                     <div className="flex gap-2">
-                        <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40">Anterior</button>
-                        <button onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={page >= pages - 1} className="px-3 py-1.5 rounded-lg border border-gray-200 disabled:opacity-40">Siguiente</button>
+                        <button onClick={() => setPage((p) => Math.max(0, p - 1))} disabled={page === 0} className="flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 rounded-lg border border-gray-200 disabled:opacity-40">Anterior</button>
+                        <button onClick={() => setPage((p) => Math.min(pages - 1, p + 1))} disabled={page >= pages - 1} className="flex-1 sm:flex-none px-3 py-2.5 sm:py-1.5 rounded-lg border border-gray-200 disabled:opacity-40">Siguiente</button>
                     </div>
                 </div>
             )}

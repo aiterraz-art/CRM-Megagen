@@ -858,26 +858,26 @@ const TeamStats = () => {
     if (!hasPermission('VIEW_TEAM_STATS')) return <Navigate to="/" />;
 
     return (
-        <div className="space-y-8 max-w-6xl mx-auto pb-20">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900 mb-2">Team Intelligence</h2>
+        <div className="space-y-6 sm:space-y-8 max-w-6xl mx-auto pb-20">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900 mb-2">Team Intelligence</h2>
                     <p className="text-gray-400 font-medium">Remote supervision & performance tracking</p>
                 </div>
                 <div className="flex items-center space-x-4">
-                    <div className="bg-white border border-gray-100 rounded-2xl p-2 shadow-sm flex items-center">
+                    <div className="w-full md:w-auto bg-white border border-gray-100 rounded-2xl p-2 shadow-sm flex items-center">
                         <Calendar size={18} className="text-dental-500 ml-2 mr-3" />
                         <input
                             type="date"
                             value={selectedDate}
                             onChange={(e) => setSelectedDate(e.target.value)}
-                            className="bg-transparent border-none outline-none font-bold text-gray-700 text-sm"
+                            className="flex-1 min-w-0 bg-transparent border-none outline-none font-bold text-gray-700 text-base sm:text-sm"
                         />
                     </div>
                 </div>
             </div>
 
-            <div className="premium-card p-5 border border-indigo-100">
+            <div className="premium-card p-4 sm:p-5 border border-indigo-100">
                 <div className="flex flex-col lg:flex-row lg:items-end gap-4">
                     <div className="grid grid-cols-1 md:grid-cols-3 gap-3 flex-1">
                         <div>
@@ -912,11 +912,11 @@ const TeamStats = () => {
                             </select>
                         </div>
                     </div>
-                    <div className="flex flex-wrap gap-2">
+                    <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2">
                         <button
                             onClick={exportSellerManagementReport}
                             disabled={exporting}
-                            className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-black text-xs uppercase tracking-wider hover:bg-indigo-700 disabled:opacity-50 flex items-center"
+                            className="px-4 py-2.5 rounded-xl bg-indigo-600 text-white font-black text-xs uppercase tracking-wider hover:bg-indigo-700 disabled:opacity-50 flex items-center justify-center"
                         >
                             <Download size={14} className="mr-2" />
                             {exporting ? 'Exportando...' : 'Exportar Gestión'}
@@ -924,7 +924,7 @@ const TeamStats = () => {
                         <button
                             onClick={exportClientsIntelligenceReport}
                             disabled={exporting}
-                            className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase tracking-wider hover:bg-emerald-700 disabled:opacity-50 flex items-center"
+                            className="px-4 py-2.5 rounded-xl bg-emerald-600 text-white font-black text-xs uppercase tracking-wider hover:bg-emerald-700 disabled:opacity-50 flex items-center justify-center"
                         >
                             <Download size={14} className="mr-2" />
                             {exporting ? 'Exportando...' : 'Exportar Clientes'}
@@ -932,7 +932,7 @@ const TeamStats = () => {
                         <button
                             onClick={exportDataLakeReport}
                             disabled={exporting}
-                            className="px-4 py-2.5 rounded-xl bg-amber-600 text-white font-black text-xs uppercase tracking-wider hover:bg-amber-700 disabled:opacity-50 flex items-center"
+                            className="px-4 py-2.5 rounded-xl bg-amber-600 text-white font-black text-xs uppercase tracking-wider hover:bg-amber-700 disabled:opacity-50 flex items-center justify-center"
                         >
                             <Download size={14} className="mr-2" />
                             {exporting ? 'Exportando...' : 'Data Lake CRM'}
@@ -951,35 +951,35 @@ const TeamStats = () => {
             </div>
 
             {/* Live Status Summary */}
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
-                <div className="premium-card p-6 border-l-4 border-l-blue-500 relative overflow-hidden group">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-6">
+                <div className="premium-card p-4 sm:p-6 border-l-4 border-l-blue-500 relative overflow-hidden group">
                     <div className="absolute top-0 right-0 p-4 opacity-10 group-hover:scale-110 transition-transform">
                         <Clock size={48} />
                     </div>
                     <p className="text-[10px] font-black text-blue-500 uppercase tracking-widest mb-1">Live Activity</p>
-                    <p className="text-3xl font-black text-gray-900">{stats.activeVisits}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-gray-900 break-words">{stats.activeVisits}</p>
                     <p className="text-xs text-gray-400 font-bold mt-2">Active reps in field</p>
                 </div>
-                <div className="premium-card p-6 border-l-4 border-l-dental-500">
+                <div className="premium-card p-4 sm:p-6 border-l-4 border-l-dental-500">
                     <p className="text-[10px] font-black text-dental-500 uppercase tracking-widest mb-1">Visits ({selectedDate})</p>
-                    <p className="text-3xl font-black text-gray-900">{stats.totalVisits}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-gray-900 break-words">{stats.totalVisits}</p>
                     <p className="text-xs text-gray-400 font-bold mt-2">Total daily logs</p>
                 </div>
-                <div className="premium-card p-6 border-l-4 border-l-orange-500">
+                <div className="premium-card p-4 sm:p-6 border-l-4 border-l-orange-500">
                     <p className="text-[10px] font-black text-orange-500 uppercase tracking-widest mb-1">Action Required</p>
-                    <p className="text-3xl font-black text-gray-900">{stats.pendingApprovals}</p>
+                    <p className="text-2xl sm:text-3xl font-black text-gray-900 break-words">{stats.pendingApprovals}</p>
                     <p className="text-xs text-gray-400 font-bold mt-2">Pending order reviews</p>
                 </div>
                 {hasPermission('VIEW_METAS') && (
-                    <div className="premium-card p-6 border-l-4 border-l-green-500">
+                    <div className="col-span-2 md:col-span-1 premium-card p-4 sm:p-6 border-l-4 border-l-green-500">
                         <p className="text-[10px] font-black text-green-500 uppercase tracking-widest mb-1">Ventas Netas Equipo</p>
-                        <p className="text-3xl font-black text-gray-900">${stats.teamValue.toLocaleString()}</p>
+                        <p className="text-2xl sm:text-3xl font-black text-gray-900 break-words">${stats.teamValue.toLocaleString()}</p>
                         <p className="text-xs text-gray-400 font-bold mt-2">Monto neto acumulado del mes</p>
                     </div>
                 )}
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-8">
                 {/* Reps List */}
                 <div className="xl:col-span-2 space-y-6">
                     <h3 className="text-xl font-bold text-gray-900 flex items-center">
@@ -987,17 +987,17 @@ const TeamStats = () => {
                         Representative Performance
                     </h3>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                         {teamData.map(rep => {
                             const isActive = !!rep.isActive;
                             const pendingTasks = rep.tasks?.filter((t: any) => t.status === 'pending').length || 0;
 
                             return (
-                                <div key={rep.id} className="premium-card p-6 space-y-4 group hover:ring-2 hover:ring-dental-100 transition-all">
-                                    <div className="flex items-center justify-between">
+                                <div key={rep.id} className="premium-card p-4 sm:p-6 space-y-4 group hover:ring-2 hover:ring-dental-100 transition-all">
+                                    <div className="flex items-center justify-between gap-3">
                                         {/* ... User Info ... */}
-                                        <div className="flex items-center space-x-3">
-                                            <div className="relative">
+                                        <div className="flex items-center space-x-3 min-w-0">
+                                            <div className="relative shrink-0">
                                                 <div className="w-12 h-12 bg-gray-100 rounded-2xl flex items-center justify-center font-bold text-gray-500 border border-gray-100 uppercase overflow-hidden shadow-sm">
                                                     {rep.email?.substring(0, 2)}
                                                 </div>
@@ -1005,8 +1005,8 @@ const TeamStats = () => {
                                                     <span className="absolute -top-1 -right-1 w-4 h-4 bg-green-500 rounded-full border-2 border-white animate-pulse"></span>
                                                 )}
                                             </div>
-                                            <div>
-                                                <h4 className="font-bold text-gray-900 text-sm truncate w-32">{rep.email}</h4>
+                                            <div className="min-w-0">
+                                                <h4 className="font-bold text-gray-900 text-sm truncate max-w-full sm:w-32">{rep.email}</h4>
                                                 <div className="flex items-center space-x-2">
                                                     <span className={`text-[9px] font-black uppercase tracking-tight ${isActive ? 'text-green-500' : 'text-gray-300'}`}>
                                                         {isActive ? 'Currently in Visit' : 'Available'}
@@ -1015,7 +1015,7 @@ const TeamStats = () => {
                                             </div>
                                         </div>
 
-                                        <div className="flex space-x-2">
+                                        <div className="flex space-x-2 shrink-0">
                                             {hasPermission('MANAGE_METAS') && (
                                                 <button
                                                     onClick={() => handleOpenGoalModal(rep)}
@@ -1037,17 +1037,17 @@ const TeamStats = () => {
 
                                     {/* ... metrics grid ... */}
                                     <div className="grid grid-cols-3 gap-2">
-                                        <div className="bg-gray-50 p-3 rounded-2xl text-center">
+                                        <div className="bg-gray-50 p-2 sm:p-3 rounded-2xl text-center min-w-0">
                                             <p className="text-[9px] font-bold text-gray-400 uppercase">Visits</p>
                                             <p className="text-sm font-black text-gray-900">{rep.visits?.length || 0}</p>
                                         </div>
-                                        <div className="bg-gray-50 p-3 rounded-2xl text-center">
+                                        <div className="bg-gray-50 p-2 sm:p-3 rounded-2xl text-center min-w-0">
                                             <p className="text-[9px] font-bold text-gray-400 uppercase">Tasks</p>
                                             <p className="text-sm font-black text-gray-900">{pendingTasks}</p>
                                         </div>
-                                        <div className="bg-gray-50 p-3 rounded-2xl text-center">
+                                        <div className="bg-gray-50 p-2 sm:p-3 rounded-2xl text-center min-w-0">
                                             <p className="text-[9px] font-bold text-gray-400 uppercase">Ventas Netas</p>
-                                            <p className="text-sm font-black text-dental-600">
+                                            <p className="text-sm font-black text-dental-600 break-words">
                                                 {hasPermission('VIEW_METAS') ? (
                                                     `$${(rep.monthSales || 0).toLocaleString()}`
                                                 ) : '***'}
@@ -1125,16 +1125,16 @@ const TeamStats = () => {
             {/* Task Assignment Modal */}
             {showTaskModal && (
                 // ... existing modal content ...
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[2000] flex items-end sm:items-center justify-center sm:p-4">
                     {/* ... (Keep existing modal code here, just verify closing tag) ... */}
-                    <div className="bg-white w-full max-w-lg rounded-[2.5rem] p-10 space-y-8 animate-in zoom-in duration-300 shadow-2xl">
+                    <div className="bg-white w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-[2.5rem] max-h-[92dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-10 space-y-6 sm:space-y-8 animate-in zoom-in duration-300 shadow-2xl">
                         {/* ... existing modal UI ... */}
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="text-3xl font-black text-gray-900">Assign Mission</h3>
-                                <p className="text-gray-400 font-bold text-xs uppercase tracking-widest mt-1">Assigning to: {selectedRep?.email}</p>
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <h3 className="text-2xl sm:text-3xl font-black text-gray-900">Assign Mission</h3>
+                                <p className="text-gray-400 font-bold text-xs uppercase tracking-widest mt-1 break-all">Assigning to: {selectedRep?.email}</p>
                             </div>
-                            <button onClick={() => setShowTaskModal(false)} className="p-4 bg-gray-50 text-gray-400 rounded-2xl">
+                            <button onClick={() => setShowTaskModal(false)} className="shrink-0 p-3 sm:p-4 bg-gray-50 text-gray-400 rounded-2xl">
                                 <X size={24} />
                             </button>
                         </div>
@@ -1147,7 +1147,7 @@ const TeamStats = () => {
                                 <input
                                     type="text"
                                     placeholder="e.g. Deliver Demo Unit"
-                                    className="w-full p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-700"
+                                    className="w-full p-4 sm:p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-700"
                                     value={newTask.title}
                                     onChange={(e) => setNewTask({ ...newTask, title: e.target.value })}
                                 />
@@ -1157,17 +1157,17 @@ const TeamStats = () => {
                                 <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Description (Optional)</label>
                                 <textarea
                                     placeholder="Provide specific instructions..."
-                                    className="w-full p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-700 h-24 resize-none"
+                                    className="w-full p-4 sm:p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-700 h-24 resize-none"
                                     value={newTask.description}
                                     onChange={(e) => setNewTask({ ...newTask, description: e.target.value })}
                                 />
                             </div>
 
-                            <div className="grid grid-cols-2 gap-5">
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                 <div className="space-y-2">
                                     <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Assign to Clinic</label>
                                     <select
-                                        className="w-full p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-500"
+                                        className="w-full p-4 sm:p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-500"
                                         value={newTask.clientId}
                                         onChange={(e) => setNewTask({ ...newTask, clientId: e.target.value })}
                                     >
@@ -1179,7 +1179,7 @@ const TeamStats = () => {
                                     <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Due Date</label>
                                     <input
                                         type="date"
-                                        className="w-full p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-500"
+                                        className="w-full p-4 sm:p-5 bg-gray-50 border-none rounded-2xl outline-none focus:ring-2 focus:ring-dental-500 font-bold text-gray-500"
                                         value={newTask.dueDate}
                                         onChange={(e) => setNewTask({ ...newTask, dueDate: e.target.value })}
                                     />
@@ -1187,16 +1187,16 @@ const TeamStats = () => {
                             </div>
                         </div>
 
-                        <div className="flex gap-4 pt-4">
+                        <div className="flex flex-col-reverse sm:flex-row gap-3 sm:gap-4 pt-4">
                             <button
                                 onClick={() => setShowTaskModal(false)}
-                                className="flex-1 py-5 font-black text-gray-400 hover:text-gray-600 transition-colors uppercase tracking-widest text-xs"
+                                className="w-full sm:w-auto sm:flex-1 py-4 sm:py-5 font-black text-gray-400 hover:text-gray-600 transition-colors uppercase tracking-widest text-xs"
                             >
                                 Cancel Assignment
                             </button>
                             <button
                                 onClick={handleAssignTask}
-                                className="flex-[2] bg-dental-600 text-white py-5 rounded-[1.5rem] font-black shadow-2xl shadow-dental-200 active:scale-95 transition-all uppercase tracking-widest text-xs"
+                                className="w-full sm:w-auto sm:flex-[2] bg-dental-600 text-white py-4 sm:py-5 rounded-[1.5rem] font-black shadow-2xl shadow-dental-200 active:scale-95 transition-all uppercase tracking-widest text-xs"
                             >
                                 Deploy Mission
                             </button>
@@ -1207,16 +1207,16 @@ const TeamStats = () => {
 
             {/* NEW: Goal Configuration Modal */}
             {showGoalModal && (
-                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[2000] flex items-center justify-center p-4">
-                    <div className="bg-white w-full max-w-sm rounded-[2.5rem] p-8 space-y-6 animate-in zoom-in duration-300 shadow-2xl">
-                        <div className="flex items-center justify-between">
-                            <div>
-                                <h3 className="text-2xl font-black text-gray-900">Configurar Meta</h3>
-                                <p className="text-gray-400 font-bold text-[10px] uppercase tracking-widest mt-1">
+                <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-[2000] flex items-end sm:items-center justify-center sm:p-4">
+                    <div className="bg-white w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-[2.5rem] max-h-[92dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 space-y-6 animate-in zoom-in duration-300 shadow-2xl">
+                        <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                                <h3 className="text-xl sm:text-2xl font-black text-gray-900">Configurar Meta</h3>
+                                <p className="text-gray-400 font-bold text-[10px] uppercase tracking-widest mt-1 break-all">
                                     {selectedRep?.email} • {new Date().toLocaleString('default', { month: 'long', year: 'numeric' })}
                                 </p>
                             </div>
-                            <button onClick={() => setShowGoalModal(false)} className="p-3 bg-gray-50 text-gray-400 rounded-2xl">
+                            <button onClick={() => setShowGoalModal(false)} className="shrink-0 p-3 bg-gray-50 text-gray-400 rounded-2xl">
                                 <X size={20} />
                             </button>
                         </div>

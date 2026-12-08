@@ -746,10 +746,10 @@ const DeliveryRoute: React.FC = () => {
         >
             <div translate="no" className="notranslate pb-20">
             {/* Header */}
-            <div className="bg-slate-900 text-white p-6 rounded-b-[2rem] shadow-xl relative z-10">
-                <div className="flex justify-between items-center mb-4">
-                    <div>
-                        <h1 className="text-2xl font-black italic">{routeName}</h1>
+            <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-b-[2rem] shadow-xl relative z-10">
+                <div className="flex justify-between items-center gap-3 mb-4">
+                    <div className="min-w-0">
+                        <h1 className="text-xl sm:text-2xl font-black italic break-words">{routeName}</h1>
                         <span className="bg-indigo-500 px-3 py-1 rounded-full text-xs font-bold">
                             {currentRoutePendingCount} Pendientes
                         </span>
@@ -801,13 +801,13 @@ const DeliveryRoute: React.FC = () => {
                 <div className="flex gap-2">
                     <button
                         onClick={() => setIsMapMode(false)}
-                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${!isMapMode ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-400'}`}
+                        className={`flex-1 py-3 sm:py-2 rounded-xl text-xs font-bold transition-all ${!isMapMode ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-400'}`}
                     >
                         Lista
                     </button>
                     <button
                         onClick={() => setIsMapMode(true)}
-                        className={`flex-1 py-2 rounded-xl text-xs font-bold transition-all ${isMapMode ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-400'}`}
+                        className={`flex-1 py-3 sm:py-2 rounded-xl text-xs font-bold transition-all ${isMapMode ? 'bg-white text-slate-900' : 'bg-slate-800 text-slate-400'}`}
                     >
                         Mapa
                     </button>
@@ -816,7 +816,7 @@ const DeliveryRoute: React.FC = () => {
 
             {/* Content */}
             {isMapMode ? (
-                <div className="h-[60vh] m-4 rounded-[2rem] overflow-hidden shadow-lg border border-gray-100">
+                <div className="h-[60dvh] sm:h-[60vh] my-4 sm:m-4 rounded-[2rem] overflow-hidden shadow-lg border border-gray-100">
                     <GoogleMap
                         defaultCenter={{ lat: -33.4489, lng: -70.6693 }}
                         defaultZoom={12}
@@ -851,7 +851,7 @@ const DeliveryRoute: React.FC = () => {
                     </GoogleMap>
                 </div>
             ) : (
-                <div className="p-4 space-y-4">
+                <div className="py-4 sm:p-4 space-y-4">
                     {orders.length === 0 ? (
                         <div className="text-center py-10 text-gray-400">
                             <CheckCircle2 size={48} className="mx-auto mb-4 opacity-50" />
@@ -869,8 +869,8 @@ const DeliveryRoute: React.FC = () => {
                     ) : (
                         orders.map(order => (
                             <div key={order.id} className="bg-white p-5 rounded-3xl shadow-sm border border-gray-100 active:scale-95 transition-transform">
-                                <div className="flex justify-between items-start mb-2">
-                                    <span className="text-[10px] font-black uppercase text-indigo-500 bg-indigo-50 px-2 py-1 rounded-md">
+                                <div className="flex justify-between items-start gap-3 mb-2">
+                                    <span className="min-w-0 break-all text-[10px] font-black uppercase text-indigo-500 bg-indigo-50 px-2 py-1 rounded-md">
                                         #{order.folio || order.id.slice(0, 8)}
                                     </span>
                                     {/* Link to Waze/Maps */}
@@ -878,16 +878,18 @@ const DeliveryRoute: React.FC = () => {
                                         href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(order.client.address || '')}`}
                                         target="_blank"
                                         rel="noopener noreferrer"
-                                        className="w-8 h-8 bg-green-100 rounded-full flex items-center justify-center text-green-600"
+                                        className="shrink-0 w-10 h-10 sm:w-8 sm:h-8 bg-green-100 rounded-full flex items-center justify-center text-green-600"
                                     >
                                         <Navigation size={14} />
                                     </a>
                                 </div>
-                                <h3 className="font-bold text-gray-900 text-lg">{order.client.name}</h3>
+                                <h3 className="font-bold text-gray-900 text-lg break-words">{order.client.name}</h3>
                                 <p className="text-sm text-gray-500 mt-1 flex items-start gap-2">
                                     <MapPin size={14} className="mt-0.5 shrink-0" />
-                                    {order.client.address || "Sin dirección"}
-                                    {order.client.office && <span className="ml-1 text-indigo-500 font-bold">({order.client.office})</span>}
+                                    <span className="min-w-0 break-words">
+                                        {order.client.address || "Sin dirección"}
+                                        {order.client.office && <span className="ml-1 text-indigo-500 font-bold">({order.client.office})</span>}
+                                    </span>
                                 </p>
                                 {order.client.phone && (
                                     <p className="text-sm text-gray-500 mt-1 flex items-center gap-2">
@@ -929,18 +931,18 @@ const DeliveryRoute: React.FC = () => {
             {/* Delivery Modal */}
             {selectedOrder && (
                 <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
-                    <div className="bg-white w-full sm:max-w-md h-[80vh] sm:h-auto rounded-t-3xl sm:rounded-3xl p-6 animate-in slide-in-from-bottom duration-300 flex flex-col">
-                        <div className="flex justify-between items-center mb-6">
-                            <div>
+                    <div className="bg-white w-full sm:max-w-md h-[88dvh] sm:h-auto sm:max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-3xl sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 animate-in slide-in-from-bottom duration-300 flex flex-col">
+                        <div className="flex justify-between items-center gap-3 mb-4 sm:mb-6">
+                            <div className="min-w-0">
                                 <h2 className="text-xl font-black">Finalizar Entrega</h2>
-                                <p className="text-sm text-gray-400">Pedido #{selectedOrder.folio}</p>
+                                <p className="text-sm text-gray-400 break-all">Pedido #{selectedOrder.folio}</p>
                             </div>
-                            <button onClick={closeDeliveryModal} className="p-2 bg-gray-100 rounded-full">
+                            <button onClick={closeDeliveryModal} className="shrink-0 p-2 bg-gray-100 rounded-full">
                                 <ArrowLeft size={20} />
                             </button>
                         </div>
 
-                        <div className="flex-1 flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50 mb-6 relative overflow-hidden group">
+                        <div className="flex-1 min-h-[200px] sm:min-h-0 flex flex-col items-center justify-center border-2 border-dashed border-gray-200 rounded-2xl bg-gray-50 mb-4 sm:mb-6 relative overflow-hidden group">
                             <img
                                 src={photoPreview || ''}
                                 alt="Preview"

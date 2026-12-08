@@ -215,7 +215,7 @@ const ReactivationConsole = () => {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible">
                 {([
                     { id: 'candidatos', label: 'Candidatos' },
                     { id: 'carga', label: 'Carga del equipo' },
@@ -224,7 +224,7 @@ const ReactivationConsole = () => {
                     <button
                         key={tab.id}
                         onClick={() => setSubTab(tab.id)}
-                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
+                        className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-all ${
                             subTab === tab.id ? 'bg-slate-800 text-white' : 'bg-white border border-gray-100 text-gray-500'
                         }`}
                     >
@@ -235,7 +235,7 @@ const ReactivationConsole = () => {
 
             {subTab === 'candidatos' && (
                 <>
-                    <div className="premium-card p-6 space-y-4">
+                    <div className="premium-card p-4 sm:p-6 space-y-4">
                         <div className="flex flex-col lg:flex-row gap-3">
                             <div className="flex-1 relative">
                                 <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -243,13 +243,13 @@ const ReactivationConsole = () => {
                                     value={search}
                                     onChange={(event) => setSearch(event.target.value)}
                                     placeholder="Buscar por nombre, RUT o comuna..."
-                                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
+                                    className="w-full pl-10 pr-4 py-3 rounded-xl border border-gray-200 text-base sm:text-sm font-medium outline-none focus:ring-2 focus:ring-indigo-500"
                                 />
                             </div>
                             <select
                                 value={segmentFilter}
                                 onChange={(event) => setSegmentFilter(event.target.value as any)}
-                                className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold outline-none"
+                                className="w-full lg:w-auto px-4 py-3 rounded-xl border border-gray-200 text-base sm:text-sm font-bold outline-none"
                             >
                                 <option value="all">Todos los segmentos</option>
                                 <option value="cooling">Enfriándose</option>
@@ -259,7 +259,7 @@ const ReactivationConsole = () => {
                             <select
                                 value={ownerStatusFilter}
                                 onChange={(event) => setOwnerStatusFilter(event.target.value as any)}
-                                className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold outline-none"
+                                className="w-full lg:w-auto px-4 py-3 rounded-xl border border-gray-200 text-base sm:text-sm font-bold outline-none"
                             >
                                 <option value="all">Cualquier dueño</option>
                                 <option value="active">Vendedor activo</option>
@@ -268,7 +268,7 @@ const ReactivationConsole = () => {
                             <select
                                 value={String(minAmount)}
                                 onChange={(event) => setMinAmount(Number(event.target.value))}
-                                className="px-4 py-3 rounded-xl border border-gray-200 text-sm font-bold outline-none"
+                                className="w-full lg:w-auto px-4 py-3 rounded-xl border border-gray-200 text-base sm:text-sm font-bold outline-none"
                             >
                                 <option value="0">Cualquier monto</option>
                                 <option value="500000">Desde $500.000</option>
@@ -319,14 +319,14 @@ const ReactivationConsole = () => {
                     <div className="premium-card overflow-hidden">
                         <div className="divide-y divide-gray-50">
                             {loading ? (
-                                <div className="p-10 text-center text-gray-400 font-medium">Cargando candidatos...</div>
+                                <div className="p-6 sm:p-10 text-center text-gray-400 font-medium">Cargando candidatos...</div>
                             ) : candidates.length === 0 ? (
-                                <div className="p-10 text-center text-gray-400 font-medium">
+                                <div className="p-6 sm:p-10 text-center text-gray-400 font-medium">
                                     No hay candidatos con estos filtros.
                                 </div>
                             ) : candidates.map((candidato) => (
                                 <label key={candidato.client_id}
-                                    className="flex items-center gap-4 p-4 hover:bg-gray-50/50 cursor-pointer">
+                                    className="flex items-center gap-3 sm:gap-4 p-4 hover:bg-gray-50/50 cursor-pointer">
                                     <input
                                         type="checkbox"
                                         checked={selected.has(candidato.client_id)}
@@ -334,7 +334,7 @@ const ReactivationConsole = () => {
                                     />
                                     <div className="flex-1 min-w-0">
                                         <div className="flex flex-wrap items-center gap-2">
-                                            <span className="font-black text-gray-900 truncate">{candidato.name}</span>
+                                            <span className="font-black text-gray-900 truncate max-w-full">{candidato.name}</span>
                                             <span className={`px-2 py-0.5 rounded-full text-[10px] font-black uppercase ${SEGMENT_STYLES[candidato.segment]}`}>
                                                 {SEGMENT_LABELS[candidato.segment]}
                                             </span>
@@ -358,8 +358,8 @@ const ReactivationConsole = () => {
                     </div>
 
                     {!loading && totals.total > CANDIDATES_PAGE_SIZE && (
-                        <div className="flex items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-5">
-                            <p className="text-xs font-bold uppercase tracking-widest text-gray-400">
+                        <div className="flex flex-col sm:flex-row items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-5">
+                            <p className="text-center sm:text-left text-xs font-bold uppercase tracking-widest text-gray-400">
                                 Página {currentPage} de {totalPages}
                             </p>
                             <div className="flex items-center gap-3">
@@ -379,20 +379,20 @@ const ReactivationConsole = () => {
 
             {subTab === 'carga' && (
                 <div className="premium-card overflow-hidden">
-                    <div className="p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
+                    <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between">
                         <h3 className="text-lg font-black text-gray-900 flex items-center gap-2">
                             <Users size={18} className="text-indigo-600" />
                             Carga por vendedor
                         </h3>
                     </div>
                     {workload.length === 0 ? (
-                        <div className="p-10 text-center text-gray-400 font-medium">
+                        <div className="p-6 sm:p-10 text-center text-gray-400 font-medium">
                             Todavía no hay casos repartidos.
                         </div>
                     ) : (
                         <div className="divide-y divide-gray-50">
                             {workload.map((fila) => (
-                                <div key={fila.seller_id} className="flex flex-wrap items-center justify-between gap-4 p-5">
+                                <div key={fila.seller_id} className="flex flex-wrap items-center justify-between gap-4 p-4 sm:p-5">
                                     <div>
                                         <p className="font-black text-gray-900">{fila.seller_name}</p>
                                         <p className="text-xs font-bold text-gray-500 mt-1">
@@ -418,7 +418,7 @@ const ReactivationConsole = () => {
             )}
 
             {subTab === 'huerfanos' && (
-                <div className="premium-card p-6 space-y-5">
+                <div className="premium-card p-4 sm:p-6 space-y-5">
                     <div>
                         <h3 className="text-lg font-black text-gray-900 flex items-center gap-2">
                             <Archive size={18} className="text-slate-600" />
@@ -434,7 +434,7 @@ const ReactivationConsole = () => {
                     <button
                         onClick={() => void ejecutarEnsayoHuerfanos(true)}
                         disabled={orphanBusy}
-                        className="flex items-center gap-2 rounded-2xl border border-gray-200 px-5 py-3 text-xs font-black uppercase tracking-widest text-gray-600 hover:bg-gray-50 disabled:opacity-40"
+                        className="flex w-full sm:w-auto items-center justify-center gap-2 rounded-2xl border border-gray-200 px-5 py-3 text-xs font-black uppercase tracking-widest text-gray-600 hover:bg-gray-50 disabled:opacity-40"
                     >
                         <RefreshCw size={14} className={orphanBusy ? 'animate-spin' : ''} />
                         Calcular en seco
@@ -452,7 +452,7 @@ const ReactivationConsole = () => {
                                     <p className="text-xs font-bold text-gray-500">a reasignar</p>
                                 </div>
                                 <div className="rounded-2xl bg-indigo-50 p-4">
-                                    <p className="text-2xl font-black text-indigo-700">{formatMoney(orphanPreview.monto_en_juego)}</p>
+                                    <p className="text-2xl font-black text-indigo-700 break-words">{formatMoney(orphanPreview.monto_en_juego)}</p>
                                     <p className="text-xs font-bold text-indigo-600">facturación a reasignar</p>
                                 </div>
                             </div>

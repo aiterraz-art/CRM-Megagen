@@ -420,28 +420,28 @@ const Pipeline = () => {
     );
 
     return (
-        <div className="space-y-8 max-w-[1600px] mx-auto pb-12">
+        <div className="space-y-6 sm:space-y-8 max-w-[1600px] mx-auto pb-12">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-3xl font-black text-gray-900 tracking-tight flex items-center">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight flex items-center">
                         <ShoppingBag className="mr-3 text-indigo-600" />
                         Embudo de Ventas
                     </h2>
                     <p className="text-gray-500 font-medium">Gestiona el ciclo de vida de tus cotizaciones</p>
                 </div>
 
-                <div className="flex space-x-4">
-                    <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-end">
-                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Total en Pipeline</span>
-                        <span className="text-xl font-black text-indigo-600">{formatCurrency(stats.totalPipeline)}</span>
+                <div className="grid grid-cols-3 gap-2 sm:flex sm:gap-0 sm:space-x-4">
+                    <div className="bg-white px-3 sm:px-6 py-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-end min-w-0">
+                        <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest text-right">Total en Pipeline</span>
+                        <span className="text-sm sm:text-xl font-black text-indigo-600 break-all sm:break-normal text-right">{formatCurrency(stats.totalPipeline)}</span>
                     </div>
-                    <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-end">
+                    <div className="bg-white px-3 sm:px-6 py-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-end min-w-0">
                         <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Ganado Mes</span>
-                        <span className="text-xl font-black text-emerald-600">{formatCurrency(stats.wonMonth)}</span>
+                        <span className="text-sm sm:text-xl font-black text-emerald-600 break-all sm:break-normal text-right">{formatCurrency(stats.wonMonth)}</span>
                     </div>
-                    <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-end">
+                    <div className="bg-white px-3 sm:px-6 py-3 rounded-2xl shadow-sm border border-gray-100 flex flex-col items-end min-w-0">
                         <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Abiertas</span>
-                        <span className="text-xl font-black text-gray-700">{stats.openQuotes}</span>
+                        <span className="text-sm sm:text-xl font-black text-gray-700">{stats.openQuotes}</span>
                     </div>
                 </div>
             </div>
@@ -452,14 +452,14 @@ const Pipeline = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 {canViewAllPipeline && (
                     <div className="bg-white border border-gray-100 rounded-2xl p-3">
                         <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest mb-1">Vendedor</p>
                         <select
                             value={sellerFilter}
                             onChange={(e) => setSellerFilter(e.target.value)}
-                            className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-700"
+                            className="w-full min-w-0 px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-base sm:text-sm font-bold text-gray-700"
                         >
                             <option value="all">Todos</option>
                             {sellerOptions.map((s) => (
@@ -474,7 +474,7 @@ const Pipeline = () => {
                         type="date"
                         value={dateFrom}
                         onChange={(e) => setDateFrom(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-700"
+                        className="w-full min-w-0 px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-base sm:text-sm font-bold text-gray-700"
                     />
                 </div>
                 <div className="bg-white border border-gray-100 rounded-2xl p-3">
@@ -483,7 +483,7 @@ const Pipeline = () => {
                         type="date"
                         value={dateTo}
                         onChange={(e) => setDateTo(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-700"
+                        className="w-full min-w-0 px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-base sm:text-sm font-bold text-gray-700"
                     />
                 </div>
                 <div className="bg-white border border-gray-100 rounded-2xl p-3">
@@ -494,7 +494,7 @@ const Pipeline = () => {
                         placeholder="0"
                         value={minAmount}
                         onChange={(e) => setMinAmount(e.target.value)}
-                        className="w-full px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-sm font-bold text-gray-700"
+                        className="w-full min-w-0 px-3 py-2 rounded-xl bg-gray-50 border border-gray-100 text-base sm:text-sm font-bold text-gray-700"
                     />
                 </div>
             </div>
@@ -524,13 +524,13 @@ const Pipeline = () => {
             )}
 
             <DragDropContext onDragEnd={onDragEnd}>
-                <div className="grid grid-cols-1 md:grid-cols-4 gap-4 h-[calc(100vh-250px)] overflow-x-auto pb-4">
+                <div className="flex snap-x snap-mandatory gap-4 h-[calc(100dvh-220px)] overflow-x-auto pb-4 md:grid md:grid-cols-4 md:snap-none md:h-[calc(100vh-250px)]">
                     {STAGES.map(stage => {
                         const stageItems = quotesByStage[stage.id] || [];
                         const stageTotal = stageItems.reduce((sum, q) => sum + (q.total_amount || 0), 0);
 
                         return (
-                            <div key={stage.id} className="flex flex-col h-full bg-gray-50/50 rounded-2xl border border-gray-100/50">
+                            <div key={stage.id} className="flex flex-col h-full w-[82vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none md:shrink bg-gray-50/50 rounded-2xl border border-gray-100/50">
                                 {/* Column Header */}
                                 <div className={`p-3 rounded-t-2xl border-b ${stage.color} bg-white/50 backdrop-blur-sm sticky top-0 z-10`}>
                                     <div className="flex justify-between items-center mb-1">
@@ -633,8 +633,8 @@ const Pipeline = () => {
             </DragDropContext>
 
             {lostReasonDialog && (
-                <div className="fixed inset-0 z-[110] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-lg rounded-[2rem] bg-white shadow-2xl border border-gray-100 overflow-hidden">
+                <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center bg-black/50 sm:p-4 backdrop-blur-sm">
+                    <div className="w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl border border-gray-100 overflow-hidden max-h-[92dvh] overflow-y-auto overscroll-contain pb-[env(safe-area-inset-bottom)] sm:pb-0">
                         <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-6 py-5">
                             <div>
                                 <p className="text-[10px] font-black uppercase tracking-[0.28em] text-red-500">Cierre perdido</p>
@@ -666,7 +666,7 @@ const Pipeline = () => {
                                 onChange={(event) => setLostReasonDraft(event.target.value)}
                                 rows={4}
                                 placeholder="Ej. precio fuera de presupuesto, eligió otro proveedor, cierre postergado, etc."
-                                className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-sm font-medium text-gray-700 outline-none transition focus:border-red-300 focus:bg-white"
+                                className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none transition focus:border-red-300 focus:bg-white"
                             />
                         </div>
 

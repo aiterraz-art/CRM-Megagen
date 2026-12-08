@@ -1956,10 +1956,10 @@ const ClientsContent = () => {
     };
 
     return (
-        <div className="space-y-8 w-full mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h2 className="text-3xl font-black text-gray-900 leading-tight">Gestión de Clientes</h2>
+        <div className="space-y-6 sm:space-y-8 w-full mx-auto sm:px-6 lg:px-8">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 md:gap-6">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-3xl font-black text-gray-900 leading-tight">Gestión de Clientes</h2>
                     <p className="text-gray-500 font-medium mt-1">
                         {portfolioTab === 'pool'
                             ? 'Pool de Leads Libres (sin gestión por más de 30 días)'
@@ -1972,7 +1972,7 @@ const ClientsContent = () => {
                     )}
                 </div>
 
-                <div className="flex flex-wrap items-stretch gap-3 md:items-center md:justify-end">
+                <div className="flex flex-wrap items-stretch gap-2 sm:gap-3 md:items-center md:justify-end">
                     {canViewAll && (
                         <div className="flex bg-gray-100 p-1 rounded-xl order-20 md:order-none">
                             <button
@@ -2140,7 +2140,7 @@ const ClientsContent = () => {
                     <div className="space-y-3">
                         {duplicateGroups.slice(0, 8).map((group) => (
                             <div key={group.id} className="bg-white border border-amber-100 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                                <div className="space-y-2">
+                                <div className="space-y-2 min-w-0 break-words">
                                     <p className="text-sm font-black text-gray-900">
                                         Principal: {group.primary.name}
                                         <span className="ml-2 text-xs font-bold text-gray-500">
@@ -2177,22 +2177,22 @@ const ClientsContent = () => {
             )}
 
             <div className="flex flex-col gap-4">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar sm:flex-wrap sm:overflow-visible">
                     <button
                         onClick={() => setPortfolioTab('portfolio')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${portfolioTab === 'portfolio' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
+                        className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${portfolioTab === 'portfolio' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
                     >
                         Mis Clientes
                     </button>
                     <button
                         onClick={() => setPortfolioTab('pool')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${portfolioTab === 'pool' ? 'bg-amber-500 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
+                        className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${portfolioTab === 'pool' ? 'bg-amber-500 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
                     >
                         Pool de Leads Libres
                     </button>
                     <button
                         onClick={() => setPortfolioTab('archived')}
-                        className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${portfolioTab === 'archived' ? 'bg-slate-700 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
+                        className={`shrink-0 whitespace-nowrap px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${portfolioTab === 'archived' ? 'bg-slate-700 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}
                     >
                         Archivados
                     </button>
@@ -2224,7 +2224,7 @@ const ClientsContent = () => {
                         <select
                             value={sellerFilter}
                             onChange={(e) => setSellerFilter(e.target.value)}
-                            className="min-w-[220px] px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-sm font-bold text-gray-700"
+                            className="w-full sm:w-auto sm:min-w-[220px] px-3 py-2 rounded-xl bg-gray-50 border border-gray-200 text-base sm:text-sm font-bold text-gray-700"
                         >
                             <option value="all">Todos los vendedores</option>
                             <option value="__unassigned__">Sin asignar</option>
@@ -2242,7 +2242,7 @@ const ClientsContent = () => {
                         <select
                             value={poolAssigneeId}
                             onChange={(e) => setPoolAssigneeId(e.target.value)}
-                            className="px-3 py-2 rounded-xl bg-white border border-amber-200 text-sm font-bold text-gray-700"
+                            className="w-full sm:w-auto px-3 py-2 rounded-xl bg-white border border-amber-200 text-base sm:text-sm font-bold text-gray-700"
                         >
                             <option value="">Selecciona vendedor</option>
                             {sellerOptions.map((seller) => (
@@ -2262,7 +2262,7 @@ const ClientsContent = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="bg-white p-4 rounded-2xl border border-gray-100">
                     <p className="text-[10px] uppercase tracking-widest text-gray-400 font-black">Clientes visibles</p>
                     <p className="text-2xl font-black text-gray-900 mt-1">{clientStats.total}</p>
@@ -2346,11 +2346,11 @@ const ClientsContent = () => {
             {loading ? (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {[1, 2, 3].map(i => (
-                        <div key={i} className="bg-white h-64 rounded-[2.5rem] animate-pulse"></div>
+                        <div key={i} className="bg-white h-64 rounded-3xl sm:rounded-[2.5rem] animate-pulse"></div>
                     ))}
                 </div>
             ) : displayedClients.length === 0 ? (
-                <div className="flex flex-col items-center justify-center p-20 bg-gray-50 rounded-[3rem] border-2 border-dashed border-gray-200">
+                <div className="flex flex-col items-center justify-center p-8 sm:p-20 bg-gray-50 rounded-3xl sm:rounded-[3rem] border-2 border-dashed border-gray-200">
                     <div className="bg-white p-6 rounded-full shadow-sm mb-4">
                         <Users size={48} className="text-gray-300" />
                     </div>
@@ -2374,8 +2374,8 @@ const ClientsContent = () => {
                         const collapsedDuplicates = duplicateCountByPrimaryId[client.id] || 0;
 
                         return (
-                            <div key={client.id} className="bg-white rounded-[2.5rem] p-8 border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group flex flex-col justify-between min-h-[340px]">
-                                <div className="space-y-6 cursor-pointer" onClick={() => setSelectedClient(client)}>
+                            <div key={client.id} className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group flex flex-col justify-between sm:min-h-[340px]">
+                                <div className="space-y-4 sm:space-y-6 cursor-pointer" onClick={() => setSelectedClient(client)}>
                                     <div className="flex justify-between items-start">
                                         <div className="relative">
                                             <div className="w-16 h-16 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-2xl flex items-center justify-center text-indigo-600 shadow-inner">
@@ -2391,7 +2391,7 @@ const ClientsContent = () => {
                                             {canEditClient && (
                                                 <button
                                                     onClick={() => handleOpenModal(client)}
-                                                    className="p-3 text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 rounded-xl transition-all opacity-0 group-hover:opacity-100"
+                                                    className="p-3 text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 rounded-xl transition-all md:opacity-0 md:group-hover:opacity-100"
                                                     title="Editar Cliente"
                                                 >
                                                     <Pencil size={18} />
@@ -2401,7 +2401,7 @@ const ClientsContent = () => {
                                                 <>
                                                     <button
                                                         onClick={() => handleDelete(client.id, client.name)}
-                                                        className="p-3 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all opacity-0 group-hover:opacity-100"
+                                                        className="p-3 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all md:opacity-0 md:group-hover:opacity-100"
                                                         title="Eliminar Cliente"
                                                     >
                                                         <Trash2 size={18} />
@@ -2411,7 +2411,7 @@ const ClientsContent = () => {
                                             {!hasPermission('MANAGE_CLIENTS') && !isOwner && canManageClientCredit && (
                                                 <button
                                                     onClick={() => handleOpenModal(client, 'credit')}
-                                                    className="p-3 text-gray-300 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-all opacity-0 group-hover:opacity-100"
+                                                    className="p-3 text-gray-300 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-all md:opacity-0 md:group-hover:opacity-100"
                                                     title="Editar días de crédito"
                                                 >
                                                     <CheckCircle2 size={18} />
@@ -2421,7 +2421,7 @@ const ClientsContent = () => {
                                     </div>
 
                                     <div>
-                                        <h3 className="text-xl font-black text-gray-900 leading-tight mb-2 line-clamp-2">{client.name}</h3>
+                                        <h3 className="text-xl font-black text-gray-900 leading-tight mb-2 line-clamp-2 break-words">{client.name}</h3>
                                         <div className="flex items-center gap-2">
                                             <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{normalizeRut(client.rut || '') || 'SIN RUT'}</p>
                                         </div>
@@ -2466,16 +2466,16 @@ const ClientsContent = () => {
                                                         }
                                                         window.location.href = `tel:${client.phone}`;
                                                     }}
-                                                    className="flex items-center text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-2 rounded-lg hover:bg-emerald-50 hover:text-emerald-600 transition-colors cursor-pointer w-full text-left"
+                                                    className="flex items-center min-w-0 text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-3 sm:py-2 rounded-lg hover:bg-emerald-50 hover:text-emerald-600 transition-colors cursor-pointer w-full text-left"
                                                 >
-                                                    <Phone size={12} className="mr-2 text-emerald-500" />
-                                                    {client.phone}
+                                                    <Phone size={12} className="mr-2 text-emerald-500 shrink-0" />
+                                                    <span className="truncate">{client.phone}</span>
                                                 </button>
                                             )}
                                             {client.email && (
                                                 <button
                                                     onClick={() => handleOpenEmailModal(client)}
-                                                    className="flex items-center text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-2 rounded-lg tooltip hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer w-full text-left"
+                                                    className="flex items-center min-w-0 text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-3 sm:py-2 rounded-lg tooltip hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer w-full text-left"
                                                     title={`Enviar correo a ${client.email} `}
                                                 >
                                                     <Mail size={12} className="mr-2 text-blue-500 shrink-0" />
@@ -2486,7 +2486,7 @@ const ClientsContent = () => {
                                     </div>
                                 </div>
 
-                                <div className="pt-6 mt-4 border-t border-gray-50 flex gap-3" onClick={(e) => e.stopPropagation()}>
+                                <div className="pt-4 sm:pt-6 mt-4 border-t border-gray-50 flex gap-2 sm:gap-3" onClick={(e) => e.stopPropagation()}>
                                     <button
                                         onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${client.lat},${client.lng}`, '_blank')}
                                         className="p-4 bg-gray-50 text-gray-400 rounded-2xl hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
@@ -2548,8 +2548,8 @@ const ClientsContent = () => {
             }
 
             {!loading && clientStats.total > CLIENTS_PAGE_SIZE && (
-                <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-6 shadow-sm sm:flex-row">
-                    <p className="text-xs font-bold uppercase tracking-widest text-gray-400">
+                <div className="mt-8 flex flex-col items-center justify-between gap-4 rounded-3xl border border-gray-100 bg-white p-4 sm:p-6 shadow-sm sm:flex-row">
+                    <p className="text-center sm:text-left text-xs font-bold uppercase tracking-widest text-gray-400">
                         Mostrando {displayedClients.length} de {clientStats.total} cliente(s). Página {currentPage} de {totalClientPages}.
                     </p>
 
@@ -2599,12 +2599,12 @@ const ClientsContent = () => {
             {/* Email Modal */}
             {
                 isEmailModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                        <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300">
-                            <div className="p-8 md:p-10">
-                                <div className="flex justify-between items-center mb-8">
-                                    <div>
-                                        <h3 className="text-2xl font-black text-gray-900">Redactar Correo</h3>
+                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm">
+                        <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 max-h-[92dvh] overflow-y-auto overscroll-contain">
+                            <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 md:p-10">
+                                <div className="flex justify-between items-center gap-3 mb-6 sm:mb-8">
+                                    <div className="min-w-0">
+                                        <h3 className="text-xl sm:text-2xl font-black text-gray-900">Redactar Correo</h3>
                                         <p className="text-gray-400 font-bold text-sm">Enviando como {(profile as any)?.full_name}</p>
                                     </div>
                                     <button onClick={() => setIsEmailModalOpen(false)} className="p-2 bg-gray-50 rounded-full hover:bg-gray-100 transition-colors">
@@ -2618,7 +2618,7 @@ const ClientsContent = () => {
                                         <input
                                             type="email"
                                             disabled
-                                            className="w-full p-4 bg-gray-100 text-gray-500 rounded-2xl font-medium outline-none cursor-not-allowed"
+                                            className="w-full p-4 bg-gray-100 text-gray-500 rounded-2xl font-medium outline-none cursor-not-allowed truncate"
                                             value={emailData.to}
                                         />
                                     </div>
@@ -2656,7 +2656,7 @@ const ClientsContent = () => {
                                         />
                                     </div>
 
-                                    <div className="flex items-center justify-between pt-4 gap-4">
+                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-4 gap-3 sm:gap-4">
                                         <input
                                             type="file"
                                             ref={fileInputRef}
@@ -2666,7 +2666,7 @@ const ClientsContent = () => {
                                         />
                                         <button
                                             type="button"
-                                            className={`flex items-center space-x-2 transition-colors px-4 py-2 rounded-xl border ${attachment ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
+                                            className={`flex items-center justify-center sm:justify-start space-x-2 transition-colors px-4 py-3 sm:py-2 rounded-xl border ${attachment ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
                                             onClick={() => fileInputRef.current?.click()}
                                         >
                                             <Paperclip size={18} />
@@ -2689,7 +2689,7 @@ const ClientsContent = () => {
                                         <button
                                             type="submit"
                                             disabled={sendingEmail}
-                                            className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-indigo-200 hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center min-w-[160px]"
+                                            className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-indigo-200 hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center w-full sm:w-auto sm:min-w-[160px]"
                                         >
                                             {sendingEmail ? (
                                                 <span className="animate-pulse">Enviando...</span>
@@ -2711,8 +2711,8 @@ const ClientsContent = () => {
             {/* Create/Edit Client Modal */}
             {
                 isModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-                        <div className="bg-white w-full max-w-4xl rounded-[3rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 max-h-[90vh] overflow-y-auto">
+                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm">
+                        <div className="bg-white w-full sm:max-w-4xl rounded-t-[2rem] sm:rounded-[3rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain">
                             <div className="flex flex-col md:flex-row h-full">
                                 <div className="hidden md:block w-1/3 bg-gray-100 relative min-h-[400px]">
                                     <Map
@@ -2738,10 +2738,10 @@ const ClientsContent = () => {
                                         <p className="text-xs text-gray-600 font-medium">Pincha en el mapa para ajustar la ubicación exacta.</p>
                                     </div>
                                 </div>
-                                <div className="flex-1 p-8 md:p-12">
-                                    <div className="flex justify-between items-center mb-8">
-                                        <div>
-                                            <h3 className="text-2xl font-black text-gray-900">
+                                <div className="flex-1 min-w-0 p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 md:p-12">
+                                    <div className="flex justify-between items-center gap-3 mb-6 sm:mb-8">
+                                        <div className="min-w-0">
+                                            <h3 className="text-xl sm:text-2xl font-black text-gray-900">
                                                 {isEditing ? (editScope === 'credit' ? 'Editar Días de Crédito' : 'Editar Cliente') : 'Nuevo Cliente'}
                                             </h3>
                                             <p className="text-gray-400 font-bold text-sm">
@@ -2756,7 +2756,7 @@ const ClientsContent = () => {
                                     </div>
                                     <form onSubmit={handleSaveClient} className="space-y-5">
                                         <fieldset disabled={Boolean(isEditing && editScope === 'credit')} className="space-y-5 disabled:opacity-60">
-                                            <div className="grid grid-cols-2 gap-5">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                                 <div className="space-y-2">
                                                     <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">RUT Empresa <span className="text-red-500">*</span></label>
                                                     <input
@@ -2786,8 +2786,8 @@ const ClientsContent = () => {
                                                     />
                                                 </div>
                                             </div>
-                                            <div className="grid grid-cols-3 gap-5">
-                                                <div className="col-span-2 space-y-2">
+                                            <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
+                                                <div className="sm:col-span-2 space-y-2">
                                                     <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Dirección Comercial <span className="text-red-500">*</span></label>
                                                     <div className="relative">
                                                         <input
@@ -2812,7 +2812,7 @@ const ClientsContent = () => {
                                                     />
                                                 </div>
                                             </div>
-                                            <div className="grid grid-cols-2 gap-5">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                                 <div className="space-y-2">
                                                     <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Teléfono <span className="text-red-500">*</span></label>
                                                     <input
@@ -2837,7 +2837,7 @@ const ClientsContent = () => {
                                                 </div>
                                             </div>
 
-                                            <div className="grid grid-cols-2 gap-5">
+                                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                                                 <div className="space-y-2">
                                                     <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Giro <span className="text-red-500">*</span></label>
                                                     <input
@@ -3005,7 +3005,7 @@ const ClientsContent = () => {
                                             </div>
                                         )}
 
-                                        <div className="pt-6 flex gap-4">
+                                        <div className="pt-6 flex flex-col-reverse gap-3 sm:flex-row sm:gap-4">
                                             <button
                                                 type="button"
                                                 onClick={() => setIsModalOpen(false)}

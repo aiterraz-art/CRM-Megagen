@@ -223,12 +223,12 @@ const GlobalVisitTimer = () => {
     return (
         <div className="fixed bottom-0 left-0 right-0 z-50 animate-in slide-in-from-bottom-full duration-500">
             {/* Desktop / Mobile Global Timer Bar */}
-            <div className={`bg-gray-900 text-white shadow-[0_-8px_30px_rgba(0,0,0,0.3)] border-t border-white/10 p-4 md:px-8`}>
-                <div className="max-w-7xl mx-auto flex items-center justify-between">
+            <div className={`bg-gray-900 text-white shadow-[0_-8px_30px_rgba(0,0,0,0.3)] border-t border-white/10 p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4 md:px-8`}>
+                <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
 
                     {/* Time Display */}
-                    <div className="flex items-center space-x-4">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${timeInfo.isOvertime ? 'bg-red-500/20 text-red-500 animate-pulse' : 'bg-dental-500/20 text-dental-400'}`}>
+                    <div className="flex items-center space-x-3 sm:space-x-4 min-w-0">
+                        <div className={`shrink-0 w-10 h-10 rounded-xl flex items-center justify-center ${timeInfo.isOvertime ? 'bg-red-500/20 text-red-500 animate-pulse' : 'bg-dental-500/20 text-dental-400'}`}>
                             <Clock size={20} />
                         </div>
                         <div>
@@ -243,7 +243,7 @@ const GlobalVisitTimer = () => {
                     </div>
 
                     {/* Actions Group */}
-                    <div className="flex items-center space-x-3">
+                    <div className="flex items-center space-x-3 shrink-0">
                         {/* Shortcuts */}
                         <div className="hidden md:flex items-center space-x-2 mr-4 border-r border-white/10 pr-4">
                             {!isVirtual && (
@@ -267,7 +267,7 @@ const GlobalVisitTimer = () => {
                         <button
                             onClick={() => setShowNotesModal(true)}
                             disabled={finishing}
-                            className="flex items-center space-x-2 bg-dental-600 hover:bg-dental-700 text-white px-6 py-3 rounded-xl font-black text-xs uppercase tracking-wider transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="flex items-center space-x-2 bg-dental-600 hover:bg-dental-700 text-white px-4 sm:px-6 py-3 rounded-xl font-black text-xs uppercase tracking-wider whitespace-nowrap transition-all shadow-lg active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             {finishing ? (
                                 <span>Guardando...</span>

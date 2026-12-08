@@ -86,12 +86,12 @@ const WooConnectionCard: React.FC = () => {
     const button = 'py-3 px-4 rounded-xl font-black text-xs uppercase tracking-widest transition-all disabled:opacity-40 disabled:cursor-not-allowed';
 
     return (
-        <div className="bg-white rounded-3xl border border-gray-100 p-8 shadow-sm hover:shadow-md transition-shadow">
+        <div className="bg-white rounded-3xl border border-gray-100 p-5 sm:p-8 shadow-sm hover:shadow-md transition-shadow">
             <div className="flex items-center gap-4 mb-6">
-                <div className="w-16 h-16 bg-purple-50 text-purple-600 rounded-2xl flex items-center justify-center font-bold text-2xl">
+                <div className="w-12 h-12 sm:w-16 sm:h-16 shrink-0 bg-purple-50 text-purple-600 rounded-2xl flex items-center justify-center font-bold text-2xl">
                     W
                 </div>
-                <div>
+                <div className="min-w-0">
                     <h4 className="text-lg font-black text-gray-900">Tienda web (WooCommerce)</h4>
                     <p className="text-xs text-gray-500 font-medium">Conexión con la API REST de la tienda</p>
                 </div>
@@ -130,14 +130,14 @@ const WooConnectionCard: React.FC = () => {
                     value={storeUrl}
                     onChange={(e) => setStoreUrl(e.target.value)}
                     placeholder="https://www.3dental.cl"
-                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-medium focus:border-indigo-400 focus:outline-none"
+                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-base sm:text-sm font-medium focus:border-indigo-400 focus:outline-none"
                 />
                 <input
                     value={consumerKey}
                     onChange={(e) => setConsumerKey(e.target.value)}
                     placeholder={creds.consumer_key ? 'Consumer Key guardada (vacío para mantener)' : 'Consumer Key (ck_...)'}
                     autoComplete="off"
-                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-mono focus:border-indigo-400 focus:outline-none"
+                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-base sm:text-sm font-mono focus:border-indigo-400 focus:outline-none"
                 />
                 <input
                     type="password"
@@ -145,7 +145,7 @@ const WooConnectionCard: React.FC = () => {
                     onChange={(e) => setConsumerSecret(e.target.value)}
                     placeholder={creds.consumer_secret ? 'Consumer Secret guardado (vacío para mantener)' : 'Consumer Secret (cs_...)'}
                     autoComplete="new-password"
-                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm font-mono focus:border-indigo-400 focus:outline-none"
+                    className="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-base sm:text-sm font-mono focus:border-indigo-400 focus:outline-none"
                 />
                 <p className="text-[11px] text-gray-400 font-medium">
                     En WordPress: WooCommerce → Ajustes → Avanzado → API REST → Añadir clave, con permisos de Lectura/Escritura.

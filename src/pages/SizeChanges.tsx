@@ -461,7 +461,7 @@ const SizeChanges: React.FC = () => {
 
     if (!canViewSizeChanges) {
         return (
-            <div className="max-w-3xl mx-auto premium-card p-10 text-center">
+            <div className="max-w-3xl mx-auto premium-card p-6 sm:p-10 text-center">
                 <h2 className="text-2xl font-black text-gray-900">Sin acceso al módulo</h2>
                 <p className="text-sm font-medium text-gray-500 mt-2">Tu perfil no tiene permisos para ver cambios de medida.</p>
             </div>
@@ -469,16 +469,16 @@ const SizeChanges: React.FC = () => {
     }
 
     return (
-        <div className="space-y-8 max-w-6xl mx-auto">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h2 className="text-4xl font-black text-gray-900 tracking-tight">Cambios de Medida</h2>
-                    <p className="text-gray-400 font-medium mt-1 text-lg">Solicita cambios de medida sin generar pedido</p>
+        <div className="space-y-6 sm:space-y-8 max-w-6xl mx-auto">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+                <div className="min-w-0">
+                    <h2 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">Cambios de Medida</h2>
+                    <p className="text-gray-400 font-medium mt-1 text-base sm:text-lg">Solicita cambios de medida sin generar pedido</p>
                 </div>
                 {canCreateSizeChanges && (
                     <button
                         onClick={openCreateModal}
-                        className="bg-side-gradient text-white px-8 py-4 rounded-[2rem] font-bold flex items-center shadow-xl shadow-indigo-100 active:scale-95 transition-all"
+                        className="bg-side-gradient text-white px-8 py-4 rounded-[2rem] font-bold flex items-center justify-center shadow-xl shadow-indigo-100 active:scale-95 transition-all"
                     >
                         <Plus size={20} className="mr-3" />
                         Nueva solicitud
@@ -487,25 +487,25 @@ const SizeChanges: React.FC = () => {
             </div>
 
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="premium-card border-l-4 border-l-indigo-500 p-6">
+                <div className="premium-card border-l-4 border-l-indigo-500 p-4 sm:p-6">
                     <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Total</p>
                     <p className="text-2xl font-black text-gray-900 mt-2">{requestStats.total}</p>
                 </div>
-                <div className="premium-card border-l-4 border-l-amber-500 p-6">
+                <div className="premium-card border-l-4 border-l-amber-500 p-4 sm:p-6">
                     <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Solicitados</p>
                     <p className="text-2xl font-black text-amber-600 mt-2">{requestStats.requested}</p>
                 </div>
-                <div className="premium-card border-l-4 border-l-sky-500 p-6">
+                <div className="premium-card border-l-4 border-l-sky-500 p-4 sm:p-6">
                     <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Enviados</p>
                     <p className="text-2xl font-black text-sky-600 mt-2">{requestStats.sent}</p>
                 </div>
-                <div className="premium-card border-l-4 border-l-emerald-500 p-6 col-span-2 md:col-span-1">
+                <div className="premium-card border-l-4 border-l-emerald-500 p-4 sm:p-6 col-span-2 md:col-span-1">
                     <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Monto total</p>
                     <p className="text-xl font-black text-emerald-600 mt-2">{formatMoney(requestStats.totalAmount)}</p>
                 </div>
             </div>
 
-            <div className="rounded-3xl border border-slate-200 bg-white p-2 shadow-sm flex flex-col md:flex-row gap-2">
+            <div className="rounded-3xl border border-slate-200 bg-white p-2 shadow-sm flex flex-row gap-2">
                 <button
                     onClick={() => setActiveTab('open')}
                     className={`flex-1 rounded-[1.3rem] px-5 py-3 text-sm font-black transition-all ${activeTab === 'open' ? 'bg-side-gradient text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
@@ -525,7 +525,7 @@ const SizeChanges: React.FC = () => {
                 <input
                     type="text"
                     placeholder="Buscar por folio, cliente, vendedor, SKU o comentario..."
-                    className="w-full pl-14 pr-6 py-4 bg-white border border-transparent rounded-3xl shadow-sm focus:ring-4 focus:ring-indigo-50 outline-none transition-all text-gray-600 font-medium"
+                    className="w-full pl-14 pr-6 py-4 bg-white border border-transparent rounded-3xl shadow-sm focus:ring-4 focus:ring-indigo-50 outline-none transition-all text-base text-gray-600 font-medium"
                     value={search}
                     onChange={(event) => setSearch(event.target.value)}
                 />
@@ -551,7 +551,7 @@ const SizeChanges: React.FC = () => {
                     ))}
                 </div>
             ) : filteredRequests.length === 0 ? (
-                <div className="premium-card p-10 text-center">
+                <div className="premium-card p-6 sm:p-10 text-center">
                     <h3 className="text-xl font-black text-gray-900">No hay solicitudes para este filtro</h3>
                     <p className="text-sm font-medium text-gray-500 mt-2">Ajusta la búsqueda o crea un nuevo cambio de medida.</p>
                 </div>
@@ -568,21 +568,21 @@ const SizeChanges: React.FC = () => {
                                 key={request.id}
                                 type="button"
                                 onClick={() => setSelectedRequestId(request.id)}
-                                className="premium-card group w-full space-y-4 p-6 text-left transition-all hover:-translate-y-1 hover:shadow-2xl"
+                                className="premium-card group w-full space-y-4 p-4 sm:p-6 text-left transition-all hover:-translate-y-1 hover:shadow-2xl"
                             >
                                 <div className="flex items-start justify-between gap-4">
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="text-[10px] font-black uppercase tracking-[0.28em] text-indigo-500">Cambio #{request.folio}</p>
-                                        <h3 className="mt-2 text-lg font-black text-gray-900 uppercase leading-tight">{request.client_name_snapshot}</h3>
+                                        <h3 className="mt-2 text-lg font-black text-gray-900 uppercase leading-tight break-words">{request.client_name_snapshot}</h3>
                                         <p className="mt-1 text-xs font-medium text-gray-500">{formatDateTime(request.created_at)}</p>
                                     </div>
-                                    <span className={`rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-widest ${statusStyles[request.status] || statusStyles.requested}`}>
+                                    <span className={`shrink-0 rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-widest ${statusStyles[request.status] || statusStyles.requested}`}>
                                         {statusLabels[request.status] || request.status}
                                     </span>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-3 py-2 border-t border-gray-50">
-                                    <div>
+                                    <div className="min-w-0">
                                         <p className="text-[10px] text-gray-400 font-black uppercase tracking-widest">Vendedor</p>
                                         <p className="text-sm font-black text-gray-900 mt-1 truncate">{request.seller_name_snapshot}</p>
                                     </div>
@@ -724,15 +724,15 @@ const SizeChanges: React.FC = () => {
             />
 
             {selectedActionRequest && (
-                <div className="fixed inset-0 z-[300] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
-                    <div className="w-full max-w-xl rounded-[2rem] bg-white shadow-2xl overflow-hidden">
+                <div className="fixed inset-0 z-[300] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3 md:p-6">
+                    <div className="w-full max-w-xl max-h-[92dvh] overflow-y-auto overscroll-contain rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl">
                         <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6 md:py-5 border-b border-gray-100">
-                            <div>
+                            <div className="min-w-0">
                                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Cambio #{selectedActionRequest.folio}</p>
                                 <h3 className="text-xl font-black text-gray-900 mt-1">
                                     {actionModal?.type === 'send' ? 'Marcar enviado' : actionModal?.type === 'close' ? 'Cerrar cambio' : 'Cancelar solicitud'}
                                 </h3>
-                                <p className="text-sm text-gray-500 mt-1">{selectedActionRequest.client_name_snapshot}</p>
+                                <p className="text-sm text-gray-500 mt-1 break-words">{selectedActionRequest.client_name_snapshot}</p>
                             </div>
                             <button onClick={closeActionModal} className="p-2 rounded-full hover:bg-gray-100 transition-colors shrink-0">
                                 <XCircle size={22} />
@@ -763,7 +763,7 @@ const SizeChanges: React.FC = () => {
                                 <textarea
                                     value={actionNote}
                                     onChange={(event) => setActionNote(event.target.value)}
-                                    className="mt-3 min-h-[130px] w-full rounded-3xl border border-gray-200 bg-white px-4 py-4 text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                                    className="mt-3 min-h-[130px] w-full rounded-3xl border border-gray-200 bg-white px-4 py-4 text-base sm:text-sm font-medium text-gray-700 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                                     placeholder={actionModal?.type === 'close'
                                         ? 'Ej: cambio entregado al cliente y devolución retirada sin diferencias.'
                                         : actionModal?.type === 'send'
@@ -772,7 +772,7 @@ const SizeChanges: React.FC = () => {
                                 />
                             </div>
                         </div>
-                        <div className="flex items-center justify-end gap-3 px-5 py-4 md:px-6 border-t border-gray-100 bg-white">
+                        <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 md:px-6 border-t border-gray-100 bg-white">
                             <button
                                 onClick={closeActionModal}
                                 className="rounded-2xl border border-gray-200 px-5 py-3 text-sm font-black text-gray-600 hover:bg-gray-50 transition-colors"
@@ -782,7 +782,7 @@ const SizeChanges: React.FC = () => {
                             <button
                                 onClick={() => void handleConfirmAction()}
                                 disabled={processingAction}
-                                className={`inline-flex items-center rounded-2xl px-5 py-3 text-sm font-black text-white transition-colors ${actionModal?.type === 'cancel' ? 'bg-red-600 hover:bg-red-700' : actionModal?.type === 'close' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-sky-600 hover:bg-sky-700'} disabled:opacity-60`}
+                                className={`inline-flex items-center justify-center rounded-2xl px-5 py-3 text-sm font-black text-white transition-colors ${actionModal?.type === 'cancel' ? 'bg-red-600 hover:bg-red-700' : actionModal?.type === 'close' ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-sky-600 hover:bg-sky-700'} disabled:opacity-60`}
                             >
                                 {processingAction ? <RefreshCw size={16} className="mr-2 animate-spin" /> : null}
                                 {actionModal?.type === 'send' ? 'Confirmar envío' : actionModal?.type === 'close' ? 'Cerrar cambio' : 'Cancelar solicitud'}

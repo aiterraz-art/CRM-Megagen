@@ -71,14 +71,14 @@ const VirtualVisitStartModal = ({ client, isOpen, onClose }: VirtualVisitStartMo
     };
 
     return (
-        <div className="fixed inset-0 z-[115] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-            <div className="bg-white w-full max-w-lg rounded-3xl p-6 shadow-2xl animate-in slide-in-from-bottom duration-300">
-                <div className="flex justify-between items-center mb-6">
-                    <div>
-                        <h3 className="text-2xl font-black text-gray-900">Gestión Virtual</h3>
-                        <p className="text-sm text-gray-500">Cliente: {client.name}</p>
+        <div className="fixed inset-0 z-[115] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-white w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 max-h-[92dvh] overflow-y-auto overscroll-contain shadow-2xl animate-in slide-in-from-bottom duration-300">
+                <div className="flex justify-between items-center gap-3 mb-5 sm:mb-6">
+                    <div className="min-w-0">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900">Gestión Virtual</h3>
+                        <p className="text-sm text-gray-500 break-words">Cliente: {client.name}</p>
                     </div>
-                    <button onClick={onClose} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors">
+                    <button onClick={onClose} className="shrink-0 p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors">
                         <X size={20} />
                     </button>
                 </div>

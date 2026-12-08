@@ -1541,6 +1541,215 @@ const Inventory = () => {
         })
         : [];
 
+    // Contenido compartido entre la tabla (escritorio) y las tarjetas (móvil).
+    const getRotationAlertClass = (alertLevel: RotationMetric['alert_level']) => (
+        alertLevel === 'critical'
+            ? 'border-rose-200 bg-rose-50 text-rose-700'
+            : alertLevel === 'low'
+                ? 'border-amber-200 bg-amber-50 text-amber-700'
+            : alertLevel === 'warning'
+                    ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+    );
+
+    const renderPriceCell = (item: InventoryItem) => (
+        canManagePricing && editingPriceId === item.id ? (
+            <div className="flex items-center justify-center gap-2">
+                <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    className="w-28 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-center text-base font-bold sm:text-sm text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500"
+                    value={editingPriceValue}
+                    onChange={(event) => setEditingPriceValue(event.target.value)}
+                    onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                            event.preventDefault();
+                            void saveManualPrice(item);
+                        }
+                        if (event.key === 'Escape') {
+                            event.preventDefault();
+                            cancelPriceEdit();
+                        }
+                    }}
+                    autoFocus
+                />
+                <button
+                    type="button"
+                    onClick={() => void saveManualPrice(item)}
+                    disabled={savingPriceId === item.id}
+                    className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50"
+                    title="Guardar precio"
+                >
+                    <Check size={16} />
+                </button>
+                <button
+                    type="button"
+                    onClick={cancelPriceEdit}
+                    disabled={savingPriceId === item.id}
+                    className="rounded-lg bg-gray-100 p-2 text-gray-500 transition-colors hover:bg-gray-200 disabled:opacity-50"
+                    title="Cancelar edición"
+                >
+                    <X size={16} />
+                </button>
+            </div>
+        ) : (
+            <div className="flex items-center justify-center gap-2">
+                <span>${item.price?.toLocaleString()}</span>
+                {canManagePricing && (
+                    <button
+                        type="button"
+                        onClick={() => startPriceEdit(item)}
+                        className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
+                        title="Editar precio manualmente"
+                    >
+                        <Pencil size={14} />
+                    </button>
+                )}
+            </div>
+        )
+    );
+
+    const renderStockActions = (item: InventoryItem) => (
+        <>
+            {canManageStockControls && !item.is_service_item && (
+                <>
+                    <button
+                        onClick={() => openAdjustmentModal(item)}
+                        className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-indigo-700 transition-all hover:bg-indigo-100"
+                        title="Ajustar stock con auditoría"
+                    >
+                        Ajustar stock
+                    </button>
+                    <button
+                        onClick={() => openReceiptModal(item)}
+                        className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-emerald-700 transition-all hover:bg-emerald-100"
+                        title="Registrar ingreso"
+                    >
+                        Registrar ingreso
+                    </button>
+                    <button
+                        onClick={() => openMinStockModal(item)}
+                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
+                        title="Editar mínimo"
+                    >
+                        Editar mínimo
+                    </button>
+                </>
+            )}
+            {canManageInventory && (
+                <>
+                    <button
+                        onClick={() => openSupplierModal(item)}
+                        className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-cyan-700 transition-all hover:bg-cyan-100"
+                        title="Asignar proveedor"
+                    >
+                        Proveedor
+                    </button>
+                </>
+            )}
+            {canManageStocklessOrders && (
+                <>
+                    <button
+                        onClick={() => openStockPolicyModal(item)}
+                        className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-violet-700 transition-all hover:bg-violet-100"
+                        title="Configurar si este producto puede venderse sin stock"
+                    >
+                        Sin stock
+                    </button>
+                </>
+            )}
+            {(canManageInventory || canViewAnalytics) && (
+                <button
+                    onClick={() => void fetchHistory(item)}
+                    className="rounded-lg p-2 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600"
+                    title="Ver historial"
+                >
+                    <History size={18} />
+                </button>
+            )}
+            {canManageInventory && (
+                <button
+                    onClick={() => void deleteInventoryItem(item)}
+                    className="rounded-lg p-2 text-gray-400 transition-all hover:bg-red-50 hover:text-red-600"
+                    title="Eliminar producto"
+                >
+                    <Trash2 size={18} />
+                </button>
+            )}
+            {canRequestProducts && !item.is_service_item && (
+                <button
+                    onClick={() => navigate('/procurement', {
+                        state: {
+                            activeTab: 'requests',
+                            openRequestModal: true,
+                            prefillProduct: {
+                                id: item.id,
+                                sku: item.sku || null,
+                                name: item.name,
+                                stock_qty: item.stock_qty || 0
+                            }
+                        }
+                    })}
+                    className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-indigo-700 transition-all hover:bg-indigo-100"
+                    title="Solicitar producto"
+                >
+                    Solicitar
+                </button>
+            )}
+        </>
+    );
+
+    const renderRotationActions = (row: (typeof rotationDisplayRows)[number]) => {
+        const { metric, item, supplierName } = row;
+        return (
+            <>
+                <button
+                    onClick={() => supplierPlanningEnabled
+                        ? requestSuggestedPurchaseWithQty(
+                            metric,
+                            row.displayedSuggestedQty,
+                            `Pedido planificado por proveedor ${supplierName}. Cobertura ${row.planningCoverageDays} días + lead time ${row.planningLeadTimeDays} días + seguridad ${row.planningSafetyDays} días. Venta 30 días: ${metric.units_sold_window} uds.`
+                        )
+                        : requestSuggestedPurchase(metric)}
+                    className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-indigo-700 transition-all hover:bg-indigo-100"
+                >
+                    Solicitar compra
+                </button>
+                {item && (
+                    <>
+                        <button
+                            onClick={() => openMinStockModal(item)}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
+                        >
+                            Editar mínimo
+                        </button>
+                        <button
+                            onClick={() => openCoverageModal(item)}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
+                        >
+                            Cobertura
+                        </button>
+                        {canManageInventory && (
+                            <button
+                                onClick={() => openSupplierModal(item)}
+                                className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
+                            >
+                                Proveedor
+                            </button>
+                        )}
+                        <button
+                            onClick={() => void fetchHistory(item)}
+                            className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
+                        >
+                            Ver movimientos
+                        </button>
+                    </>
+                )}
+            </>
+        );
+    };
+
     return (
         <div className="mx-auto max-w-7xl space-y-8">
             <input
@@ -1552,33 +1761,33 @@ const Inventory = () => {
             />
 
             <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-                <div className="premium-card border-l-4 border-l-indigo-500 p-6">
+                <div className="premium-card border-l-4 border-l-indigo-500 p-4 sm:p-6">
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">Total SKU</p>
-                            <h3 className="text-3xl font-black text-gray-900">{items.length}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">{items.length}</h3>
                         </div>
                         <div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600">
                             <Package size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-amber-500 p-6">
+                <div className="premium-card border-l-4 border-l-amber-500 p-4 sm:p-6">
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">Alertas Stock Bajo</p>
-                            <h3 className="text-3xl font-black text-gray-900">{lowStockCount}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">{lowStockCount}</h3>
                         </div>
                         <div className="rounded-2xl bg-amber-50 p-3 text-amber-600">
                             <AlertTriangle size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-emerald-500 p-6">
+                <div className="premium-card border-l-4 border-l-emerald-500 p-4 sm:p-6">
                     <div className="flex items-start justify-between">
                         <div>
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">{!canViewInventoryValue ? 'Unidades Totales' : 'Valor Inventario'}</p>
-                            <h3 className="text-3xl font-black text-gray-900">
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">
                                 {!canViewInventoryValue
                                     ? `${totalUnits.toLocaleString()} uds`
                                     : `$${items.reduce((accumulator, item) => accumulator + (item.price || 0) * (item.stock_qty || 0), 0).toLocaleString()}`}
@@ -1593,7 +1802,7 @@ const Inventory = () => {
 
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                 <div>
-                    <h2 className="mb-1 text-3xl font-extrabold text-gray-900">Gestión de Inventario</h2>
+                    <h2 className="mb-1 text-2xl font-extrabold text-gray-900 sm:text-3xl">Gestión de Inventario</h2>
                     <p className="font-medium text-gray-400">
                         {!canViewInventoryValue
                             ? 'Consulta de stock disponible por producto'
@@ -1624,7 +1833,7 @@ const Inventory = () => {
                 <div className={`grid gap-2 ${canViewAnalytics ? 'grid-cols-3' : 'grid-cols-1'}`}>
                     <button
                         onClick={() => setActiveTab('stock')}
-                        className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'stock' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
+                        className={`rounded-2xl px-2 py-3 text-xs font-black transition-all sm:px-4 sm:text-sm ${activeTab === 'stock' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
                     >
                         Stock actual
                     </button>
@@ -1632,7 +1841,7 @@ const Inventory = () => {
                         <>
                             <button
                                 onClick={() => setActiveTab('rotation')}
-                                className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'rotation' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
+                                className={`rounded-2xl px-2 py-3 text-xs font-black transition-all sm:px-4 sm:text-sm ${activeTab === 'rotation' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
                             >
                                 Rotación y alertas
                             </button>
@@ -1641,7 +1850,7 @@ const Inventory = () => {
                                     setActiveTab('movements');
                                     setMovementPage(1);
                                 }}
-                                className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'movements' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
+                                className={`rounded-2xl px-2 py-3 text-xs font-black transition-all sm:px-4 sm:text-sm ${activeTab === 'movements' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}
                             >
                                 Movimientos
                             </button>
@@ -1685,12 +1894,12 @@ const Inventory = () => {
                                 </span>
                             </div>
                         )}
-                        <div className="flex flex-wrap items-center gap-3">
+                        <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center">
                             {canDownloadCatalog && (
                                 <button
                                     onClick={downloadProductCatalog}
                                     disabled={loading}
-                                    className="flex items-center rounded-2xl border border-gray-100 bg-white px-6 py-4 font-bold text-slate-700 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
+                                    className="flex items-center justify-center rounded-2xl border border-gray-100 bg-white px-6 py-3 font-bold sm:py-4 text-slate-700 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
                                 >
                                     <Download size={18} className="mr-2" />
                                     Descargar Lista
@@ -1701,7 +1910,7 @@ const Inventory = () => {
                                     <button
                                         onClick={() => handleImportClick('stock')}
                                         disabled={isImporting}
-                                        className="flex items-center rounded-2xl border border-gray-100 bg-white px-6 py-4 font-bold text-indigo-600 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
+                                        className="flex items-center justify-center rounded-2xl border border-gray-100 bg-white px-6 py-3 font-bold sm:py-4 text-indigo-600 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
                                     >
                                         {isImporting && importType === 'stock'
                                             ? <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent" />
@@ -1711,7 +1920,7 @@ const Inventory = () => {
                                     <button
                                         onClick={downloadStockTemplate}
                                         disabled={isImporting}
-                                        className="flex items-center rounded-2xl border border-gray-100 bg-white px-6 py-4 font-bold text-slate-700 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
+                                        className="flex items-center justify-center rounded-2xl border border-gray-100 bg-white px-6 py-3 font-bold sm:py-4 text-slate-700 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
                                     >
                                         <Download size={18} className="mr-2" />
                                         Plantilla Stock
@@ -1719,7 +1928,7 @@ const Inventory = () => {
                                     <button
                                         onClick={() => handleImportClick('pricing')}
                                         disabled={isImporting}
-                                        className="flex items-center rounded-2xl border border-gray-100 bg-white px-6 py-4 font-bold text-teal-600 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
+                                        className="flex items-center justify-center rounded-2xl border border-gray-100 bg-white px-6 py-3 font-bold sm:py-4 text-teal-600 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
                                     >
                                         {isImporting && importType === 'pricing'
                                             ? <div className="mr-2 h-4 w-4 animate-spin rounded-full border-2 border-teal-600 border-t-transparent" />
@@ -1729,14 +1938,14 @@ const Inventory = () => {
                                     <button
                                         onClick={downloadPricingTemplate}
                                         disabled={isImporting}
-                                        className="flex items-center rounded-2xl border border-gray-100 bg-white px-6 py-4 font-bold text-slate-700 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
+                                        className="flex items-center justify-center rounded-2xl border border-gray-100 bg-white px-6 py-3 font-bold sm:py-4 text-slate-700 shadow-sm transition-all hover:bg-gray-50 disabled:opacity-50"
                                     >
                                         <Download size={18} className="mr-2" />
                                         Plantilla Precios
                                     </button>
                                     <button
                                         onClick={() => setShowNewProductModal(true)}
-                                        className="flex items-center rounded-2xl bg-indigo-600 px-6 py-4 font-bold text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700 active:scale-95"
+                                        className="flex items-center justify-center rounded-2xl bg-indigo-600 px-6 py-3 font-bold sm:py-4 text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700 active:scale-95"
                                     >
                                         <Plus size={18} className="mr-2" />
                                         Nuevo Producto
@@ -1753,7 +1962,64 @@ const Inventory = () => {
                             ))}
                         </div>
                     ) : (
-                        <div className="premium-card overflow-x-auto">
+                        <>
+                        {/* Vista móvil: tarjetas */}
+                        <div className="space-y-3 md:hidden">
+                            {filteredItems.map((item) => (
+                                <div key={item.id} className="premium-card space-y-3 p-4">
+                                    <div className="flex items-start gap-3">
+                                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50">
+                                            <Package size={18} className="text-gray-300" />
+                                        </div>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="break-words text-sm font-bold text-gray-900">{item.name}</p>
+                                            <p className="mt-0.5 break-all font-mono text-xs text-gray-500">{item.sku || '---'}</p>
+                                            <p className="text-[10px] font-medium uppercase text-gray-400">{item.category || 'General'}</p>
+                                        </div>
+                                        <span className={`shrink-0 whitespace-nowrap rounded-full border px-3 py-1 text-xs font-bold ${item.is_service_item ? 'border-violet-200 bg-violet-50 text-violet-700' : (item.stock_qty || 0) <= (item.min_stock_alert || 5) ? 'border-orange-100 bg-orange-50 text-orange-600' : 'border-green-100 bg-green-50 text-green-600'}`}>
+                                            {item.is_service_item ? 'Sin control' : `${item.stock_qty} uds`}
+                                        </span>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <p className="break-words text-[11px] font-bold text-slate-500">
+                                            Proveedor: {supplierMap.get(item.supplier_id || '')?.name || 'Sin proveedor'}
+                                        </p>
+                                        <span className={`inline-block rounded-full border px-2 py-1 text-[10px] font-black uppercase tracking-wide ${item.allow_sale_without_stock ? 'border-violet-200 bg-violet-50 text-violet-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+                                            {item.allow_sale_without_stock ? 'Permite pedido sin stock' : 'Requiere stock para pedido'}
+                                        </span>
+                                    </div>
+                                    {(canViewInventoryValue || canViewAnalytics) && (
+                                        <div className="grid grid-cols-2 gap-2">
+                                            {canViewInventoryValue && (
+                                                <div className="rounded-xl bg-gray-50 px-3 py-2">
+                                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Precio</p>
+                                                    <div className="text-sm font-bold text-gray-900">{renderPriceCell(item)}</div>
+                                                </div>
+                                            )}
+                                            {canViewAnalytics && (
+                                                <div className="rounded-xl bg-gray-50 px-3 py-2">
+                                                    <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Mínimo</p>
+                                                    <p className="py-2 text-center text-sm font-bold text-slate-700">{item.is_service_item ? 'No aplica' : `${item.min_stock_alert} uds`}</p>
+                                                </div>
+                                            )}
+                                        </div>
+                                    )}
+                                    {canShowActions && (
+                                        <div className="flex flex-wrap gap-2 [&>button]:min-h-[40px]">
+                                            {renderStockActions(item)}
+                                        </div>
+                                    )}
+                                </div>
+                            ))}
+                            {filteredItems.length === 0 && (
+                                <div className="premium-card p-8 text-center">
+                                    <AlertTriangle className="mx-auto mb-4 text-slate-300" size={36} />
+                                    <h3 className="mb-2 text-lg font-black text-slate-900">No hay productos para los filtros actuales</h3>
+                                    <p className="font-medium text-slate-500">Prueba cambiando la búsqueda o seleccionando otro proveedor.</p>
+                                </div>
+                            )}
+                        </div>
+                        <div className="premium-card hidden overflow-x-auto md:block">
                             <table className="w-full text-left">
                                 <thead className="bg-gray-50/50">
                                     <tr>
@@ -1795,61 +2061,7 @@ const Inventory = () => {
                                             </td>
                                             {canViewInventoryValue && (
                                                 <td className="px-6 py-5 text-center text-sm font-bold text-gray-900">
-                                                    {canManagePricing && editingPriceId === item.id ? (
-                                                        <div className="flex items-center justify-center gap-2">
-                                                            <input
-                                                                type="number"
-                                                                min="0"
-                                                                step="1"
-                                                                className="w-28 rounded-xl border border-indigo-200 bg-white px-3 py-2 text-center text-sm font-bold text-gray-900 outline-none focus:ring-2 focus:ring-indigo-500"
-                                                                value={editingPriceValue}
-                                                                onChange={(event) => setEditingPriceValue(event.target.value)}
-                                                                onKeyDown={(event) => {
-                                                                    if (event.key === 'Enter') {
-                                                                        event.preventDefault();
-                                                                        void saveManualPrice(item);
-                                                                    }
-                                                                    if (event.key === 'Escape') {
-                                                                        event.preventDefault();
-                                                                        cancelPriceEdit();
-                                                                    }
-                                                                }}
-                                                                autoFocus
-                                                            />
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => void saveManualPrice(item)}
-                                                                disabled={savingPriceId === item.id}
-                                                                className="rounded-lg bg-emerald-50 p-2 text-emerald-600 transition-colors hover:bg-emerald-100 disabled:opacity-50"
-                                                                title="Guardar precio"
-                                                            >
-                                                                <Check size={16} />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={cancelPriceEdit}
-                                                                disabled={savingPriceId === item.id}
-                                                                className="rounded-lg bg-gray-100 p-2 text-gray-500 transition-colors hover:bg-gray-200 disabled:opacity-50"
-                                                                title="Cancelar edición"
-                                                            >
-                                                                <X size={16} />
-                                                            </button>
-                                                        </div>
-                                                    ) : (
-                                                        <div className="flex items-center justify-center gap-2">
-                                                            <span>${item.price?.toLocaleString()}</span>
-                                                            {canManagePricing && (
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => startPriceEdit(item)}
-                                                                    className="rounded-lg p-2 text-gray-400 transition-colors hover:bg-indigo-50 hover:text-indigo-600"
-                                                                    title="Editar precio manualmente"
-                                                                >
-                                                                    <Pencil size={14} />
-                                                                </button>
-                                                            )}
-                                                        </div>
-                                                    )}
+                                                    {renderPriceCell(item)}
                                                 </td>
                                             )}
                                             {canViewAnalytics && (
@@ -1862,91 +2074,7 @@ const Inventory = () => {
                                             {canShowActions && (
                                                 <td className="px-6 py-5 text-right">
                                                     <div className="flex flex-wrap justify-end gap-2">
-                                                        {canManageStockControls && !item.is_service_item && (
-                                                            <>
-                                                                <button
-                                                                    onClick={() => openAdjustmentModal(item)}
-                                                                    className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-indigo-700 transition-all hover:bg-indigo-100"
-                                                                    title="Ajustar stock con auditoría"
-                                                                >
-                                                                    Ajustar stock
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => openReceiptModal(item)}
-                                                                    className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-emerald-700 transition-all hover:bg-emerald-100"
-                                                                    title="Registrar ingreso"
-                                                                >
-                                                                    Registrar ingreso
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => openMinStockModal(item)}
-                                                                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
-                                                                    title="Editar mínimo"
-                                                                >
-                                                                    Editar mínimo
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                        {canManageInventory && (
-                                                            <>
-                                                                <button
-                                                                    onClick={() => openSupplierModal(item)}
-                                                                    className="rounded-xl border border-cyan-200 bg-cyan-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-cyan-700 transition-all hover:bg-cyan-100"
-                                                                    title="Asignar proveedor"
-                                                                >
-                                                                    Proveedor
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                        {canManageStocklessOrders && (
-                                                            <>
-                                                                <button
-                                                                    onClick={() => openStockPolicyModal(item)}
-                                                                    className="rounded-xl border border-violet-200 bg-violet-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-violet-700 transition-all hover:bg-violet-100"
-                                                                    title="Configurar si este producto puede venderse sin stock"
-                                                                >
-                                                                    Sin stock
-                                                                </button>
-                                                            </>
-                                                        )}
-                                                        {(canManageInventory || canViewAnalytics) && (
-                                                            <button
-                                                                onClick={() => void fetchHistory(item)}
-                                                                className="rounded-lg p-2 text-gray-400 transition-all hover:bg-indigo-50 hover:text-indigo-600"
-                                                                title="Ver historial"
-                                                            >
-                                                                <History size={18} />
-                                                            </button>
-                                                        )}
-                                                        {canManageInventory && (
-                                                            <button
-                                                                onClick={() => void deleteInventoryItem(item)}
-                                                                className="rounded-lg p-2 text-gray-400 transition-all hover:bg-red-50 hover:text-red-600"
-                                                                title="Eliminar producto"
-                                                            >
-                                                                <Trash2 size={18} />
-                                                            </button>
-                                                        )}
-                                                        {canRequestProducts && !item.is_service_item && (
-                                                            <button
-                                                                onClick={() => navigate('/procurement', {
-                                                                    state: {
-                                                                        activeTab: 'requests',
-                                                                        openRequestModal: true,
-                                                                        prefillProduct: {
-                                                                            id: item.id,
-                                                                            sku: item.sku || null,
-                                                                            name: item.name,
-                                                                            stock_qty: item.stock_qty || 0
-                                                                        }
-                                                                    }
-                                                                })}
-                                                                className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-indigo-700 transition-all hover:bg-indigo-100"
-                                                                title="Solicitar producto"
-                                                            >
-                                                                Solicitar
-                                                            </button>
-                                                        )}
+                                                        {renderStockActions(item)}
                                                     </div>
                                                 </td>
                                             )}
@@ -1962,28 +2090,29 @@ const Inventory = () => {
                                 </div>
                             )}
                         </div>
+                        </>
                     )}
                 </div>
             )}
 
             {activeTab === 'rotation' && canViewAnalytics && (
                 <div className="space-y-6">
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                        <div className="premium-card border-l-4 border-l-rose-500 p-6">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                        <div className="premium-card border-l-4 border-l-rose-500 p-4 sm:p-6">
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">Alerta crítica</p>
-                            <h3 className="text-3xl font-black text-gray-900">{criticalCount}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">{criticalCount}</h3>
                         </div>
-                        <div className="premium-card border-l-4 border-l-amber-500 p-6">
+                        <div className="premium-card border-l-4 border-l-amber-500 p-4 sm:p-6">
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">Bajo mínimo</p>
-                            <h3 className="text-3xl font-black text-gray-900">{rotationDisplayRows.filter((row) => row.metric.alert_level === 'low').length}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">{rotationDisplayRows.filter((row) => row.metric.alert_level === 'low').length}</h3>
                         </div>
-                        <div className="premium-card border-l-4 border-l-indigo-500 p-6">
+                        <div className="premium-card border-l-4 border-l-indigo-500 p-4 sm:p-6">
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">Cobertura promedio</p>
-                            <h3 className="text-3xl font-black text-gray-900">{Number.isFinite(averageCoverage) ? `${averageCoverage.toFixed(1)} días` : 'N/A'}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">{Number.isFinite(averageCoverage) ? `${averageCoverage.toFixed(1)} días` : 'N/A'}</h3>
                         </div>
-                        <div className="premium-card border-l-4 border-l-emerald-500 p-6">
+                        <div className="premium-card border-l-4 border-l-emerald-500 p-4 sm:p-6">
                             <p className="mb-1 text-xs font-bold uppercase tracking-widest text-gray-400">Ventas 30 días</p>
-                            <h3 className="text-3xl font-black text-gray-900">{totalUnitsSold30d}</h3>
+                            <h3 className="text-2xl font-black text-gray-900 sm:text-3xl">{totalUnitsSold30d}</h3>
                         </div>
                     </div>
 
@@ -2210,7 +2339,76 @@ const Inventory = () => {
                             ))}
                         </div>
                     ) : (
-                        <div className="premium-card overflow-x-auto">
+                        <>
+                        {/* Vista móvil: tarjetas */}
+                        <div className="space-y-3 md:hidden">
+                            {rotationDisplayRows.map((row) => {
+                                const { metric, supplierName } = row;
+                                return (
+                                    <div key={metric.inventory_id} className="premium-card space-y-3 p-4">
+                                        <div className="min-w-0">
+                                            <p className="break-words font-black text-slate-900">{metric.name}</p>
+                                            <p className="mt-1 break-all text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{metric.sku || 'SIN-SKU'} · {metric.category || 'General'}</p>
+                                            <p className="mt-1 text-xs text-slate-500">Última venta: {formatDate(metric.last_sale_at)}</p>
+                                        </div>
+                                        <div className="flex flex-wrap gap-2">
+                                            <span className={`rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${getRotationAlertClass(metric.alert_level)}`}>
+                                                {metric.alert_level}
+                                            </span>
+                                            <span className={`rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${metric.has_open_request ? 'border-indigo-200 bg-indigo-50 text-indigo-700' : 'border-slate-200 bg-slate-50 text-slate-500'}`}>
+                                                {metric.has_open_request ? 'Abierta' : 'Sin solicitud'}
+                                            </span>
+                                            <span className="max-w-full truncate rounded-full border border-cyan-100 bg-cyan-50 px-3 py-1 text-xs font-bold text-cyan-700">
+                                                {supplierName}
+                                            </span>
+                                        </div>
+                                        <div className="grid grid-cols-3 gap-2 text-center">
+                                            <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                                <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Stock</p>
+                                                <p className="font-bold text-slate-900">{metric.stock_qty}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                                <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Mínimo</p>
+                                                <p className="font-bold text-slate-700">{metric.min_stock_alert}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-indigo-50 px-2 py-2">
+                                                <p className="text-[10px] font-black uppercase tracking-wide text-indigo-400">{supplierPlanningEnabled ? 'Pedir Ahora' : 'Sugerido'}</p>
+                                                <p className="font-bold text-indigo-700">{row.displayedSuggestedQty}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                                <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Venta 30d</p>
+                                                <p className="font-bold text-slate-900">{metric.units_sold_window}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                                <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Prom. diario</p>
+                                                <p className="font-bold text-slate-900">{row.avgDailySales.toFixed(2)}</p>
+                                            </div>
+                                            <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                                <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Cobertura</p>
+                                                <p className="font-bold text-slate-900">{metric.days_of_coverage != null ? `${metric.days_of_coverage} días` : 'Sin ventas'}</p>
+                                            </div>
+                                        </div>
+                                        <p className="text-xs font-bold text-slate-500">
+                                            {supplierPlanningEnabled ? 'Plan Cobertura' : 'Objetivo'}:{' '}
+                                            {supplierPlanningEnabled
+                                                ? `${row.displayedObjectiveDays} días (+${row.planningLeadTimeDays} LT · +${row.planningSafetyDays} seg.) · stock meta ${row.planningTargetStock}`
+                                                : `${metric.target_coverage_days} días`}
+                                        </p>
+                                        <div className="grid grid-cols-2 gap-2 [&>button]:min-h-[40px]">
+                                            {renderRotationActions(row)}
+                                        </div>
+                                    </div>
+                                );
+                            })}
+                            {rotationDisplayRows.length === 0 && (
+                                <div className="premium-card p-8 text-center">
+                                    <AlertTriangle className="mx-auto mb-4 text-slate-300" size={36} />
+                                    <h3 className="mb-2 text-lg font-black text-slate-900">No hay productos para los filtros actuales</h3>
+                                    <p className="font-medium text-slate-500">Prueba cambiando la búsqueda, mostrando productos con ventas o quitando el filtro de compra.</p>
+                                </div>
+                            )}
+                        </div>
+                        <div className="premium-card hidden overflow-x-auto md:block">
                             <table className="w-full text-left">
                                 <thead className="bg-slate-50/70">
                                     <tr>
@@ -2230,14 +2428,8 @@ const Inventory = () => {
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
                                     {rotationDisplayRows.map((row) => {
-                                        const { metric, item, supplierName } = row;
-                                        const alertClass = metric.alert_level === 'critical'
-                                            ? 'border-rose-200 bg-rose-50 text-rose-700'
-                                            : metric.alert_level === 'low'
-                                                ? 'border-amber-200 bg-amber-50 text-amber-700'
-                                            : metric.alert_level === 'warning'
-                                                    ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                                                    : 'border-emerald-200 bg-emerald-50 text-emerald-700';
+                                        const { metric, supplierName } = row;
+                                        const alertClass = getRotationAlertClass(metric.alert_level);
 
                                         return (
                                             <tr key={metric.inventory_id} className="transition-colors hover:bg-slate-50/60">
@@ -2288,48 +2480,7 @@ const Inventory = () => {
                                                 </td>
                                                 <td className="px-6 py-5 text-right">
                                                     <div className="flex flex-wrap justify-end gap-2">
-                                                        <button
-                                                            onClick={() => supplierPlanningEnabled
-                                                                ? requestSuggestedPurchaseWithQty(
-                                                                    metric,
-                                                                    row.displayedSuggestedQty,
-                                                                    `Pedido planificado por proveedor ${supplierName}. Cobertura ${row.planningCoverageDays} días + lead time ${row.planningLeadTimeDays} días + seguridad ${row.planningSafetyDays} días. Venta 30 días: ${metric.units_sold_window} uds.`
-                                                                )
-                                                                : requestSuggestedPurchase(metric)}
-                                                            className="rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-[11px] font-black uppercase tracking-wide text-indigo-700 transition-all hover:bg-indigo-100"
-                                                        >
-                                                            Solicitar compra
-                                                        </button>
-                                                        {item && (
-                                                            <>
-                                                                <button
-                                                                    onClick={() => openMinStockModal(item)}
-                                                                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
-                                                                >
-                                                                    Editar mínimo
-                                                                </button>
-                                                                <button
-                                                                    onClick={() => openCoverageModal(item)}
-                                                                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
-                                                                >
-                                                                    Cobertura
-                                                                </button>
-                                                                {canManageInventory && (
-                                                                    <button
-                                                                        onClick={() => openSupplierModal(item)}
-                                                                        className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
-                                                                    >
-                                                                        Proveedor
-                                                                    </button>
-                                                                )}
-                                                                <button
-                                                                    onClick={() => void fetchHistory(item)}
-                                                                    className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-[11px] font-black uppercase tracking-wide text-slate-700 transition-all hover:bg-slate-50"
-                                                                >
-                                                                    Ver movimientos
-                                                                </button>
-                                                            </>
-                                                        )}
+                                                        {renderRotationActions(row)}
                                                     </div>
                                                 </td>
                                             </tr>
@@ -2345,6 +2496,7 @@ const Inventory = () => {
                                 </div>
                             )}
                         </div>
+                        </>
                     )}
                     {warningCount > 0 && (
                         <p className="text-sm font-medium text-slate-500">
@@ -2412,7 +2564,52 @@ const Inventory = () => {
                             ))}
                         </div>
                     ) : (
-                        <div className="premium-card overflow-x-auto">
+                        <>
+                        {/* Vista móvil: tarjetas */}
+                        <div className="space-y-3 md:hidden">
+                            {paginatedMovements.map((movement) => (
+                                <div key={movement.id} className="premium-card space-y-3 p-4">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0 flex-1">
+                                            <p className="break-words font-black text-slate-900">{movement.inventory?.name || 'Producto no encontrado'}</p>
+                                            <p className="mt-1 break-all text-[10px] font-black uppercase tracking-[0.2em] text-slate-400">{movement.inventory?.sku || 'SIN-SKU'}</p>
+                                        </div>
+                                        <p className={`shrink-0 text-lg font-black ${movement.direction === 'out' ? 'text-rose-600' : movement.direction === 'in' ? 'text-emerald-600' : 'text-indigo-600'}`}>
+                                            {movement.direction === 'out' ? '-' : '+'}{movement.qty}
+                                        </p>
+                                    </div>
+                                    <div className="flex flex-wrap items-center gap-2 text-xs font-bold text-slate-500">
+                                        <span className="rounded-full border border-slate-200 bg-slate-50 px-2 py-1 font-black uppercase tracking-wide text-slate-700">{movement.movement_type}</span>
+                                        <span>{formatDateTime(movement.created_at)}</span>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2 text-center text-sm">
+                                        <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                            <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Antes</p>
+                                            <p className="font-bold text-slate-700">{movement.stock_before}</p>
+                                        </div>
+                                        <div className="rounded-xl bg-slate-50 px-2 py-2">
+                                            <p className="text-[10px] font-black uppercase tracking-wide text-slate-400">Después</p>
+                                            <p className="font-bold text-slate-900">{movement.stock_after}</p>
+                                        </div>
+                                    </div>
+                                    <div className="text-sm text-slate-600">
+                                        <p className="font-bold">{movement.reason_code}</p>
+                                        {movement.reason_note && <p className="mt-1 break-words text-xs text-slate-400">{movement.reason_note}</p>}
+                                    </div>
+                                    <p className="break-words text-xs font-bold text-slate-500">
+                                        {getMovementUserLabel(movement)} · {getMovementOriginLabel(movement)}
+                                    </p>
+                                </div>
+                            ))}
+                            {paginatedMovements.length === 0 && (
+                                <div className="premium-card p-8 text-center">
+                                    <History className="mx-auto mb-4 text-slate-300" size={36} />
+                                    <h3 className="mb-2 text-lg font-black text-slate-900">No hay movimientos para los filtros actuales</h3>
+                                    <p className="font-medium text-slate-500">Prueba con otro rango o quitando filtros de tipo y origen.</p>
+                                </div>
+                            )}
+                        </div>
+                        <div className="premium-card hidden overflow-x-auto md:block">
                             <table className="w-full text-left">
                                 <thead className="bg-slate-50/70">
                                     <tr>
@@ -2459,13 +2656,14 @@ const Inventory = () => {
                                 </div>
                             )}
                         </div>
+                        </>
                     )}
                     {!movementsLoading && !movementsError && (
-                        <div className="flex items-center justify-between">
+                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                             <p className="text-sm font-bold text-slate-500">
                                 Página {movementPage} · mostrando {paginatedMovements.length} de {movementTotalCount} movimientos
                             </p>
-                            <div className="flex gap-3">
+                            <div className="grid grid-cols-2 gap-3 sm:flex">
                                 <button
                                     onClick={() => setMovementPage((previous) => Math.max(1, previous - 1))}
                                     disabled={movementPage === 1}
@@ -2487,9 +2685,9 @@ const Inventory = () => {
             )}
 
             {selectedHistoryItem && (
-                <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-gray-900 p-6 text-white">
+                <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-h-[85vh] sm:max-w-4xl sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-gray-900 p-5 text-white sm:p-6">
                             <div>
                                 <h3 className="text-lg font-bold">Historial de producto</h3>
                                 <p className="mt-1 text-xs font-mono text-gray-400">{selectedHistoryItem.sku} · {selectedHistoryItem.name}</p>
@@ -2499,7 +2697,7 @@ const Inventory = () => {
                             </button>
                         </div>
 
-                        <div className="space-y-6 overflow-y-auto p-6">
+                        <div className="space-y-6 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             {loadingHistory ? (
                                 <div className="space-y-3">
                                     {[1, 2, 3].map((index) => <div key={index} className="h-14 animate-pulse rounded-xl bg-gray-50" />)}
@@ -2516,7 +2714,8 @@ const Inventory = () => {
                                                 No hay ventas registradas para este producto.
                                             </div>
                                         ) : (
-                                            <table className="w-full text-left">
+                                            <div className="overflow-x-auto">
+                                            <table className="w-full min-w-[420px] text-left">
                                                 <thead>
                                                     <tr className="border-b border-slate-100">
                                                         <th className="pb-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Fecha</th>
@@ -2548,6 +2747,7 @@ const Inventory = () => {
                                                     ))}
                                                 </tbody>
                                             </table>
+                                            </div>
                                         )}
                                     </div>
 
@@ -2591,15 +2791,15 @@ const Inventory = () => {
             )}
 
             {showNewProductModal && canManageInventory && (
-                <div className="fixed inset-0 z-[2000] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-indigo-600 p-6 text-white">
+                <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-indigo-600 p-5 text-white sm:p-6">
                             <h3 className="text-lg font-bold">Nuevo Producto</h3>
                             <button onClick={() => setShowNewProductModal(false)} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <Plus size={20} className="rotate-45" />
                             </button>
                         </div>
-                        <form onSubmit={handleCreateProduct} className="space-y-4 p-6">
+                        <form onSubmit={handleCreateProduct} className="space-y-4 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div>
                                 <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Código SKU</label>
                                 <input
@@ -2684,7 +2884,7 @@ const Inventory = () => {
                                     </div>
                                 </label>
                             )}
-                            <div className="flex justify-end gap-3 pt-2">
+                            <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
                                 <button type="button" onClick={() => setShowNewProductModal(false)} className="rounded-2xl border border-gray-200 px-5 py-3 font-bold text-slate-700">
                                     Cancelar
                                 </button>
@@ -2698,18 +2898,18 @@ const Inventory = () => {
             )}
 
             {supplierItem && canManageInventory && (
-                <div className="fixed inset-0 z-[2005] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-cyan-600 p-6 text-white">
+                <div className="fixed inset-0 z-[2005] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-cyan-600 p-5 text-white sm:p-6">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-cyan-100">Proveedor del Producto</p>
-                                <h3 className="text-xl font-black">{supplierItem.name}</h3>
+                                <h3 className="text-lg font-black sm:text-xl">{supplierItem.name}</h3>
                             </div>
                             <button onClick={closeSupplierModal} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
                                 <p className="text-sm font-bold text-slate-800">SKU: {supplierItem.sku || 'SIN-SKU'}</p>
                                 <p className="mt-1 text-xs text-slate-500">Asigna el proveedor principal para filtrar productos al crear órdenes de compra.</p>
@@ -2729,7 +2929,7 @@ const Inventory = () => {
                                     ))}
                                 </select>
                             </div>
-                            <div className="flex justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button onClick={closeSupplierModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2743,18 +2943,18 @@ const Inventory = () => {
             )}
 
             {stockPolicyItem && canManageStocklessOrders && (
-                <div className="fixed inset-0 z-[2006] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-violet-600 p-6 text-white">
+                <div className="fixed inset-0 z-[2006] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-violet-600 p-5 text-white sm:p-6">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-violet-100">Política de Stock</p>
-                                <h3 className="text-xl font-black">{stockPolicyItem.name}</h3>
+                                <h3 className="text-lg font-black sm:text-xl">{stockPolicyItem.name}</h3>
                             </div>
                             <button onClick={closeStockPolicyModal} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
                                 <p className="text-sm font-bold text-slate-800">SKU: {stockPolicyItem.sku || 'SIN-SKU'}</p>
                                 <p className="mt-1 text-xs text-slate-500">
@@ -2775,7 +2975,7 @@ const Inventory = () => {
                                     </p>
                                 </div>
                             </label>
-                            <div className="flex justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button onClick={closeStockPolicyModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2789,18 +2989,18 @@ const Inventory = () => {
             )}
 
             {adjustmentItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2010] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-lg overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-slate-900 p-6 text-white">
+                <div className="fixed inset-0 z-[2010] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-slate-900 p-5 text-white sm:p-6">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-indigo-300">Ajuste Manual</p>
-                                <h3 className="text-xl font-black">{adjustmentItem.name}</h3>
+                                <h3 className="text-lg font-black sm:text-xl">{adjustmentItem.name}</h3>
                             </div>
                             <button onClick={closeAdjustmentModal} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
                                 <p className="text-sm font-bold text-slate-800">Stock actual: {adjustmentItem.stock_qty || 0} uds</p>
                                 <p className="mt-1 text-xs text-slate-500">SKU {adjustmentItem.sku || 'SIN-SKU'} · Deja trazabilidad con motivo obligatorio.</p>
@@ -2841,7 +3041,7 @@ const Inventory = () => {
                             <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm font-medium text-indigo-700">
                                 Diferencia: {Math.max(0, Math.trunc(Number(adjustmentStockValue || 0))) - (adjustmentItem.stock_qty || 0)} uds
                             </div>
-                            <div className="flex justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button onClick={closeAdjustmentModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2855,18 +3055,18 @@ const Inventory = () => {
             )}
 
             {minStockItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2015] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-slate-900 p-6 text-white">
+                <div className="fixed inset-0 z-[2015] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-slate-900 p-5 text-white sm:p-6">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-300">Mínimo Operativo</p>
-                                <h3 className="text-xl font-black">{minStockItem.name}</h3>
+                                <h3 className="text-lg font-black sm:text-xl">{minStockItem.name}</h3>
                             </div>
                             <button onClick={closeMinStockModal} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div>
                                 <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Nuevo mínimo</label>
                                 <input
@@ -2878,7 +3078,7 @@ const Inventory = () => {
                                     className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
                                 />
                             </div>
-                            <div className="flex justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button onClick={closeMinStockModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2892,18 +3092,18 @@ const Inventory = () => {
             )}
 
             {coverageItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2017] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-md overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-indigo-600 p-6 text-white">
+                <div className="fixed inset-0 z-[2017] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-indigo-600 p-5 text-white sm:p-6">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-indigo-100">Cobertura Objetivo</p>
-                                <h3 className="text-xl font-black">{coverageItem.name}</h3>
+                                <h3 className="text-lg font-black sm:text-xl">{coverageItem.name}</h3>
                             </div>
                             <button onClick={closeCoverageModal} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
                                 <p className="text-sm font-bold text-indigo-900">SKU: {coverageItem.sku || 'SIN-SKU'}</p>
                                 <p className="mt-1 text-xs text-indigo-700">
@@ -2921,7 +3121,7 @@ const Inventory = () => {
                                     className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
                                 />
                             </div>
-                            <div className="flex justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button onClick={closeCoverageModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>
@@ -2935,18 +3135,18 @@ const Inventory = () => {
             )}
 
             {receiptItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2020] flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-2xl overflow-hidden rounded-3xl bg-white shadow-2xl">
-                        <div className="flex items-center justify-between bg-emerald-600 p-6 text-white">
+                <div className="fixed inset-0 z-[2020] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
+                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-2xl sm:rounded-3xl">
+                        <div className="flex shrink-0 items-center justify-between gap-3 bg-emerald-600 p-5 text-white sm:p-6">
                             <div>
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-emerald-100">Ingreso Manual</p>
-                                <h3 className="text-xl font-black">{receiptItem.name}</h3>
+                                <h3 className="text-lg font-black sm:text-xl">{receiptItem.name}</h3>
                             </div>
                             <button onClick={closeReceiptModal} className="rounded-full p-2 transition-all hover:bg-white/20">
                                 <X size={18} />
                             </button>
                         </div>
-                        <div className="space-y-5 p-6">
+                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
                             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                                 <div>
                                     <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Cantidad a ingresar</label>
@@ -3013,7 +3213,7 @@ const Inventory = () => {
                                 Este ingreso sumará stock sin depender del cambio de estado del embarque. El embarque sigue sin mover stock automáticamente.
                             </div>
 
-                            <div className="flex justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
                                 <button onClick={closeReceiptModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
                                     Cancelar
                                 </button>

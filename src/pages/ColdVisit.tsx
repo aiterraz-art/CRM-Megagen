@@ -469,17 +469,17 @@ const ColdVisit = () => {
     };
 
     return (
-        <div className="max-w-6xl mx-auto px-4 py-8 animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-10">
-            <div className="text-center mb-8">
+        <div className="max-w-6xl mx-auto px-0 sm:px-4 py-2 sm:py-8 animate-in fade-in slide-in-from-bottom-4 duration-500 space-y-6 sm:space-y-10">
+            <div className="text-center mb-4 sm:mb-8">
                 <div className="w-16 h-16 bg-blue-50 text-blue-600 rounded-2xl flex items-center justify-center mx-auto mb-4 border border-blue-100 shadow-xl shadow-blue-50">
                     <Stethoscope size={32} />
                 </div>
-                <h1 className="text-3xl font-black text-gray-900 tracking-tight">Visita en Frío</h1>
+                <h1 className="text-2xl sm:text-3xl font-black text-gray-900 tracking-tight">Visita en Frío</h1>
                 <p className="text-gray-400 font-medium mt-2">Busca primero si la clínica ya existe. Si no está, registra el prospecto y comienza la visita.</p>
             </div>
 
             <div className="max-w-xl mx-auto space-y-4">
-                <div className="premium-card p-6 space-y-2">
+                <div className="premium-card p-4 sm:p-6 space-y-2">
                     <label className="text-xs font-black text-gray-400 uppercase tracking-widest pl-1">Buscar cliente existente</label>
                     <div className="relative group">
                         <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-300 group-focus-within:text-blue-500 transition-colors" size={20} />
@@ -504,7 +504,7 @@ const ColdVisit = () => {
                         ) : (
                             <ul className="divide-y divide-gray-100">
                                 {clientMatches.map((client) => (
-                                    <li key={client.id} className="p-5 flex items-center justify-between gap-4">
+                                    <li key={client.id} className="p-4 sm:p-5 flex items-center justify-between gap-3 sm:gap-4">
                                         <div className="min-w-0">
                                             <p className="font-black text-gray-900 truncate">{client.name}</p>
                                             <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1 text-xs font-bold text-gray-400">
@@ -552,7 +552,7 @@ const ColdVisit = () => {
 
             {showColdVisitForm && (
                 <div className="max-w-xl mx-auto">
-                    <form onSubmit={handleStartColdVisit} className="premium-card p-8 space-y-6">
+                    <form onSubmit={handleStartColdVisit} className="premium-card p-5 sm:p-8 space-y-5 sm:space-y-6">
 
                         {/* Clinic Name */}
                         <div className="space-y-2">
@@ -624,7 +624,7 @@ const ColdVisit = () => {
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                     <div>
                         <p className="text-[11px] font-black uppercase tracking-[0.28em] text-blue-500">Pendientes</p>
-                        <h2 className="text-2xl font-black text-gray-900 mt-1">Listado de visitas en frío</h2>
+                        <h2 className="text-xl sm:text-2xl font-black text-gray-900 mt-1">Listado de visitas en frío</h2>
                         <p className="text-sm text-gray-500 font-medium mt-1">
                             {isSellerSelfView ? 'Tus visitas en frío aún no convertidas.' : 'Visitas en frío pendientes por convertir del equipo.'}
                         </p>
@@ -639,7 +639,7 @@ const ColdVisit = () => {
                     </button>
                 </div>
 
-                <div className="premium-card p-6">
+                <div className="premium-card p-4 sm:p-6">
                     {pendingLoading ? (
                         <div className="space-y-3">
                             {Array.from({ length: 4 }).map((_, index) => (
@@ -656,8 +656,8 @@ const ColdVisit = () => {
                     ) : (
                         <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                             {pendingVisits.map((visit) => (
-                                <div key={visit.id} className="rounded-[2rem] border border-gray-100 bg-white p-5 shadow-sm">
-                                    <div className="flex items-start justify-between gap-4">
+                                <div key={visit.id} className="rounded-3xl sm:rounded-[2rem] border border-gray-100 bg-white p-4 sm:p-5 shadow-sm">
+                                    <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 sm:gap-4">
                                         <div className="min-w-0">
                                             <div className="flex flex-wrap items-center gap-2 mb-2">
                                                 <span className="px-3 py-1 rounded-full bg-amber-100 text-amber-700 text-[10px] font-black uppercase tracking-widest">
@@ -673,7 +673,7 @@ const ColdVisit = () => {
                                             </p>
                                         </div>
                                         {!isSellerSelfView && (
-                                            <div className="shrink-0 text-right">
+                                            <div className="shrink-0 sm:text-right">
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Vendedor</p>
                                                 <div className="mt-2 inline-flex items-center gap-2 rounded-xl bg-indigo-50 px-3 py-2 text-xs font-black text-indigo-700">
                                                     <Users size={14} />

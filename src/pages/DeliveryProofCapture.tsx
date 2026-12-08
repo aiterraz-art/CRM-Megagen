@@ -329,7 +329,7 @@ const DeliveryProofCapture = () => {
     }
 
     return (
-        <div translate="no" className="notranslate min-h-[calc(100vh-120px)] bg-slate-50 p-4 sm:p-6">
+        <div translate="no" className="notranslate min-h-[calc(100vh-120px)] bg-slate-50 p-0 sm:p-6">
             <div className="mx-auto max-w-2xl">
                 <button
                     type="button"
@@ -341,13 +341,13 @@ const DeliveryProofCapture = () => {
                 </button>
 
                 <div className="overflow-hidden rounded-3xl bg-white shadow-xl">
-                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-6 text-white">
+                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-5 sm:p-6 text-white">
                         <h1 className="text-xl font-black">Prueba de Entrega</h1>
-                        <p className="mt-1 text-sm text-white/80">{order?.client?.name || 'Cliente'}</p>
-                        <p className="mt-2 text-xs font-semibold text-white/70">Pedido #{order?.folio || '-'}</p>
+                        <p className="mt-1 text-sm text-white/80 break-words">{order?.client?.name || 'Cliente'}</p>
+                        <p className="mt-2 text-xs font-semibold text-white/70 break-all">Pedido #{order?.folio || '-'}</p>
                     </div>
 
-                    <div className="space-y-4 p-6">
+                    <div className="space-y-4 p-4 sm:p-6">
                         {error && (
                             <div className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
                                 {error}
@@ -362,7 +362,7 @@ const DeliveryProofCapture = () => {
 
                         <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
                             <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Dirección</p>
-                            <p className="mt-1 text-sm font-bold text-gray-700">{order?.client?.address || 'Sin dirección'}</p>
+                            <p className="mt-1 text-sm font-bold text-gray-700 break-words">{order?.client?.address || 'Sin dirección'}</p>
                             {order?.client?.office && (
                                 <p className="mt-1 text-xs font-semibold text-indigo-600">Oficina: {order.client.office}</p>
                             )}
@@ -404,7 +404,7 @@ const DeliveryProofCapture = () => {
                         />
 
                         <div className="overflow-hidden rounded-3xl border-2 border-dashed border-gray-200 bg-gray-50">
-                            <div className={`relative h-72 w-full ${photoPreview ? 'bg-black/5' : ''}`}>
+                            <div className={`relative h-64 sm:h-72 w-full ${photoPreview ? 'bg-black/5' : ''}`}>
                                 <img
                                     src={photoPreview || ''}
                                     alt="Preview entrega"

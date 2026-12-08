@@ -277,18 +277,18 @@ const LeadMessages = () => {
         <>
             <div className="space-y-6 max-w-7xl mx-auto">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-3xl font-black text-gray-900 flex items-center"><MessageSquare className="mr-3 text-indigo-600" />Mensajes Predefinidos</h1>
+                <div className="min-w-0">
+                    <h1 className="text-2xl sm:text-3xl font-black text-gray-900 flex items-center"><MessageSquare className="mr-3 shrink-0 text-indigo-600" />Mensajes Predefinidos</h1>
                     <p className="text-gray-500 font-medium">Plantillas para Email y WhatsApp con catálogos y ofertas.</p>
                 </div>
-                <button onClick={handleNewTemplate} className="px-4 py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm inline-flex items-center">
+                <button onClick={handleNewTemplate} className="px-4 py-3 rounded-2xl bg-indigo-600 text-white font-black text-sm inline-flex items-center justify-center w-full md:w-auto">
                     <Plus size={16} className="mr-2" /> Nueva plantilla
                 </button>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex gap-2 overflow-x-auto no-scrollbar">
                 {(['all', 'email', 'whatsapp', 'both'] as const).map((filter) => (
-                    <button key={filter} onClick={() => setActiveFilter(filter)} className={`px-3 py-2 rounded-xl text-xs font-black uppercase ${activeFilter === filter ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>
+                    <button key={filter} onClick={() => setActiveFilter(filter)} className={`shrink-0 whitespace-nowrap px-3 py-2 rounded-xl text-xs font-black uppercase ${activeFilter === filter ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>
                         {filter}
                     </button>
                 ))}
@@ -306,7 +306,7 @@ const LeadMessages = () => {
                             onClick={() => handleSelectTemplate(template)}
                             className={`w-full text-left premium-card p-4 border ${selectedTemplateId === template.id ? 'border-indigo-400' : 'border-transparent'}`}
                         >
-                            <p className="font-black text-gray-900">{template.name}</p>
+                            <p className="font-black text-gray-900 break-words">{template.name}</p>
                             <p className="text-xs font-bold text-gray-500 uppercase">{template.channel}</p>
                             <p className="text-[10px] text-gray-400 font-bold">{template.is_active ? 'Activa' : 'Inactiva'}</p>
                         </button>
@@ -434,7 +434,7 @@ const LeadMessages = () => {
                             {(selectedTemplateId ? (attachmentsByTemplate[selectedTemplateId] || []) : []).map((attachment) => (
                                 <div key={attachment.id} className="flex items-center justify-between p-2 rounded-xl border border-gray-100 bg-gray-50">
                                     <div className="flex items-center min-w-0">
-                                        <FileText size={14} className="mr-2 text-indigo-500" />
+                                        <FileText size={14} className="mr-2 shrink-0 text-indigo-500" />
                                         <span className="text-xs font-bold text-gray-700 truncate">{attachment.file_name}</span>
                                     </div>
                                     <div className="flex items-center gap-2 ml-2">
@@ -480,8 +480,8 @@ const LeadMessages = () => {
             </div>
             </div>
             {previewFile && (
-                <div className="fixed inset-0 z-[1200] bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
-                    <div className="bg-white rounded-3xl shadow-2xl w-full max-w-5xl h-[85vh] flex flex-col overflow-hidden">
+                <div className="fixed inset-0 z-[1200] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+                    <div className="bg-white rounded-t-[2rem] sm:rounded-3xl shadow-2xl w-full max-w-5xl h-[92dvh] sm:h-[85vh] flex flex-col overflow-hidden pb-[env(safe-area-inset-bottom)] sm:pb-0">
                         <div className="px-5 py-4 border-b border-gray-100 flex items-center justify-between">
                             <p className="font-black text-gray-900 truncate pr-4">{previewFile.name}</p>
                             <button

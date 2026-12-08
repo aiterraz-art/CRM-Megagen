@@ -52,12 +52,12 @@ const PaymentProofPreviewModal = ({
     const showUnsupported = Boolean(blobUrl) && !showPdf && !showImage;
 
     const modalContent = (
-        <div className="fixed inset-0 z-[260] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
-            <div className="w-full max-w-5xl max-h-[92vh] rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-[260] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3 md:p-6">
+            <div className="w-full max-w-5xl max-h-[92dvh] sm:max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
                 <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6 md:py-5 border-b border-gray-100">
                     <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">{title}</p>
-                        <h3 className="text-xl md:text-2xl font-black text-gray-900 mt-1">Pedido #{orderFolio ?? '-'}</h3>
+                        <h3 className="text-xl md:text-2xl font-black text-gray-900 mt-1 break-all">Pedido #{orderFolio ?? '-'}</h3>
                         <p className="text-sm font-medium text-gray-500 mt-1 truncate">{clientName}</p>
                         {fileName && <p className="text-xs font-bold text-gray-400 mt-2 truncate">{fileName}</p>}
                     </div>
@@ -66,7 +66,7 @@ const PaymentProofPreviewModal = ({
                     </button>
                 </div>
 
-                <div className="flex-1 min-h-0 bg-gray-50 p-4 md:p-6 overflow-auto">
+                <div className="flex-1 min-h-0 bg-gray-50 p-4 md:p-6 overflow-auto overscroll-contain">
                     {loading ? (
                         <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-gray-500">
                             <Loader2 size={34} className="animate-spin text-indigo-600 mb-4" />
@@ -88,11 +88,11 @@ const PaymentProofPreviewModal = ({
                             </div>
                         </div>
                     ) : showPdf && blobUrl ? (
-                        <div className="h-full min-h-[65vh] rounded-[1.5rem] border border-gray-200 bg-white overflow-hidden shadow-sm">
+                        <div className="h-full min-h-[55dvh] sm:min-h-[65vh] rounded-[1.5rem] border border-gray-200 bg-white overflow-hidden shadow-sm">
                             <iframe
                                 src={blobUrl}
                                 title={`Comprobante pedido ${orderFolio ?? ''}`}
-                                className="w-full h-[65vh] md:h-[72vh]"
+                                className="w-full h-[55dvh] sm:h-[65vh] md:h-[72vh]"
                             />
                         </div>
                     ) : showImage && blobUrl ? (
@@ -100,7 +100,7 @@ const PaymentProofPreviewModal = ({
                             <img
                                 src={blobUrl}
                                 alt={`Comprobante pedido ${orderFolio ?? ''}`}
-                                className="max-h-[72vh] w-auto max-w-full object-contain rounded-xl"
+                                className="max-h-[60dvh] sm:max-h-[72vh] w-auto max-w-full object-contain rounded-xl"
                             />
                         </div>
                     ) : showUnsupported ? (
@@ -124,17 +124,17 @@ const PaymentProofPreviewModal = ({
                     )}
                 </div>
 
-                <div className="flex items-center justify-end gap-3 px-5 py-4 md:px-6 border-t border-gray-100 bg-white">
+                <div className="flex items-center justify-end gap-3 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 md:px-6 border-t border-gray-100 bg-white">
                     <button
                         onClick={onClose}
-                        className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-black text-gray-600 hover:bg-gray-50 transition-colors"
+                        className="flex-1 sm:flex-none rounded-xl border border-gray-200 px-4 py-3 text-sm font-black text-gray-600 hover:bg-gray-50 transition-colors"
                     >
                         Cerrar
                     </button>
                     <button
                         onClick={onDownload}
                         disabled={!canDownload}
-                        className="inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="flex-1 sm:flex-none inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-3 text-sm font-black text-white hover:bg-indigo-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     >
                         <Download size={16} className="mr-2" />
                         Descargar

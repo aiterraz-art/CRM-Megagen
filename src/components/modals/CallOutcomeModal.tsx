@@ -87,14 +87,14 @@ const CallOutcomeModal = ({ client, isOpen, onClose, onSaved }: CallOutcomeModal
     ];
 
     return (
-        <div className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-4">
-            <div className="bg-white w-full max-w-md rounded-3xl p-6 shadow-2xl animate-in slide-in-from-bottom duration-300">
-                <div className="flex justify-between items-center mb-6">
-                    <div>
+        <div className="fixed inset-0 z-[110] bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-4">
+            <div className="bg-white w-full sm:max-w-md rounded-t-[2rem] sm:rounded-3xl p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6 max-h-[92dvh] overflow-y-auto overscroll-contain shadow-2xl animate-in slide-in-from-bottom duration-300">
+                <div className="flex justify-between items-center gap-3 mb-5 sm:mb-6">
+                    <div className="min-w-0">
                         <h3 className="text-xl font-black text-gray-900">Resultado de la Llamada</h3>
-                        <p className="text-sm text-gray-500">Cliente: {client.name}</p>
+                        <p className="text-sm text-gray-500 break-words">Cliente: {client.name}</p>
                     </div>
-                    <button onClick={handleClose} className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors">
+                    <button onClick={handleClose} className="shrink-0 p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition-colors">
                         <X size={20} />
                     </button>
                 </div>
@@ -118,7 +118,7 @@ const CallOutcomeModal = ({ client, isOpen, onClose, onSaved }: CallOutcomeModal
                 <div className="mb-6">
                     <label className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2 block">Notas (Opcional)</label>
                     <textarea
-                        className="w-full p-3 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 text-sm font-medium"
+                        className="w-full p-3 bg-gray-50 rounded-xl border-none focus:ring-2 focus:ring-indigo-500 text-base sm:text-sm font-medium"
                         rows={3}
                         placeholder="Detalles de la conversación..."
                         value={notes}

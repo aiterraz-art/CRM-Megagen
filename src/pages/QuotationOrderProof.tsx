@@ -711,7 +711,7 @@ const QuotationOrderProof = () => {
     }
 
     return (
-        <div className="min-h-[calc(100vh-120px)] bg-slate-50 p-4 sm:p-6">
+        <div className="min-h-[calc(100vh-120px)] bg-slate-50 p-0 sm:p-6">
             <div className="mx-auto max-w-2xl">
                 <button
                     type="button"
@@ -723,13 +723,13 @@ const QuotationOrderProof = () => {
                 </button>
 
                 <div className="overflow-hidden rounded-3xl bg-white shadow-xl">
-                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-6 text-white">
+                    <div className="bg-gradient-to-br from-emerald-600 to-teal-700 p-5 sm:p-6 text-white">
                         <h1 className="text-xl font-black">Comprobante de Pago</h1>
-                        <p className="mt-1 text-sm text-white/80">{quotation?.client_name || 'Cliente'}</p>
+                        <p className="mt-1 text-sm text-white/80 break-words">{quotation?.client_name || 'Cliente'}</p>
                         <p className="mt-2 text-xs font-semibold text-white/70">Cotizacion #{quotation?.folio || '-'}</p>
                     </div>
 
-                    <div className="space-y-4 p-6">
+                    <div className="space-y-4 p-5 sm:p-6">
                         <div className="rounded-2xl border border-amber-100 bg-amber-50 p-4 text-sm font-medium text-amber-900">
                             Este cliente no tiene credito. Adjunta el comprobante de pago para generar el pedido y enviarlo a facturacion.
                         </div>
@@ -794,7 +794,7 @@ const QuotationOrderProof = () => {
 
                         {paymentProofFile && (
                             <div className="rounded-2xl border border-gray-100 bg-white px-4 py-3">
-                                <p className="text-sm font-bold text-gray-800">{paymentProofFile.name}</p>
+                                <p className="text-sm font-bold text-gray-800 break-all">{paymentProofFile.name}</p>
                                 <p className="mt-1 text-xs text-gray-500">{(paymentProofFile.size / 1024 / 1024).toFixed(2)} MB</p>
                             </div>
                         )}
@@ -820,7 +820,7 @@ const QuotationOrderProof = () => {
                             </div>
                         )}
 
-                        <div className="flex gap-3 pt-2">
+                        <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row">
                             <button
                                 type="button"
                                 onClick={() => {

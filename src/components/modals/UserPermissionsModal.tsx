@@ -102,12 +102,12 @@ const UserPermissionsModal = ({ user, isOpen, onClose }: Props) => {
     };
 
     return (
-        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white w-full max-w-3xl rounded-[2.5rem] p-8 shadow-2xl flex flex-col max-h-[90vh]">
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white w-full max-w-3xl rounded-t-[2rem] sm:rounded-[2.5rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh]">
                 <div className="flex items-start justify-between mb-6">
                     <div>
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Permisos individuales</p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1">{user.full_name || user.email}</h3>
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-1 break-words">{user.full_name || user.email}</h3>
                         <p className="text-xs font-bold text-gray-400 mt-1">
                             Rol <span className="uppercase text-indigo-600">{role || 'sin rol'}</span>
                             {' · '}
@@ -173,7 +173,7 @@ const UserPermissionsModal = ({ user, isOpen, onClose }: Props) => {
                                                 Su rol: {fromRole ? 'lo tiene' : 'no lo tiene'}
                                             </p>
                                         </div>
-                                        <div className="flex shrink-0 bg-gray-100 p-1 rounded-xl">
+                                        <div className="flex shrink-0 self-start sm:self-auto bg-gray-100 p-1 rounded-xl">
                                             {CHOICES.map((option) => {
                                                 const active = choice === option.value;
                                                 const activeClass = option.value === 'grant'

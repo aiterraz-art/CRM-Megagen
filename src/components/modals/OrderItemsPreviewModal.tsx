@@ -76,12 +76,12 @@ const OrderItemsPreviewModal = ({
     };
 
     const modalContent = (
-        <div className="fixed inset-0 z-[260] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
-            <div className="w-full max-w-5xl max-h-[92vh] rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-[260] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3 md:p-6">
+            <div className="w-full max-w-5xl max-h-[92dvh] sm:max-h-[92vh] rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
                 <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6 md:py-5 border-b border-gray-100">
                     <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Detalle del pedido</p>
-                        <h3 className="text-xl md:text-2xl font-black text-gray-900 mt-1">Pedido #{orderFolio ?? '-'}</h3>
+                        <h3 className="text-lg sm:text-xl md:text-2xl font-black text-gray-900 mt-1">Pedido #{orderFolio ?? '-'}</h3>
                         <p className="text-sm font-medium text-gray-500 mt-1 truncate">{clientName}</p>
                     </div>
                     <div className="flex items-center gap-3 shrink-0">
@@ -106,7 +106,7 @@ const OrderItemsPreviewModal = ({
                     </div>
                 ) : null}
 
-                <div className="flex-1 min-h-0 bg-gray-50 p-4 md:p-6 overflow-auto">
+                <div className="flex-1 min-h-0 bg-gray-50 p-4 md:p-6 overflow-auto overscroll-contain">
                     {loading ? (
                         <div className="h-full min-h-[320px] flex flex-col items-center justify-center text-gray-500">
                             <Loader2 size={34} className="animate-spin text-indigo-600 mb-4" />
@@ -176,7 +176,7 @@ const OrderItemsPreviewModal = ({
                                             >
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 md:hidden">Producto</p>
                                                 <div className="flex items-center justify-between gap-3">
-                                                    <span className="text-sm font-bold text-gray-900">{productText}</span>
+                                                    <span className="text-sm font-bold text-gray-900 min-w-0 break-words">{productText}</span>
                                                     <Copy size={14} className="text-gray-300 group-hover:text-indigo-500 shrink-0" />
                                                 </div>
                                             </button>
@@ -212,10 +212,10 @@ const OrderItemsPreviewModal = ({
                     )}
                 </div>
 
-                <div className="flex items-center justify-end gap-3 px-5 py-4 md:px-6 border-t border-gray-100 bg-white">
+                <div className="flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-3 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:py-4 md:px-6 border-t border-gray-100 bg-white">
                     <button
                         onClick={onClose}
-                        className="rounded-xl border border-gray-200 px-4 py-3 text-sm font-black text-gray-600 hover:bg-gray-50 transition-colors"
+                        className="w-full sm:w-auto rounded-xl border border-gray-200 px-4 py-3 text-sm font-black text-gray-600 hover:bg-gray-50 transition-colors"
                     >
                         Cerrar
                     </button>

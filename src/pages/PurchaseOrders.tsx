@@ -865,6 +865,66 @@ const PurchaseOrders: React.FC = () => {
         }
     };
 
+    const renderPurchaseOrderStatusBadge = (order: PurchaseOrderView) => (
+        <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${statusStyleMap[order.status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+            {statusLabelMap[order.status] || order.status}
+        </span>
+    );
+
+    const renderPurchaseOrderEmailBadge = (order: PurchaseOrderView) => (
+        <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${emailStatusStyleMap[order.email_status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+            {emailStatusLabelMap[order.email_status] || order.email_status}
+        </span>
+    );
+
+    // Acciones compartidas entre la tabla (desktop) y las tarjetas (móvil).
+    const renderPurchaseOrderActions = (order: PurchaseOrderView, variant: 'table' | 'card') => {
+        const isCard = variant === 'card';
+        const sizeClass = isCard ? 'flex flex-1 items-center justify-center min-h-[40px]' : '';
+        return (
+            <div className={isCard ? 'flex items-center gap-2' : 'flex items-center justify-end gap-2'}>
+                <button
+                    type="button"
+                    onClick={() => setSelectedPurchaseOrder(order)}
+                    className={`rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 ${sizeClass}`}
+                    title="Ver detalle"
+                >
+                    <Eye size={16} />
+                </button>
+                <button
+                    type="button"
+                    onClick={() => void handleOpenPurchaseOrderPdf(order)}
+                    className={`rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 ${sizeClass}`}
+                    title="Ver PDF"
+                >
+                    <Package size={16} />
+                </button>
+                {canManage && (
+                    <>
+                        <button
+                            type="button"
+                            onClick={() => void handleResendPurchaseOrder(order)}
+                            disabled={resendingOrderId === order.id || order.status === 'cancelled'}
+                            className={`rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50 ${sizeClass}`}
+                            title="Reenviar"
+                        >
+                            <Mail size={16} className={resendingOrderId === order.id ? 'animate-pulse' : ''} />
+                        </button>
+                        <button
+                            type="button"
+                            onClick={() => void handleCancelPurchaseOrder(order)}
+                            disabled={order.status === 'cancelled'}
+                            className={`rounded-xl border border-amber-200 p-2 text-amber-600 transition hover:bg-amber-50 disabled:opacity-40 ${sizeClass}`}
+                            title="Cancelar"
+                        >
+                            <AlertTriangle size={16} />
+                        </button>
+                    </>
+                )}
+            </div>
+        );
+    };
+
     if (loading) {
         return (
             <div className="min-h-[60vh] flex items-center justify-center">
@@ -874,12 +934,12 @@ const PurchaseOrders: React.FC = () => {
     }
 
     return (
-        <div className="space-y-8 pb-12">
-            <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-                <div>
+        <div className="space-y-6 sm:space-y-8 pb-12">
+            <div className="flex flex-col gap-4 sm:gap-6 xl:flex-row xl:items-end xl:justify-between">
+                <div className="min-w-0">
                     <p className="text-[11px] font-black uppercase tracking-[0.35em] text-slate-400">Abastecimiento</p>
-                    <h1 className="mt-2 text-4xl font-black tracking-tight text-slate-900">{pageTitle}</h1>
-                    <p className="mt-2 text-lg font-medium text-slate-500">
+                    <h1 className="mt-2 text-2xl sm:text-4xl font-black tracking-tight text-slate-900">{pageTitle}</h1>
+                    <p className="mt-2 text-base sm:text-lg font-medium text-slate-500">
                         {pageDescription}
                     </p>
                 </div>
@@ -916,26 +976,26 @@ const PurchaseOrders: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-                <div className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm">
-                    <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Total OCs</p>
-                    <p className="mt-3 text-5xl font-black tracking-tight text-slate-900">{orderMetrics.total}</p>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+                <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
+                    <p className="text-[11px] font-black uppercase tracking-wider sm:tracking-[0.25em] text-slate-400">Total OCs</p>
+                    <p className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-slate-900">{orderMetrics.total}</p>
                 </div>
-                <div className="rounded-[2rem] border border-emerald-100 bg-white p-6 shadow-sm">
-                    <p className="text-[11px] font-black uppercase tracking-[0.25em] text-emerald-500">Enviadas</p>
-                    <p className="mt-3 text-5xl font-black tracking-tight text-emerald-600">{orderMetrics.sent}</p>
+                <div className="rounded-3xl sm:rounded-[2rem] border border-emerald-100 bg-white p-4 sm:p-6 shadow-sm">
+                    <p className="text-[11px] font-black uppercase tracking-wider sm:tracking-[0.25em] text-emerald-500">Enviadas</p>
+                    <p className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-emerald-600">{orderMetrics.sent}</p>
                 </div>
-                <div className="rounded-[2rem] border border-rose-100 bg-white p-6 shadow-sm">
-                    <p className="text-[11px] font-black uppercase tracking-[0.25em] text-rose-500">Fallidas</p>
-                    <p className="mt-3 text-5xl font-black tracking-tight text-rose-600">{orderMetrics.failed}</p>
+                <div className="rounded-3xl sm:rounded-[2rem] border border-rose-100 bg-white p-4 sm:p-6 shadow-sm">
+                    <p className="text-[11px] font-black uppercase tracking-wider sm:tracking-[0.25em] text-rose-500">Fallidas</p>
+                    <p className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-rose-600">{orderMetrics.failed}</p>
                 </div>
-                <div className="rounded-[2rem] border border-indigo-100 bg-white p-6 shadow-sm">
-                    <p className="text-[11px] font-black uppercase tracking-[0.25em] text-indigo-500">Proveedores Activos</p>
-                    <p className="mt-3 text-5xl font-black tracking-tight text-indigo-600">{supplierMetrics.active}</p>
+                <div className="rounded-3xl sm:rounded-[2rem] border border-indigo-100 bg-white p-4 sm:p-6 shadow-sm">
+                    <p className="text-[11px] font-black uppercase tracking-wider sm:tracking-[0.25em] text-indigo-500">Proveedores Activos</p>
+                    <p className="mt-3 text-3xl sm:text-5xl font-black tracking-tight text-indigo-600">{supplierMetrics.active}</p>
                 </div>
             </div>
 
-            <div className="rounded-[2.5rem] border border-slate-100 bg-white p-4 shadow-xl shadow-slate-100/60">
+            <div className="rounded-3xl sm:rounded-[2.5rem] border border-slate-100 bg-white p-3 sm:p-4 shadow-xl shadow-slate-100/60">
                 <div className="flex flex-wrap items-center gap-3 rounded-[1.6rem] bg-slate-50 p-2">
                     <button
                         type="button"
@@ -943,7 +1003,7 @@ const PurchaseOrders: React.FC = () => {
                             setActiveTab('orders');
                             navigate('/purchase-orders');
                         }}
-                        className={`rounded-[1.2rem] px-5 py-3 text-sm font-black transition ${activeTab === 'orders' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:text-slate-800'}`}
+                        className={`flex-1 sm:flex-none rounded-[1.2rem] px-5 py-3 text-sm font-black transition ${activeTab === 'orders' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                         Órdenes
                     </button>
@@ -953,16 +1013,16 @@ const PurchaseOrders: React.FC = () => {
                             setActiveTab('suppliers');
                             navigate('/suppliers');
                         }}
-                        className={`rounded-[1.2rem] px-5 py-3 text-sm font-black transition ${activeTab === 'suppliers' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:text-slate-800'}`}
+                        className={`flex-1 sm:flex-none rounded-[1.2rem] px-5 py-3 text-sm font-black transition ${activeTab === 'suppliers' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                         Proveedores
                     </button>
                 </div>
 
                 {activeTab === 'orders' ? (
-                    <div className="mt-6 space-y-6">
+                    <div className="mt-4 sm:mt-6 space-y-4 sm:space-y-6">
                         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(360px,1fr)]">
-                            <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-6">
+                            <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-slate-50/70 p-4 sm:p-6">
                                 <div className="grid gap-4 lg:grid-cols-4">
                                     <div className="lg:col-span-2">
                                         <label className="mb-2 block text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">
@@ -974,7 +1034,7 @@ const PurchaseOrders: React.FC = () => {
                                                 value={orderSearch}
                                                 onChange={(event) => setOrderSearch(event.target.value)}
                                                 placeholder="Folio, proveedor, correo, SKU o producto..."
-                                                className="w-full bg-transparent text-sm font-medium text-slate-700 outline-none"
+                                                className="w-full bg-transparent text-base sm:text-sm font-medium text-slate-700 outline-none"
                                             />
                                         </div>
                                     </div>
@@ -985,7 +1045,7 @@ const PurchaseOrders: React.FC = () => {
                                         <select
                                             value={orderStatusFilter}
                                             onChange={(event) => setOrderStatusFilter(event.target.value as 'all' | PurchaseOrderStatus)}
-                                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                         >
                                             <option value="all">Todos</option>
                                             <option value="draft">Borrador</option>
@@ -1001,7 +1061,7 @@ const PurchaseOrders: React.FC = () => {
                                         <select
                                             value={orderCurrencyFilter}
                                             onChange={(event) => setOrderCurrencyFilter(event.target.value as 'all' | PurchaseOrderCurrency)}
-                                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                         >
                                             <option value="all">Todas</option>
                                             <option value="CLP">CLP</option>
@@ -1015,7 +1075,7 @@ const PurchaseOrders: React.FC = () => {
                                         <select
                                             value={orderSupplierFilter}
                                             onChange={(event) => setOrderSupplierFilter(event.target.value)}
-                                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                            className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                         >
                                             <option value="all">Todos los proveedores</option>
                                             {suppliers.map((supplier) => (
@@ -1026,7 +1086,7 @@ const PurchaseOrders: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm">
+                            <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
                                 <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Resumen Filtrado</p>
                                 <div className="mt-5 space-y-4">
                                     <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
@@ -1046,8 +1106,43 @@ const PurchaseOrders: React.FC = () => {
                             </div>
                         </div>
 
-                        <div className="overflow-hidden rounded-[2rem] border border-slate-100">
-                            <div className="overflow-x-auto">
+                        <div className="overflow-hidden rounded-3xl sm:rounded-[2rem] border border-slate-100">
+                            {/* Vista móvil: tarjetas */}
+                            <div className="md:hidden divide-y divide-slate-100 bg-white">
+                                {filteredPurchaseOrders.length === 0 ? (
+                                    <div className="mx-auto flex max-w-md flex-col items-center gap-3 px-4 py-12 text-center">
+                                        <div className="rounded-full bg-slate-100 p-4 text-slate-400">
+                                            <ShoppingBag size={28} />
+                                        </div>
+                                        <p className="text-lg font-black text-slate-900">No hay órdenes de compra para este filtro.</p>
+                                        <p className="text-sm font-medium text-slate-500">Ajusta la búsqueda o crea la primera OC desde logística.</p>
+                                    </div>
+                                ) : (
+                                    filteredPurchaseOrders.map((order) => (
+                                        <div key={order.id} className="space-y-3 p-4">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <p className="font-black text-slate-900">{formatFolio(order.folio)} <span className="text-xs font-bold text-slate-400">{order.currency}</span></p>
+                                                    <p className="mt-1 font-bold text-slate-900 break-words">{order.supplier_name_snapshot}</p>
+                                                    <p className="text-xs font-medium text-slate-500 lowercase break-all">{order.supplier_email_snapshot}</p>
+                                                </div>
+                                                <p className="shrink-0 text-right text-sm font-black text-slate-900">
+                                                    {formatCurrency(Number(order.total_amount || 0), order.currency as 'CLP' | 'USD')}
+                                                </p>
+                                            </div>
+                                            <div className="flex flex-wrap items-center gap-2">
+                                                {renderPurchaseOrderStatusBadge(order)}
+                                                {renderPurchaseOrderEmailBadge(order)}
+                                            </div>
+                                            <p className="text-xs font-medium text-slate-500">
+                                                {formatDate(order.issued_at)} · {getUserLabel(order.createdByProfile)}
+                                            </p>
+                                            {renderPurchaseOrderActions(order, 'card')}
+                                        </div>
+                                    ))
+                                )}
+                            </div>
+                            <div className="hidden md:block overflow-x-auto">
                                 <table className="min-w-full divide-y divide-slate-100">
                                     <thead className="bg-slate-50">
                                         <tr>
@@ -1092,59 +1187,16 @@ const PurchaseOrders: React.FC = () => {
                                                     <td className="px-6 py-5 text-sm font-medium text-slate-600">{formatDate(order.issued_at)}</td>
                                                     <td className="px-6 py-5 text-sm font-medium text-slate-600">{getUserLabel(order.createdByProfile)}</td>
                                                     <td className="px-6 py-5">
-                                                        <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${statusStyleMap[order.status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                                                            {statusLabelMap[order.status] || order.status}
-                                                        </span>
+                                                        {renderPurchaseOrderStatusBadge(order)}
                                                     </td>
                                                     <td className="px-6 py-5">
-                                                        <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${emailStatusStyleMap[order.email_status] || 'bg-slate-100 text-slate-700 border-slate-200'}`}>
-                                                            {emailStatusLabelMap[order.email_status] || order.email_status}
-                                                        </span>
+                                                        {renderPurchaseOrderEmailBadge(order)}
                                                     </td>
                                                     <td className="px-6 py-5 text-right text-sm font-black text-slate-900">
                                                         {formatCurrency(Number(order.total_amount || 0), order.currency as 'CLP' | 'USD')}
                                                     </td>
                                                     <td className="px-6 py-5">
-                                                        <div className="flex items-center justify-end gap-2">
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => setSelectedPurchaseOrder(order)}
-                                                                className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
-                                                                title="Ver detalle"
-                                                            >
-                                                                <Eye size={16} />
-                                                            </button>
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => void handleOpenPurchaseOrderPdf(order)}
-                                                                className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
-                                                                title="Ver PDF"
-                                                            >
-                                                                <Package size={16} />
-                                                            </button>
-                                                            {canManage && (
-                                                                <>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => void handleResendPurchaseOrder(order)}
-                                                                        disabled={resendingOrderId === order.id || order.status === 'cancelled'}
-                                                                        className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800 disabled:opacity-50"
-                                                                        title="Reenviar"
-                                                                    >
-                                                                        <Mail size={16} className={resendingOrderId === order.id ? 'animate-pulse' : ''} />
-                                                                    </button>
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => void handleCancelPurchaseOrder(order)}
-                                                                        disabled={order.status === 'cancelled'}
-                                                                        className="rounded-xl border border-amber-200 p-2 text-amber-600 transition hover:bg-amber-50 disabled:opacity-40"
-                                                                        title="Cancelar"
-                                                                    >
-                                                                        <AlertTriangle size={16} />
-                                                                    </button>
-                                                                </>
-                                                            )}
-                                                        </div>
+                                                        {renderPurchaseOrderActions(order, 'table')}
                                                     </td>
                                                 </tr>
                                             ))
@@ -1155,9 +1207,9 @@ const PurchaseOrders: React.FC = () => {
                         </div>
                     </div>
                 ) : (
-                    <div className="mt-6 space-y-6">
+                    <div className="mt-4 sm:mt-6 space-y-4 sm:space-y-6">
                         <div className="grid gap-4 xl:grid-cols-[minmax(0,1.8fr)_minmax(360px,1fr)]">
-                            <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-6">
+                            <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-slate-50/70 p-4 sm:p-6">
                                 <label className="mb-2 block text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">
                                     Buscar proveedor
                                 </label>
@@ -1167,11 +1219,11 @@ const PurchaseOrders: React.FC = () => {
                                         value={supplierSearch}
                                         onChange={(event) => setSupplierSearch(event.target.value)}
                                         placeholder="Nombre, correo, contacto, ciudad, RUT..."
-                                        className="w-full bg-transparent text-sm font-medium text-slate-700 outline-none"
+                                        className="w-full bg-transparent text-base sm:text-sm font-medium text-slate-700 outline-none"
                                     />
                                 </div>
                             </div>
-                            <div className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm">
+                            <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
                                 <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Resumen Proveedores</p>
                                 <div className="mt-5 space-y-4">
                                     <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
@@ -1188,18 +1240,18 @@ const PurchaseOrders: React.FC = () => {
 
                         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
                             {filteredSuppliers.map((supplier) => (
-                                <div key={supplier.id} className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm">
+                                <div key={supplier.id} className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
                                     <div className="flex items-start justify-between gap-4">
-                                        <div>
-                                            <p className="text-lg font-black text-slate-900">{supplier.name}</p>
-                                            <p className="mt-1 text-sm font-medium lowercase text-slate-500">{supplier.email}</p>
+                                        <div className="min-w-0">
+                                            <p className="text-lg font-black text-slate-900 break-words">{supplier.name}</p>
+                                            <p className="mt-1 text-sm font-medium lowercase text-slate-500 break-all">{supplier.email}</p>
                                         </div>
-                                        <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${supplier.status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
+                                        <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${supplier.status === 'active' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-slate-100 text-slate-700 border-slate-200'}`}>
                                             {supplier.status === 'active' ? 'Activo' : 'Inactivo'}
                                         </span>
                                     </div>
 
-                                    <div className="mt-5 space-y-2 text-sm text-slate-600">
+                                    <div className="mt-5 space-y-2 text-sm text-slate-600 break-words">
                                         <p><span className="font-black text-slate-500">Contacto:</span> {supplier.contact_name || 'Sin contacto'}</p>
                                         <p><span className="font-black text-slate-500">Teléfono:</span> {supplier.phone || 'Sin teléfono'}</p>
                                         <p><span className="font-black text-slate-500">Ubicación:</span> {[supplier.city, supplier.country].filter(Boolean).join(', ') || 'Sin ubicación'}</p>
@@ -1228,14 +1280,14 @@ const PurchaseOrders: React.FC = () => {
                                                 <button
                                                     type="button"
                                                     onClick={() => openEditSupplierModal(supplier)}
-                                                    className="rounded-xl border border-slate-200 p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
+                                                    className="rounded-xl border border-slate-200 p-2.5 sm:p-2 text-slate-500 transition hover:border-slate-300 hover:bg-slate-50 hover:text-slate-800"
                                                 >
                                                     <Pencil size={16} />
                                                 </button>
                                                 <button
                                                     type="button"
                                                     onClick={() => void handleDeleteSupplier(supplier)}
-                                                    className="rounded-xl border border-rose-200 p-2 text-rose-500 transition hover:bg-rose-50"
+                                                    className="rounded-xl border border-rose-200 p-2.5 sm:p-2 text-rose-500 transition hover:bg-rose-50"
                                                 >
                                                     <Trash2 size={16} />
                                                 </button>
@@ -1250,12 +1302,12 @@ const PurchaseOrders: React.FC = () => {
             </div>
 
             {showSupplierModal && (
-                <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm">
-                    <div className="w-full max-w-3xl rounded-[2rem] bg-white p-8 shadow-2xl">
+                <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/50 sm:p-4 backdrop-blur-sm">
+                    <div className="w-full sm:max-w-3xl rounded-t-[2rem] sm:rounded-[2rem] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain">
                         <div className="mb-6 flex items-start justify-between gap-4">
-                            <div>
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400">Proveedor</p>
-                                <h3 className="mt-2 text-3xl font-black tracking-tight text-slate-900">
+                                <h3 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-slate-900">
                                     {editingSupplierId ? 'Editar Proveedor' : 'Nuevo Proveedor'}
                                 </h3>
                             </div>
@@ -1266,30 +1318,30 @@ const PurchaseOrders: React.FC = () => {
 
                         <form onSubmit={handleSupplierSubmit} className="space-y-5">
                             <div className="grid gap-4 md:grid-cols-2">
-                                <input value={supplierForm.name} onChange={(event) => setSupplierForm((current) => ({ ...current, name: event.target.value }))} placeholder="Razón social / proveedor *" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
-                                <input value={supplierForm.email} onChange={(event) => setSupplierForm((current) => ({ ...current, email: event.target.value }))} placeholder="Correo principal *" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
-                                <input value={supplierForm.contact_name} onChange={(event) => setSupplierForm((current) => ({ ...current, contact_name: event.target.value }))} placeholder="Contacto principal" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
-                                <input value={supplierForm.phone} onChange={(event) => setSupplierForm((current) => ({ ...current, phone: event.target.value }))} placeholder="Teléfono" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
-                                <input value={supplierForm.tax_id} onChange={(event) => setSupplierForm((current) => ({ ...current, tax_id: event.target.value }))} placeholder="RUT / Tax ID" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
-                                <select value={supplierForm.preferred_currency} onChange={(event) => setSupplierForm((current) => ({ ...current, preferred_currency: event.target.value as '' | 'CLP' | 'USD' }))} className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 outline-none">
+                                <input value={supplierForm.name} onChange={(event) => setSupplierForm((current) => ({ ...current, name: event.target.value }))} placeholder="Razón social / proveedor *" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
+                                <input value={supplierForm.email} onChange={(event) => setSupplierForm((current) => ({ ...current, email: event.target.value }))} placeholder="Correo principal *" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
+                                <input value={supplierForm.contact_name} onChange={(event) => setSupplierForm((current) => ({ ...current, contact_name: event.target.value }))} placeholder="Contacto principal" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
+                                <input value={supplierForm.phone} onChange={(event) => setSupplierForm((current) => ({ ...current, phone: event.target.value }))} placeholder="Teléfono" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
+                                <input value={supplierForm.tax_id} onChange={(event) => setSupplierForm((current) => ({ ...current, tax_id: event.target.value }))} placeholder="RUT / Tax ID" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
+                                <select value={supplierForm.preferred_currency} onChange={(event) => setSupplierForm((current) => ({ ...current, preferred_currency: event.target.value as '' | 'CLP' | 'USD' }))} className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none">
                                     <option value="">Moneda preferida</option>
                                     <option value="CLP">CLP</option>
                                     <option value="USD">USD</option>
                                 </select>
-                                <input value={supplierForm.country} onChange={(event) => setSupplierForm((current) => ({ ...current, country: event.target.value }))} placeholder="País" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
-                                <input value={supplierForm.city} onChange={(event) => setSupplierForm((current) => ({ ...current, city: event.target.value }))} placeholder="Ciudad" className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
+                                <input value={supplierForm.country} onChange={(event) => setSupplierForm((current) => ({ ...current, country: event.target.value }))} placeholder="País" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
+                                <input value={supplierForm.city} onChange={(event) => setSupplierForm((current) => ({ ...current, city: event.target.value }))} placeholder="Ciudad" className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
                             </div>
 
-                            <input value={supplierForm.address} onChange={(event) => setSupplierForm((current) => ({ ...current, address: event.target.value }))} placeholder="Dirección comercial" className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
+                            <input value={supplierForm.address} onChange={(event) => setSupplierForm((current) => ({ ...current, address: event.target.value }))} placeholder="Dirección comercial" className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
 
-                            <textarea value={supplierForm.notes} onChange={(event) => setSupplierForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Notas internas" rows={3} className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-sm font-medium outline-none focus:border-slate-400" />
+                            <textarea value={supplierForm.notes} onChange={(event) => setSupplierForm((current) => ({ ...current, notes: event.target.value }))} placeholder="Notas internas" rows={3} className="w-full rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-medium outline-none focus:border-slate-400" />
 
-                            <div className="flex items-center justify-between gap-4">
-                                <select value={supplierForm.status} onChange={(event) => setSupplierForm((current) => ({ ...current, status: event.target.value as 'active' | 'inactive' }))} className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 outline-none">
+                            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4">
+                                <select value={supplierForm.status} onChange={(event) => setSupplierForm((current) => ({ ...current, status: event.target.value as 'active' | 'inactive' }))} className="rounded-2xl border border-slate-200 px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none">
                                     <option value="active">Activo</option>
                                     <option value="inactive">Inactivo</option>
                                 </select>
-                                <div className="flex items-center gap-3">
+                                <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center">
                                     <button type="button" onClick={resetSupplierModal} className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-600 transition hover:bg-slate-50">Cancelar</button>
                                     <button type="submit" disabled={submitting} className="rounded-2xl bg-slate-900 px-5 py-3 text-sm font-black text-white transition hover:bg-black disabled:opacity-50">
                                         {submitting ? 'Guardando...' : editingSupplierId ? 'Actualizar Proveedor' : 'Crear Proveedor'}
@@ -1302,12 +1354,12 @@ const PurchaseOrders: React.FC = () => {
             )}
 
             {showOrderModal && (
-                <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm">
-                    <div className="mx-auto w-full max-w-6xl rounded-[2rem] bg-white p-8 shadow-2xl">
+                <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-slate-950/60 pt-4 sm:p-4 backdrop-blur-sm">
+                    <div className="mx-auto w-full max-w-6xl rounded-t-[2rem] sm:rounded-[2rem] bg-white p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl">
                         <div className="mb-6 flex items-start justify-between gap-4">
-                            <div>
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400">Orden de Compra</p>
-                                <h3 className="mt-2 text-3xl font-black tracking-tight text-slate-900">Generar y enviar OC</h3>
+                                <h3 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-slate-900">Generar y enviar OC</h3>
                                 <p className="mt-2 text-sm font-medium text-slate-500">La OC se crea, se guarda el PDF y luego se envía desde tu cuenta Google.</p>
                             </div>
                             <button onClick={resetOrderModal} className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50">
@@ -1317,13 +1369,13 @@ const PurchaseOrders: React.FC = () => {
 
                         <form onSubmit={handleCreatePurchaseOrder} className="space-y-6">
                             <div className="grid gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(320px,1fr)]">
-                                <div className="rounded-[2rem] border border-slate-100 bg-slate-50/70 p-6">
+                                <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-slate-50/70 p-4 sm:p-6">
                                     <div className="grid gap-4 md:grid-cols-2">
                                         <div className="space-y-2">
                                             <select
                                                 value={orderForm.supplierId}
                                                 onChange={(event) => setOrderForm((current) => ({ ...current, supplierId: event.target.value }))}
-                                                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                                className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                             >
                                                 <option value="">Selecciona proveedor *</option>
                                                 {activeSuppliers.map((supplier) => (
@@ -1341,7 +1393,7 @@ const PurchaseOrders: React.FC = () => {
                                         <select
                                             value={orderForm.currency}
                                             onChange={(event) => setOrderForm((current) => ({ ...current, currency: event.target.value as 'CLP' | 'USD' }))}
-                                            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                         >
                                             <option value="CLP">CLP</option>
                                             <option value="USD">USD</option>
@@ -1350,13 +1402,13 @@ const PurchaseOrders: React.FC = () => {
                                             type="date"
                                             value={orderForm.neededByDate}
                                             onChange={(event) => setOrderForm((current) => ({ ...current, neededByDate: event.target.value }))}
-                                            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 outline-none"
+                                            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-medium text-slate-700 outline-none"
                                         />
                                         <div className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-500">
                                             {selectedSupplier ? (
                                                 <>
                                                     <p className="font-black text-slate-900">{selectedSupplier.name}</p>
-                                                    <p className="text-xs lowercase">{selectedSupplier.email}</p>
+                                                    <p className="text-xs lowercase break-all">{selectedSupplier.email}</p>
                                                 </>
                                             ) : (
                                                 'Selecciona un proveedor activo'
@@ -1369,11 +1421,11 @@ const PurchaseOrders: React.FC = () => {
                                         onChange={(event) => setOrderForm((current) => ({ ...current, generalNotes: event.target.value }))}
                                         placeholder="Observaciones generales para el proveedor"
                                         rows={4}
-                                        className="mt-4 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 outline-none"
+                                        className="mt-4 w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-medium text-slate-700 outline-none"
                                     />
                                 </div>
 
-                                <div className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm">
+                                <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
                                     <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Resumen Documento</p>
                                     <div className="mt-5 space-y-4">
                                         <div className="flex items-center justify-between rounded-2xl bg-slate-50 px-4 py-3">
@@ -1392,18 +1444,18 @@ const PurchaseOrders: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="rounded-[2rem] border border-slate-100 bg-white p-6 shadow-sm">
-                                <div className="mb-4 flex items-center justify-between">
-                                    <div>
+                            <div className="rounded-3xl sm:rounded-[2rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
+                                <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                                    <div className="min-w-0">
                                         <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Líneas</p>
-                                        <h4 className="mt-2 text-2xl font-black tracking-tight text-slate-900">Productos de la OC</h4>
+                                        <h4 className="mt-2 text-xl sm:text-2xl font-black tracking-tight text-slate-900">Productos de la OC</h4>
                                         {selectedSupplier && availableInventoryItems.length === 0 && (
                                             <p className="mt-2 text-sm font-bold text-amber-600">
                                                 Este proveedor aún no tiene productos asignados en inventario.
                                             </p>
                                         )}
                                     </div>
-                                    <button type="button" onClick={addOrderLine} className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 px-4 py-3 text-xs font-black uppercase tracking-[0.2em] text-slate-700 transition hover:bg-slate-50">
+                                    <button type="button" onClick={addOrderLine} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 px-4 py-3 text-xs font-black uppercase tracking-[0.2em] text-slate-700 transition hover:bg-slate-50">
                                         <Plus size={14} />
                                         Agregar Línea
                                     </button>
@@ -1422,8 +1474,8 @@ const PurchaseOrders: React.FC = () => {
 
                                         return (
                                         <div key={line.localId} className="rounded-[1.6rem] border border-slate-100 bg-slate-50/60 p-4">
-                                            <div className="grid gap-3 xl:grid-cols-[minmax(0,2.2fr)_110px_160px_160px_minmax(0,1.2fr)_auto]">
-                                                <div className="space-y-2">
+                                            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-[minmax(0,2.2fr)_110px_160px_160px_minmax(0,1.2fr)_auto]">
+                                                <div className="col-span-2 space-y-2 sm:col-span-3 xl:col-span-1">
                                                     <label className="block text-[11px] font-black uppercase tracking-[0.22em] text-slate-500">
                                                         Producto
                                                     </label>
@@ -1433,13 +1485,13 @@ const PurchaseOrders: React.FC = () => {
                                                             value={line.productSearch}
                                                             onChange={(event) => updateOrderLine(line.localId, 'productSearch', event.target.value)}
                                                             placeholder="Buscar por SKU o nombre"
-                                                            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm font-medium text-slate-700 outline-none"
+                                                            className="w-full rounded-2xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-base sm:text-sm font-medium text-slate-700 outline-none"
                                                         />
                                                     </div>
                                                     <select
                                                         value={line.inventoryId}
                                                         onChange={(event) => updateOrderLine(line.localId, 'inventoryId', event.target.value)}
-                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                                     >
                                                         <option value="">Producto de inventario *</option>
                                                         {filteredInventoryItems.map((item) => (
@@ -1465,7 +1517,7 @@ const PurchaseOrders: React.FC = () => {
                                                         value={line.qty}
                                                         onChange={(event) => updateOrderLine(line.localId, 'qty', Number(event.target.value || 0))}
                                                         placeholder="Cant."
-                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
@@ -1479,10 +1531,10 @@ const PurchaseOrders: React.FC = () => {
                                                         value={line.unitPrice}
                                                         onChange={(event) => updateOrderLine(line.localId, 'unitPrice', Number(event.target.value || 0))}
                                                         placeholder="Precio"
-                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                                     />
                                                 </div>
-                                                <div className="space-y-2">
+                                                <div className="col-span-2 space-y-2 sm:col-span-1">
                                                     <label className="block text-[11px] font-black uppercase tracking-[0.22em] text-slate-500">
                                                         Descuento
                                                     </label>
@@ -1493,10 +1545,10 @@ const PurchaseOrders: React.FC = () => {
                                                         value={line.discountAmount}
                                                         onChange={(event) => updateOrderLine(line.localId, 'discountAmount', Number(event.target.value || 0))}
                                                         placeholder="Descuento"
-                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 outline-none"
+                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-bold text-slate-700 outline-none"
                                                     />
                                                 </div>
-                                                <div className="space-y-2">
+                                                <div className="col-span-2 space-y-2 sm:col-span-3 xl:col-span-1">
                                                     <label className="block text-[11px] font-black uppercase tracking-[0.22em] text-slate-500">
                                                         Observación
                                                     </label>
@@ -1504,10 +1556,10 @@ const PurchaseOrders: React.FC = () => {
                                                         value={line.lineNotes}
                                                         onChange={(event) => updateOrderLine(line.localId, 'lineNotes', event.target.value)}
                                                         placeholder="Observación línea"
-                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-medium text-slate-700 outline-none"
+                                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-base sm:text-sm font-medium text-slate-700 outline-none"
                                                     />
                                                 </div>
-                                                <div className="space-y-2">
+                                                <div className="col-span-2 space-y-2 sm:col-span-3 xl:col-span-1">
                                                     <label className="block text-[11px] font-black uppercase tracking-[0.22em] text-slate-500">
                                                         Total
                                                     </label>
@@ -1525,7 +1577,7 @@ const PurchaseOrders: React.FC = () => {
                                             <div className="mt-3 flex flex-wrap items-center gap-3 text-xs font-bold text-slate-500">
                                                 <span className="rounded-full bg-white px-3 py-1">Línea {index + 1}</span>
                                                 <span className="rounded-full bg-white px-3 py-1">SKU: {line.sku}</span>
-                                                <span className="rounded-full bg-white px-3 py-1">Producto: {line.name}</span>
+                                                <span className="max-w-full break-words rounded-full bg-white px-3 py-1">Producto: {line.name}</span>
                                                 {line.product && (
                                                     <span className="rounded-full bg-white px-3 py-1">
                                                         Stock actual: {Number(line.product.stock_qty || 0).toLocaleString('es-CL')}
@@ -1538,7 +1590,7 @@ const PurchaseOrders: React.FC = () => {
                                 </div>
                             </div>
 
-                            <div className="flex items-center justify-end gap-3">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
                                 <button type="button" onClick={resetOrderModal} className="rounded-2xl border border-slate-200 px-5 py-3 text-sm font-black text-slate-600 transition hover:bg-slate-50">Cancelar</button>
                                 <button type="submit" disabled={submitting} className="rounded-2xl bg-slate-900 px-5 py-3 text-sm font-black text-white transition hover:bg-black disabled:opacity-50">
                                     {submitting ? 'Generando...' : 'Generar y enviar OC'}
@@ -1550,27 +1602,27 @@ const PurchaseOrders: React.FC = () => {
             )}
 
             {selectedPurchaseOrder && (
-                <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm">
-                    <div className="mx-auto w-full max-w-5xl rounded-[2rem] bg-white p-8 shadow-2xl">
+                <div className="fixed inset-0 z-50 overflow-y-auto overscroll-contain bg-slate-950/60 pt-4 sm:p-4 backdrop-blur-sm">
+                    <div className="mx-auto w-full max-w-5xl rounded-t-[2rem] sm:rounded-[2rem] bg-white p-4 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl">
                         <div className="mb-6 flex items-start justify-between gap-4">
-                            <div>
+                            <div className="min-w-0">
                                 <p className="text-[11px] font-black uppercase tracking-[0.3em] text-slate-400">Detalle OC</p>
-                                <h3 className="mt-2 text-3xl font-black tracking-tight text-slate-900">{formatFolio(selectedPurchaseOrder.folio)}</h3>
-                                <p className="mt-2 text-sm font-medium text-slate-500">{selectedPurchaseOrder.supplier_name_snapshot} · {selectedPurchaseOrder.currency}</p>
+                                <h3 className="mt-2 text-2xl sm:text-3xl font-black tracking-tight text-slate-900">{formatFolio(selectedPurchaseOrder.folio)}</h3>
+                                <p className="mt-2 text-sm font-medium text-slate-500 break-words">{selectedPurchaseOrder.supplier_name_snapshot} · {selectedPurchaseOrder.currency}</p>
                             </div>
                             <button onClick={() => setSelectedPurchaseOrder(null)} className="rounded-xl border border-slate-200 p-2 text-slate-500 hover:bg-slate-50">
                                 <X size={18} />
                             </button>
                         </div>
 
-                        <div className="grid gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]">
+                        <div className="grid gap-4 sm:gap-6 xl:grid-cols-[minmax(0,1.8fr)_minmax(320px,1fr)]">
                             <div className="space-y-6">
-                                <div className="rounded-[1.6rem] border border-slate-100 bg-slate-50/70 p-6">
+                                <div className="rounded-[1.6rem] border border-slate-100 bg-slate-50/70 p-4 sm:p-6">
                                     <div className="grid gap-4 md:grid-cols-2">
                                         <div>
                                             <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Proveedor</p>
-                                            <p className="mt-2 text-lg font-black text-slate-900">{selectedPurchaseOrder.supplier_name_snapshot}</p>
-                                            <p className="text-sm font-medium lowercase text-slate-500">{selectedPurchaseOrder.supplier_email_snapshot}</p>
+                                            <p className="mt-2 text-lg font-black text-slate-900 break-words">{selectedPurchaseOrder.supplier_name_snapshot}</p>
+                                            <p className="text-sm font-medium lowercase text-slate-500 break-all">{selectedPurchaseOrder.supplier_email_snapshot}</p>
                                         </div>
                                         <div>
                                             <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Emisión</p>
@@ -1597,11 +1649,12 @@ const PurchaseOrders: React.FC = () => {
                                 </div>
 
                                 <div className="rounded-[1.6rem] border border-slate-100 bg-white shadow-sm">
-                                    <div className="border-b border-slate-100 px-6 py-4">
+                                    <div className="border-b border-slate-100 px-4 sm:px-6 py-4">
                                         <p className="text-lg font-black text-slate-900">Productos</p>
                                     </div>
+                                    <p className="px-4 pt-3 text-[11px] font-bold text-slate-400 md:hidden">Desliza horizontalmente para ver todas las columnas →</p>
                                     <div className="overflow-x-auto">
-                                        <table className="min-w-full divide-y divide-slate-100">
+                                        <table className="min-w-[720px] md:min-w-full w-full divide-y divide-slate-100">
                                             <thead className="bg-slate-50">
                                                 <tr>
                                                     <th className="px-6 py-4 text-left text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">SKU</th>
@@ -1633,7 +1686,7 @@ const PurchaseOrders: React.FC = () => {
                             </div>
 
                             <div className="space-y-6">
-                                <div className="rounded-[1.6rem] border border-slate-100 bg-white p-6 shadow-sm">
+                                <div className="rounded-[1.6rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
                                     <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Totales</p>
                                     <div className="mt-5 space-y-4">
                                         <div className="flex items-center justify-between">
@@ -1658,7 +1711,7 @@ const PurchaseOrders: React.FC = () => {
                                     )}
                                 </div>
 
-                                <div className="rounded-[1.6rem] border border-slate-100 bg-white p-6 shadow-sm">
+                                <div className="rounded-[1.6rem] border border-slate-100 bg-white p-4 sm:p-6 shadow-sm">
                                     <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Envíos</p>
                                     <div className="mt-4 space-y-3">
                                         {selectedPurchaseOrder.emailLogs.length === 0 ? (
@@ -1668,16 +1721,16 @@ const PurchaseOrders: React.FC = () => {
                                         ) : (
                                             selectedPurchaseOrder.emailLogs.map((log) => (
                                                 <div key={log.id} className="rounded-2xl border border-slate-100 bg-slate-50 px-4 py-4">
-                                                    <div className="flex items-center justify-between gap-3">
+                                                    <div className="flex flex-wrap items-center justify-between gap-3">
                                                         <span className={`inline-flex rounded-full border px-3 py-1 text-[10px] font-black uppercase tracking-[0.2em] ${log.status === 'sent' ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : 'bg-rose-50 text-rose-700 border-rose-200'}`}>
                                                             {log.status === 'sent' ? 'Enviado' : 'Fallido'}
                                                         </span>
                                                         <span className="text-xs font-bold text-slate-400">{formatDateTime(log.sent_at || log.created_at)}</span>
                                                     </div>
-                                                    <p className="mt-2 text-xs font-bold text-slate-600">Desde: {log.sender_email}</p>
-                                                    <p className="mt-1 text-xs font-medium text-slate-500">Para: {log.to_recipients.join(', ')}</p>
+                                                    <p className="mt-2 text-xs font-bold text-slate-600 break-all">Desde: {log.sender_email}</p>
+                                                    <p className="mt-1 text-xs font-medium text-slate-500 break-all">Para: {log.to_recipients.join(', ')}</p>
                                                     {log.error_message && (
-                                                        <p className="mt-2 text-xs font-bold text-rose-600">{log.error_message}</p>
+                                                        <p className="mt-2 text-xs font-bold text-rose-600 break-words">{log.error_message}</p>
                                                     )}
                                                 </div>
                                             ))
@@ -1685,7 +1738,7 @@ const PurchaseOrders: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex flex-wrap items-center justify-end gap-3">
+                                <div className="grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-center sm:justify-end">
                                     <button type="button" onClick={() => void handleOpenPurchaseOrderPdf(selectedPurchaseOrder)} className="rounded-2xl border border-slate-200 px-4 py-3 text-sm font-black text-slate-700 transition hover:bg-slate-50">
                                         Ver PDF
                                     </button>

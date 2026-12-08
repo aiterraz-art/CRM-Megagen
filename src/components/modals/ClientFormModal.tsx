@@ -156,11 +156,11 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
     if (!effectiveOpen) return null;
 
     return (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
-            <div className="bg-white w-full max-w-2xl rounded-[2.5rem] shadow-2xl flex flex-col max-h-[90vh] animate-in zoom-in-95 duration-300">
-                <div className="p-8 border-b border-gray-100 flex justify-between items-center bg-gray-50/50 rounded-t-[2.5rem]">
-                    <div>
-                        <h3 className="text-2xl font-black text-gray-900">{title || 'Datos del Cliente'}</h3>
+        <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200">
+            <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl flex flex-col max-h-[92dvh] sm:max-h-[90vh] animate-in zoom-in-95 duration-300">
+                <div className="p-5 sm:p-8 border-b border-gray-100 flex justify-between items-center gap-3 bg-gray-50/50 rounded-t-[2rem] sm:rounded-t-[2.5rem] shrink-0">
+                    <div className="min-w-0">
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900">{title || 'Datos del Cliente'}</h3>
                         <p className="text-gray-400 font-bold text-xs uppercase tracking-wider mt-1">Completa la ficha técnica</p>
                     </div>
                     <button onClick={handleClose} className="p-2 hover:bg-gray-200 rounded-full transition-colors">
@@ -168,8 +168,8 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
                     </button>
                 </div>
 
-                <form onSubmit={handleSubmit} className="p-8 overflow-y-auto space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <form onSubmit={handleSubmit} className="p-5 sm:p-8 overflow-y-auto overscroll-contain space-y-6 min-h-0">
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-6">
                         {/* Name (Clinic) */}
                         <div className="space-y-2 md:col-span-2">
                             <label className="text-xs font-black text-gray-400 uppercase tracking-widest pl-1">Nombre Clínica / Razón Social <span className="text-red-500">*</span></label>
@@ -364,17 +364,17 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
                     </div>
                 </form>
 
-                <div className="p-8 border-t border-gray-100 bg-gray-50/50 rounded-b-[2.5rem] flex items-center justify-end space-x-4">
+                <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 border-t border-gray-100 bg-gray-50/50 sm:rounded-b-[2.5rem] flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end sm:gap-0 sm:space-x-4 shrink-0">
                     <button
                         onClick={handleClose}
-                        className="px-6 py-4 rounded-xl font-black text-gray-500 hover:bg-gray-200 transition-all uppercase text-xs tracking-widest"
+                        className="w-full sm:w-auto px-6 py-4 rounded-xl font-black text-gray-500 hover:bg-gray-200 transition-all uppercase text-xs tracking-widest"
                         disabled={loading}
                     >
                         Cancelar
                     </button>
                     <button
                         onClick={handleSubmit}
-                        className="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black shadow-lg shadow-indigo-200 active:scale-95 transition-all uppercase text-xs tracking-widest flex items-center"
+                        className="px-8 py-4 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-black shadow-lg shadow-indigo-200 active:scale-95 transition-all uppercase text-xs tracking-widest flex items-center justify-center w-full sm:w-auto"
                         disabled={loading}
                     >
                         {loading ? 'Guardando...' : 'Guardar y Continuar'} <CheckCircle2 size={16} className="ml-2" />

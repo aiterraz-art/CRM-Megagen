@@ -376,11 +376,11 @@ const SupplierPayables: React.FC = () => {
     }
 
     return (
-        <div className="space-y-8 w-full mx-auto px-4 sm:px-6 lg:px-8 pb-12">
-            <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-6">
-                <div>
+        <div className="space-y-6 sm:space-y-8 w-full mx-auto px-0 sm:px-6 lg:px-8 pb-12">
+            <div className="flex flex-col xl:flex-row xl:items-start justify-between gap-4 sm:gap-6">
+                <div className="min-w-0">
                     <p className="text-[11px] font-black uppercase tracking-[0.32em] text-amber-500">Gestión financiera</p>
-                    <h1 className="mt-2 text-4xl font-black text-gray-900 tracking-tight">Cuentas por Pagar</h1>
+                    <h1 className="mt-2 text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">Cuentas por Pagar</h1>
                     <p className="mt-2 text-gray-500 font-medium max-w-3xl">
                         Revisa saldos pendientes por proveedor, identifica vencimientos y controla pagos parciales desde un solo panel.
                     </p>
@@ -412,30 +412,30 @@ const SupplierPayables: React.FC = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
                 <div className="premium-card p-5 border border-gray-100">
                     <p className="text-[11px] font-black uppercase tracking-[0.24em] text-gray-400">Saldo pendiente</p>
-                    <p className="mt-3 text-3xl font-black text-gray-900">{formatCurrency(summary.outstandingBalance, 'CLP')}</p>
+                    <p className="mt-3 text-2xl sm:text-3xl font-black text-gray-900">{formatCurrency(summary.outstandingBalance, 'CLP')}</p>
                     <p className="mt-2 text-sm font-medium text-gray-500">Total visible aún por pagar</p>
                 </div>
                 <div className="premium-card p-5 border border-rose-100 bg-rose-50/60">
                     <p className="text-[11px] font-black uppercase tracking-[0.24em] text-rose-500">Monto vencido</p>
-                    <p className="mt-3 text-3xl font-black text-rose-700">{formatCurrency(summary.overdueBalance, 'CLP')}</p>
+                    <p className="mt-3 text-2xl sm:text-3xl font-black text-rose-700">{formatCurrency(summary.overdueBalance, 'CLP')}</p>
                     <p className="mt-2 text-sm font-medium text-rose-600">{summary.overdueCount} deuda(s) vencida(s)</p>
                 </div>
                 <div className="premium-card p-5 border border-sky-100 bg-sky-50/60">
                     <p className="text-[11px] font-black uppercase tracking-[0.24em] text-sky-500">Proveedores activos</p>
-                    <p className="mt-3 text-3xl font-black text-sky-700">{summary.supplierCount}</p>
+                    <p className="mt-3 text-2xl sm:text-3xl font-black text-sky-700">{summary.supplierCount}</p>
                     <p className="mt-2 text-sm font-medium text-sky-600">Con saldo abierto en el filtro actual</p>
                 </div>
                 <div className="premium-card p-5 border border-emerald-100 bg-emerald-50/60">
                     <p className="text-[11px] font-black uppercase tracking-[0.24em] text-emerald-500">Registros visibles</p>
-                    <p className="mt-3 text-3xl font-black text-emerald-700">{filteredPayables.length}</p>
+                    <p className="mt-3 text-2xl sm:text-3xl font-black text-emerald-700">{filteredPayables.length}</p>
                     <p className="mt-2 text-sm font-medium text-emerald-600">Entre pendientes, abonadas y cerradas</p>
                 </div>
             </div>
 
-            <div className="premium-card p-5 border border-gray-100">
+            <div className="premium-card p-4 sm:p-5 border border-gray-100">
                 <div className="grid grid-cols-1 xl:grid-cols-4 gap-4">
                     <div className="relative xl:col-span-2">
                         <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" />
@@ -443,13 +443,13 @@ const SupplierPayables: React.FC = () => {
                             value={search}
                             onChange={(event) => setSearch(event.target.value)}
                             placeholder="Buscar por proveedor, referencia, descripción o nota..."
-                            className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                            className="w-full pl-11 pr-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                         />
                     </div>
                     <select
                         value={supplierFilter}
                         onChange={(event) => setSupplierFilter(event.target.value)}
-                        className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-bold text-gray-700 outline-none focus:border-amber-400"
+                        className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-bold text-gray-700 outline-none focus:border-amber-400"
                     >
                         <option value="all">Todos los proveedores</option>
                         {suppliers.map((supplier) => (
@@ -461,7 +461,7 @@ const SupplierPayables: React.FC = () => {
                     <select
                         value={statusFilter}
                         onChange={(event) => setStatusFilter(event.target.value as PayableStatusFilter)}
-                        className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-bold text-gray-700 outline-none focus:border-amber-400"
+                        className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-bold text-gray-700 outline-none focus:border-amber-400"
                     >
                         <option value="all">Todos los estados</option>
                         <option value="pending">Pendientes</option>
@@ -474,13 +474,13 @@ const SupplierPayables: React.FC = () => {
             </div>
 
             {showForm && canManage && (
-                <div className="premium-card p-6 border border-amber-100 bg-amber-50/50">
+                <div className="premium-card p-4 sm:p-6 border border-amber-100 bg-amber-50/50">
                     <div className="flex items-center justify-between gap-4">
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-[11px] font-black uppercase tracking-[0.24em] text-amber-500">
                                 {editingPayableId ? 'Editar registro' : 'Nueva deuda'}
                             </p>
-                            <h2 className="mt-2 text-2xl font-black text-gray-900">
+                            <h2 className="mt-2 text-xl sm:text-2xl font-black text-gray-900">
                                 {editingPayableId ? 'Actualizar cuenta por pagar' : 'Registrar cuenta por pagar'}
                             </h2>
                         </div>
@@ -504,7 +504,7 @@ const SupplierPayables: React.FC = () => {
                                 <select
                                     value={form.supplier_id}
                                     onChange={(event) => setForm((current) => ({ ...current, supplier_id: event.target.value }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 >
                                     <option value="">Selecciona proveedor</option>
                                     {suppliers.map((supplier) => (
@@ -521,7 +521,7 @@ const SupplierPayables: React.FC = () => {
                                     value={form.reference_number}
                                     onChange={(event) => setForm((current) => ({ ...current, reference_number: event.target.value }))}
                                     placeholder="Factura, OC o folio"
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 />
                             </label>
 
@@ -531,7 +531,7 @@ const SupplierPayables: React.FC = () => {
                                     type="date"
                                     value={form.issue_date}
                                     onChange={(event) => setForm((current) => ({ ...current, issue_date: event.target.value }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 />
                             </label>
 
@@ -541,7 +541,7 @@ const SupplierPayables: React.FC = () => {
                                     type="date"
                                     value={form.due_date}
                                     onChange={(event) => setForm((current) => ({ ...current, due_date: event.target.value }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 />
                             </label>
                         </div>
@@ -552,7 +552,7 @@ const SupplierPayables: React.FC = () => {
                                 value={form.description}
                                 onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))}
                                 placeholder="Ej: factura implantes julio, insumos quirúrgicos, courier internacional..."
-                                className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                             />
                         </label>
 
@@ -562,7 +562,7 @@ const SupplierPayables: React.FC = () => {
                                 <select
                                     value={form.currency}
                                     onChange={(event) => setForm((current) => ({ ...current, currency: event.target.value as CurrencyCode }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 >
                                     <option value="CLP">CLP</option>
                                     <option value="USD">USD</option>
@@ -577,7 +577,7 @@ const SupplierPayables: React.FC = () => {
                                     step={form.currency === 'CLP' ? '1' : '0.01'}
                                     value={form.total_amount}
                                     onChange={(event) => setForm((current) => ({ ...current, total_amount: event.target.value }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 />
                             </label>
 
@@ -589,7 +589,7 @@ const SupplierPayables: React.FC = () => {
                                     step={form.currency === 'CLP' ? '1' : '0.01'}
                                     value={form.paid_amount}
                                     onChange={(event) => setForm((current) => ({ ...current, paid_amount: event.target.value }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 />
                             </label>
 
@@ -598,7 +598,7 @@ const SupplierPayables: React.FC = () => {
                                 <select
                                     value={form.status}
                                     onChange={(event) => setForm((current) => ({ ...current, status: event.target.value as SupplierPayableRow['status'] }))}
-                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400"
+                                    className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400"
                                 >
                                     <option value="pending">Pendiente</option>
                                     <option value="partial">Abono parcial</option>
@@ -615,7 +615,7 @@ const SupplierPayables: React.FC = () => {
                                 onChange={(event) => setForm((current) => ({ ...current, notes: event.target.value }))}
                                 rows={3}
                                 placeholder="Observaciones sobre pago, compromiso con proveedor, transferencia parcial, etc."
-                                className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-sm font-medium outline-none focus:border-amber-400 resize-none"
+                                className="w-full px-4 py-3 rounded-2xl border border-gray-200 bg-white text-base sm:text-sm font-medium outline-none focus:border-amber-400 resize-none"
                             />
                         </label>
 
@@ -625,7 +625,7 @@ const SupplierPayables: React.FC = () => {
                             </div>
                         )}
 
-                        <div className="flex flex-wrap justify-end gap-3">
+                        <div className="flex flex-col-reverse sm:flex-row sm:flex-wrap sm:justify-end gap-3">
                             <button
                                 type="button"
                                 onClick={() => {
@@ -651,10 +651,10 @@ const SupplierPayables: React.FC = () => {
             )}
 
             <div className="premium-card overflow-hidden border border-gray-100">
-                <div className="p-5 border-b border-gray-100 bg-gray-50/70 flex items-center justify-between gap-4">
-                    <div>
+                <div className="p-4 sm:p-5 border-b border-gray-100 bg-gray-50/70 flex flex-wrap items-center justify-between gap-3 sm:gap-4">
+                    <div className="min-w-0">
                         <p className="text-[11px] font-black uppercase tracking-[0.24em] text-gray-400">Listado operativo</p>
-                        <h2 className="mt-2 text-2xl font-black text-gray-900">Deudas por proveedor</h2>
+                        <h2 className="mt-2 text-xl sm:text-2xl font-black text-gray-900">Deudas por proveedor</h2>
                     </div>
                     <span className="px-4 py-2 rounded-2xl bg-white border border-gray-200 text-sm font-black text-gray-700">
                         {filteredPayables.length} registro(s)
@@ -662,7 +662,7 @@ const SupplierPayables: React.FC = () => {
                 </div>
 
                 {filteredPayables.length === 0 ? (
-                    <div className="p-12 text-center">
+                    <div className="p-6 sm:p-12 text-center">
                         <CircleDollarSign size={40} className="mx-auto text-gray-300" />
                         <p className="mt-4 text-lg font-black text-gray-700">No hay cuentas por pagar en este filtro</p>
                         <p className="mt-2 text-sm font-medium text-gray-500">
@@ -672,17 +672,17 @@ const SupplierPayables: React.FC = () => {
                 ) : (
                     <div className="divide-y divide-gray-100">
                         {filteredPayables.map((payable) => (
-                            <div key={payable.id} className="p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+                            <div key={payable.id} className="p-4 sm:p-5 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
                                 <div className="min-w-0 flex-1">
                                     <div className="flex flex-wrap items-center gap-2">
-                                        <p className="text-lg font-black text-gray-900">
+                                        <p className="text-lg font-black text-gray-900 min-w-0 break-words">
                                             {payable.supplier?.name || 'Proveedor eliminado'}
                                         </p>
                                         <span className={`px-3 py-1 rounded-full border text-[11px] font-black uppercase tracking-widest ${statusStyleMap[payable.derivedStatus]}`}>
                                             {statusLabelMap[payable.derivedStatus]}
                                         </span>
                                     </div>
-                                    <p className="mt-2 text-sm font-semibold text-gray-700">
+                                    <p className="mt-2 text-sm font-semibold text-gray-700 break-words">
                                         {payable.reference_number ? `${payable.reference_number} · ` : ''}{payable.description}
                                     </p>
                                     <div className="mt-3 flex flex-wrap gap-x-6 gap-y-2 text-xs font-bold text-gray-500 uppercase tracking-wider">
@@ -691,7 +691,7 @@ const SupplierPayables: React.FC = () => {
                                         <span>Registrado: {formatDate(payable.created_at?.slice?.(0, 10) || null)}</span>
                                     </div>
                                     {payable.notes && (
-                                        <div className="mt-3 rounded-2xl bg-gray-50 px-4 py-3 text-sm font-medium text-gray-600">
+                                        <div className="mt-3 rounded-2xl bg-gray-50 px-4 py-3 text-sm font-medium text-gray-600 break-words">
                                             <FileText size={16} className="inline mr-2 text-gray-400" />
                                             {payable.notes}
                                         </div>
@@ -699,18 +699,18 @@ const SupplierPayables: React.FC = () => {
                                 </div>
 
                                 <div className="xl:w-[360px] flex flex-col gap-3">
-                                    <div className="grid grid-cols-3 gap-3 text-center">
-                                        <div className="rounded-2xl border border-gray-100 bg-white px-3 py-4">
-                                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Total</p>
-                                            <p className="mt-2 text-sm font-black text-gray-900">{formatCurrency(payable.total_amount, payable.currency as CurrencyCode)}</p>
+                                    <div className="grid grid-cols-3 gap-2 sm:gap-3 text-center">
+                                        <div className="rounded-2xl border border-gray-100 bg-white px-2 sm:px-3 py-3 sm:py-4 min-w-0">
+                                            <p className="text-[10px] font-black uppercase tracking-wider sm:tracking-[0.2em] text-gray-400">Total</p>
+                                            <p className="mt-2 text-sm font-black text-gray-900 break-words">{formatCurrency(payable.total_amount, payable.currency as CurrencyCode)}</p>
                                         </div>
-                                        <div className="rounded-2xl border border-gray-100 bg-white px-3 py-4">
-                                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Abonado</p>
-                                            <p className="mt-2 text-sm font-black text-sky-700">{formatCurrency(payable.paid_amount, payable.currency as CurrencyCode)}</p>
+                                        <div className="rounded-2xl border border-gray-100 bg-white px-2 sm:px-3 py-3 sm:py-4 min-w-0">
+                                            <p className="text-[10px] font-black uppercase tracking-wider sm:tracking-[0.2em] text-gray-400">Abonado</p>
+                                            <p className="mt-2 text-sm font-black text-sky-700 break-words">{formatCurrency(payable.paid_amount, payable.currency as CurrencyCode)}</p>
                                         </div>
-                                        <div className="rounded-2xl border border-gray-100 bg-white px-3 py-4">
-                                            <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Saldo</p>
-                                            <p className={`mt-2 text-sm font-black ${payable.balance > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
+                                        <div className="rounded-2xl border border-gray-100 bg-white px-2 sm:px-3 py-3 sm:py-4 min-w-0">
+                                            <p className="text-[10px] font-black uppercase tracking-wider sm:tracking-[0.2em] text-gray-400">Saldo</p>
+                                            <p className={`mt-2 text-sm font-black break-words ${payable.balance > 0 ? 'text-rose-700' : 'text-emerald-700'}`}>
                                                 {formatCurrency(payable.balance, payable.currency as CurrencyCode)}
                                             </p>
                                         </div>

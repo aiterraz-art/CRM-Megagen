@@ -1121,18 +1121,138 @@ const Dashboard = () => {
         </div>
     );
 
+    const getVisitSellerName = (visit: any) =>
+        adminSummary.find(s => s.id === visit.sales_rep_id)?.name || visit.profiles?.full_name || visit.profiles?.email?.split('@')[0] || 'Sin Asignar';
+
+    const renderVisitTimeInfo = (visit: any) => (
+        <>
+            {visit.check_out_time ? (
+                (() => {
+                    const start = new Date(visit.check_in_time);
+                    const end = new Date(visit.check_out_time);
+                    const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
+                    return (
+                        <div>
+                            <span className="text-indigo-600 font-bold block">{durationMinutes} min</span>
+                            {visit.notes && (
+                                <div className="mt-1 max-w-[200px] truncate text-[10px] text-gray-500 italic" title={visit.notes}>
+                                    "{visit.notes}"
+                                </div>
+                            )}
+                        </div>
+                    );
+                })()
+            ) : visit.status === 'cancelled' ? (
+                <div>
+                    <span className="text-gray-500 font-bold block">Cancelada</span>
+                    {visit.notes && (
+                        <div className="mt-1 max-w-[200px] truncate text-[10px] text-gray-500 italic" title={visit.notes}>
+                            "{visit.notes}"
+                        </div>
+                    )}
+                </div>
+            ) : (
+                <ActiveVisitTimer startTime={visit.check_in_time} />
+            )}
+        </>
+    );
+
+    const renderVisitStatusActions = (visit: any, align = 'items-center') => (
+        <div className={`flex flex-col gap-2 ${align}`}>
+            <div className="flex flex-wrap gap-2">
+                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${visit.status === 'completed'
+                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-100'
+                    : visit.status === 'cancelled'
+                        ? 'bg-gray-100 text-gray-600 border border-gray-200'
+                        : 'bg-amber-50 text-amber-600 border border-amber-100'
+                    }`}>
+                    {visit.status === 'completed' ? 'Completada' : visit.status === 'cancelled' ? 'Cancelada' : 'En Ruta'}
+                </span>
+                {visit.status === 'completed' && (
+                    <button
+                        onClick={() => setSelectedVisitForEvidence(visit)}
+                        className="p-2.5 md:px-2 md:py-1 rounded-lg bg-indigo-50 text-indigo-600 text-[10px] font-bold uppercase tracking-wide border border-indigo-100 hover:bg-indigo-100 transition-colors"
+                        title="Ver Evidencia Visual"
+                    >
+                        <Search size={14} />
+                    </button>
+                )}
+            </div>
+            {visit.status !== 'completed' && (
+                <button
+                    onClick={async () => {
+                        if (confirm('¿Forzar término de esta visita?')) {
+                            try {
+                                // Use endVisit from context if it's the active visit, 
+                                // or direct update if it's another rep's visit (supervisor case)
+                                if (visit.id === activeVisit?.id) {
+                                    const closed = await endVisit({ notes: 'Cierre forzado desde Dashboard' });
+                                    if (!closed) throw new Error('No fue posible cerrar la visita activa.');
+                                } else {
+                                    const { error } = await supabase.from('visits').update({
+                                        check_out_time: new Date().toISOString(),
+                                        status: 'completed',
+                                        notes: 'Cierre forzado por supervisor'
+                                    } as any).eq('id', visit.id);
+                                    if (error) throw error;
+                                }
+                                fetchDashboardData();
+                            } catch (error: any) {
+                                alert('Error al terminar visita: ' + error.message);
+                            }
+                        }
+                    }}
+                    className="py-2 md:py-0 text-xs md:text-[10px] font-bold text-red-500 hover:text-red-700 underline decoration-dotted"
+                >
+                    Terminar Ahora
+                </button>
+            )}
+        </div>
+    );
+
     const renderDailyTable = () => (
-        <div className="premium-card overflow-hidden mt-8">
-            <div className="p-8 border-b border-gray-100 flex items-center justify-between bg-gray-50/50">
-                <h3 className="text-xl font-bold text-gray-900 flex items-center">
-                    <Clock size={20} className="mr-3 text-indigo-600" />
+        <div className="premium-card overflow-hidden mt-4 sm:mt-8">
+            <div className="p-4 sm:p-8 border-b border-gray-100 flex items-center justify-between gap-3 bg-gray-50/50">
+                <h3 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center min-w-0">
+                    <Clock size={20} className="mr-3 text-indigo-600 shrink-0" />
                     Detalle de Visitas - Hoy
                 </h3>
-                <div className="text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-white px-3 py-1.5 rounded-lg border border-gray-100">
+                <div className="shrink-0 text-[10px] font-bold text-gray-400 uppercase tracking-widest bg-white px-3 py-1.5 rounded-lg border border-gray-100">
                     {dailyVisits.length} Registros
                 </div>
             </div>
-            <div className="overflow-x-auto">
+            {/* Vista móvil: tarjetas */}
+            <div className="md:hidden divide-y divide-gray-50">
+                {dailyVisits.length === 0 ? (
+                    <div className="px-4 py-10 text-center text-gray-400 font-medium italic">
+                        No hay visitas registradas hoy.
+                    </div>
+                ) : (
+                    dailyVisits.map((visit) => (
+                        <div key={visit.id} className="p-4 space-y-3">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <p className="font-bold text-gray-900 break-words">{(visit.clients as any)?.name}</p>
+                                    <p className="text-xs font-medium text-gray-500 break-words">
+                                        {visit.dashboardComuna || (visit.clients as any)?.comuna || (visit.clients as any)?.zone || 'Sin Zona'}
+                                    </p>
+                                </div>
+                                <span className="shrink-0 text-sm font-bold text-gray-900">
+                                    {new Date(visit.check_in_time).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                                </span>
+                            </div>
+                            {hasPermission('VIEW_TEAM_STATS') && (
+                                <p className="text-xs font-bold text-gray-600 truncate">{getVisitSellerName(visit)}</p>
+                            )}
+                            <div className="text-sm font-medium text-gray-600 min-w-0">
+                                {renderVisitTimeInfo(visit)}
+                            </div>
+                            {renderVisitStatusActions(visit, 'items-start')}
+                        </div>
+                    ))
+                )}
+            </div>
+            <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left">
                     <thead className="bg-white border-b border-gray-50">
                         <tr>
@@ -1169,7 +1289,7 @@ const Dashboard = () => {
                                                     ).substring(0, 1).toUpperCase()}
                                                 </div>
                                                 <span className="text-xs font-bold text-gray-600">
-                                                    {adminSummary.find(s => s.id === visit.sales_rep_id)?.name || visit.profiles?.full_name || visit.profiles?.email?.split('@')[0] || 'Sin Asignar'}
+                                                    {getVisitSellerName(visit)}
                                                 </span>
                                             </div>
                                         </td>
@@ -1181,86 +1301,10 @@ const Dashboard = () => {
                                         {visit.dashboardComuna || (visit.clients as any)?.comuna || (visit.clients as any)?.zone || 'Sin Zona'}
                                     </td>
                                     <td className="px-6 py-4 text-sm font-medium text-gray-600">
-                                        {visit.check_out_time ? (
-                                            (() => {
-                                                const start = new Date(visit.check_in_time);
-                                                const end = new Date(visit.check_out_time);
-                                                const durationMinutes = Math.round((end.getTime() - start.getTime()) / 60000);
-                                                return (
-                                                    <div>
-                                                        <span className="text-indigo-600 font-bold block">{durationMinutes} min</span>
-                                                        {visit.notes && (
-                                                            <div className="mt-1 max-w-[200px] truncate text-[10px] text-gray-500 italic" title={visit.notes}>
-                                                                "{visit.notes}"
-                                                            </div>
-                                                        )}
-                                                    </div>
-                                                );
-                                            })()
-                                        ) : visit.status === 'cancelled' ? (
-                                            <div>
-                                                <span className="text-gray-500 font-bold block">Cancelada</span>
-                                                {visit.notes && (
-                                                    <div className="mt-1 max-w-[200px] truncate text-[10px] text-gray-500 italic" title={visit.notes}>
-                                                        "{visit.notes}"
-                                                    </div>
-                                                )}
-                                            </div>
-                                        ) : (
-                                            <ActiveVisitTimer startTime={visit.check_in_time} />
-                                        )}
+                                        {renderVisitTimeInfo(visit)}
                                     </td>
                                     <td className="px-6 py-4 text-center">
-                                        <div className="flex flex-col items-center gap-2">
-                                            <div className="flex gap-2">
-                                                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${visit.status === 'completed'
-                                                    ? 'bg-emerald-50 text-emerald-600 border border-emerald-100'
-                                                    : visit.status === 'cancelled'
-                                                        ? 'bg-gray-100 text-gray-600 border border-gray-200'
-                                                        : 'bg-amber-50 text-amber-600 border border-amber-100'
-                                                    }`}>
-                                                    {visit.status === 'completed' ? 'Completada' : visit.status === 'cancelled' ? 'Cancelada' : 'En Ruta'}
-                                                </span>
-                                                {visit.status === 'completed' && (
-                                                    <button
-                                                        onClick={() => setSelectedVisitForEvidence(visit)}
-                                                        className="px-2 py-1 rounded-lg bg-indigo-50 text-indigo-600 text-[10px] font-bold uppercase tracking-wide border border-indigo-100 hover:bg-indigo-100 transition-colors"
-                                                        title="Ver Evidencia Visual"
-                                                    >
-                                                        <Search size={14} />
-                                                    </button>
-                                                )}
-                                            </div>
-                                            {visit.status !== 'completed' && (
-                                                <button
-                                                    onClick={async () => {
-                                                        if (confirm('¿Forzar término de esta visita?')) {
-                                                            try {
-                                                                // Use endVisit from context if it's the active visit, 
-                                                                // or direct update if it's another rep's visit (supervisor case)
-                                                                if (visit.id === activeVisit?.id) {
-                                                                    const closed = await endVisit({ notes: 'Cierre forzado desde Dashboard' });
-                                                                    if (!closed) throw new Error('No fue posible cerrar la visita activa.');
-                                                                } else {
-                                                                    const { error } = await supabase.from('visits').update({
-                                                                        check_out_time: new Date().toISOString(),
-                                                                        status: 'completed',
-                                                                        notes: 'Cierre forzado por supervisor'
-                                                                    } as any).eq('id', visit.id);
-                                                                    if (error) throw error;
-                                                                }
-                                                                fetchDashboardData();
-                                                            } catch (error: any) {
-                                                                alert('Error al terminar visita: ' + error.message);
-                                                            }
-                                                        }
-                                                    }}
-                                                    className="text-[10px] font-bold text-red-500 hover:text-red-700 underline decoration-dotted"
-                                                >
-                                                    Terminar Ahora
-                                                </button>
-                                            )}
-                                        </div>
+                                        {renderVisitStatusActions(visit)}
                                     </td>
                                 </tr>
                             ))
@@ -1272,19 +1316,19 @@ const Dashboard = () => {
     );
 
     return (
-        <div className="space-y-8 w-full mx-auto px-4 pb-12">
+        <div className="space-y-6 sm:space-y-8 w-full mx-auto px-0 sm:px-4 pb-12">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                <div>
-                    <h1 className="text-4xl font-black text-gray-900 tracking-tight">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
+                <div className="min-w-0">
+                    <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">
                         {hasPermission('VIEW_TEAM_STATS') ? 'Panel de Control' : 'Mi Tablero'}
                     </h1>
-                    <p className="text-gray-400 font-medium text-lg mt-1">
+                    <p className="text-gray-400 font-medium text-base sm:text-lg mt-1">
                         Visión general de rendimiento y objetivos.
                     </p>
                 </div>
                 <div className="flex items-center space-x-3">
-                    <div className="relative">
+                    <div className="relative flex-1 min-w-0 md:flex-none">
                         <CalendarIcon size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
                         <input
                             type="date"
@@ -1295,10 +1339,10 @@ const Dashboard = () => {
                                 const newDate = new Date(y, m - 1, d);
                                 setSelectedDate(newDate);
                             }}
-                            className="pl-10 pr-4 py-3 bg-white border border-gray-100 rounded-2xl font-bold text-gray-700 shadow-sm focus:ring-2 focus:ring-indigo-200 outline-none"
+                            className="w-full md:w-auto pl-10 pr-4 py-3 bg-white border border-gray-100 rounded-2xl font-bold text-gray-700 shadow-sm focus:ring-2 focus:ring-indigo-200 outline-none"
                         />
                     </div>
-                    <Link to="/clients" className="bg-gray-900 text-white px-6 py-3 rounded-xl font-bold text-sm shadow-xl hover:shadow-2xl active:scale-95 transition-all flex items-center">
+                    <Link to="/clients" className="shrink-0 bg-gray-900 text-white px-4 sm:px-6 py-3 rounded-xl font-bold text-sm shadow-xl hover:shadow-2xl active:scale-95 transition-all flex items-center whitespace-nowrap">
                         <Plus size={18} className="mr-2" />
                         Nueva Clínica
                     </Link>
@@ -1307,7 +1351,7 @@ const Dashboard = () => {
 
             {/* KPI Cards Row */}
             {hasPermission('VIEW_TEAM_STATS') ? (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6">
                     <KPICard
                         title="Visitas Hoy"
                         value={teamDashboardTotals.todayVisits}
@@ -1358,7 +1402,7 @@ const Dashboard = () => {
                     />
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
                     <KPICard
                         title="Facturado Mensual"
                         value={`$${monthlyStats.currentSales.toLocaleString()}`}
@@ -1389,21 +1433,21 @@ const Dashboard = () => {
             )}
 
             {/* Charts Row */}
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
                 {/* Sale Trends */}
-                <div className="lg:col-span-2 space-y-6">
-                    <div className="premium-card p-6">
-                        <div className="flex justify-between items-center mb-6">
+                <div className="lg:col-span-2 space-y-4 sm:space-y-6">
+                    <div className="premium-card p-4 sm:p-6">
+                        <div className="flex justify-between items-center mb-4 sm:mb-6">
                             <h3 className="text-lg font-bold text-gray-900 flex items-center">
-                                <TrendingUp size={20} className="mr-2 text-indigo-600" />
+                                <TrendingUp size={20} className="mr-2 text-indigo-600 shrink-0" />
                                 Tendencia de Facturación (Este Mes)
                             </h3>
                         </div>
                         <SalesTrendChart data={salesTrend} />
                     </div>
 
-                    <div className="premium-card p-6">
-                        <div className="flex justify-between items-center mb-6">
+                    <div className="premium-card p-4 sm:p-6">
+                        <div className="flex justify-between items-center mb-4 sm:mb-6">
                             <h3 className="text-lg font-bold text-gray-900 flex items-center">
                                 <BarChart2 size={20} className="mr-2 text-emerald-600" />
                                 Actividad Semanal
@@ -1414,21 +1458,21 @@ const Dashboard = () => {
                 </div>
 
                 {/* Side Stats */}
-                <div className="space-y-6">
-                    <div className="premium-card p-6 flex flex-col items-center">
+                <div className="space-y-4 sm:space-y-6">
+                    <div className="premium-card p-4 sm:p-6 flex flex-col items-center">
                         <h3 className="text-lg font-bold text-gray-900 mb-2 flex items-center self-start">
                             <Target size={20} className="mr-2 text-violet-600" />
                             Progreso de Facturación
                         </h3>
                         <GoalProgressChart current={monthlyStats.currentSales} target={monthlyStats.goal || 1} />
 
-                        <div className="w-full mt-4 flex justify-between text-xs font-bold text-gray-500 border-t border-gray-100 pt-4">
+                        <div className="w-full mt-4 flex justify-between gap-3 text-xs font-bold text-gray-500 border-t border-gray-100 pt-4">
                             <span>Comisión est. s/facturado:</span>
                             <span className="text-emerald-600">${Math.round(monthlyStats.currentSales * monthlyStats.commissionRate).toLocaleString()}</span>
                         </div>
                     </div>
 
-                    <div className="premium-card p-6">
+                    <div className="premium-card p-4 sm:p-6">
                         <h3 className="text-lg font-bold text-gray-900 mb-4 flex items-center">
                             <PieIcon size={20} className="mr-2 text-rose-600" />
                             Distribución por Zona
@@ -1439,9 +1483,9 @@ const Dashboard = () => {
             </div>
 
             {reactivationSummary.open > 0 && (
-                <div className="premium-card bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-6 shadow-xl shadow-emerald-100">
+                <div className="premium-card bg-gradient-to-r from-emerald-600 to-emerald-700 text-white p-4 sm:p-6 shadow-xl shadow-emerald-100">
                     <div className="flex flex-wrap items-center justify-between gap-4">
-                        <div>
+                        <div className="min-w-0">
                             <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-1 opacity-80">Tu trabajo de reactivación</p>
                             <h3 className="text-xl font-black">
                                 {reactivationSummary.open} caso(s) abiertos
@@ -1453,7 +1497,7 @@ const Dashboard = () => {
                                 </p>
                             )}
                         </div>
-                        <Link to="/reactivation" className="bg-white text-emerald-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-50 transition-all whitespace-nowrap shadow-lg">
+                        <Link to="/reactivation" className="w-full sm:w-auto text-center bg-white text-emerald-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-50 transition-all whitespace-nowrap shadow-lg">
                             Abrir bandeja
                         </Link>
                     </div>
@@ -1462,26 +1506,26 @@ const Dashboard = () => {
 
             {/* Clientes en riesgo de perderse, y cartera sin trabajar */}
             {(neglectedClients.length > 0 || neverContactedCount > 0) && (
-                <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
                     {neglectedClients.length > 0 && (
-                        <div className="lg:col-span-2 premium-card bg-gradient-to-r from-red-600 to-red-700 text-white p-6 relative overflow-hidden group shadow-xl shadow-red-200">
+                        <div className="lg:col-span-2 premium-card bg-gradient-to-r from-red-600 to-red-700 text-white p-4 sm:p-6 relative overflow-hidden group shadow-xl shadow-red-200">
                             <div className="absolute top-0 right-0 p-6 opacity-20 group-hover:rotate-12 transition-transform">
                                 <AlertCircle size={60} />
                             </div>
-                            <div className="relative flex items-center justify-between gap-4">
-                                <div>
+                            <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                                <div className="min-w-0">
                                     <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-1 opacity-80">Estás a punto de perderlos</p>
                                     <h3 className="text-xl font-black">{neglectedClients.length} cliente(s) enfriándose</h3>
                                     <p className="text-sm font-medium opacity-90 mt-1">
                                         Compraban y llevan entre 15 y {RECOVERABLE_WINDOW_DAYS} días sin contacto. Ordenados por lo que facturan.
                                     </p>
                                     {neglectedClients[0] && (
-                                        <p className="text-xs font-bold opacity-80 mt-2">
+                                        <p className="text-xs font-bold opacity-80 mt-2 break-words">
                                             El más valioso: {neglectedClients[0].name} · ${Math.round(neglectedClients[0].lifetimeAmount).toLocaleString('es-CL')} · {neglectedClients[0].daysSinceLastVisit} días
                                         </p>
                                     )}
                                 </div>
-                                <Link to="/reactivation" className="bg-white text-red-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-red-50 transition-all flex items-center whitespace-nowrap shadow-lg">
+                                <Link to="/reactivation" className="w-full sm:w-auto justify-center bg-white text-red-600 px-6 py-3 rounded-xl font-bold text-sm hover:bg-red-50 transition-all flex items-center whitespace-nowrap shadow-lg">
                                     Trabajarlos
                                 </Link>
                             </div>
@@ -1489,7 +1533,7 @@ const Dashboard = () => {
                     )}
 
                     {(neverContactedCount > 0 || dormantCount > 0) && (
-                        <div className="premium-card bg-white border border-gray-100 p-6 shadow-sm">
+                        <div className="premium-card bg-white border border-gray-100 p-4 sm:p-6 shadow-sm">
                             <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400 mb-3">Fuera del seguimiento diario</p>
                             <div className="space-y-3">
                                 <div>
@@ -1516,17 +1560,17 @@ const Dashboard = () => {
             )}
 
             {/* Detailed Tables */}
-            <div className="grid grid-cols-1 gap-8">
+            <div className="grid grid-cols-1 gap-4 sm:gap-8">
                 {/* Daily Visits */}
                 {renderDailyTable()}
 
                 {/* Admin Summary Table (Only for Admins) */}
                 {hasPermission('VIEW_TEAM_STATS') && (
-                    <div className="space-y-8">
-                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                    <div className="space-y-4 sm:space-y-8">
+                        <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
                             <div className="xl:col-span-2 premium-card overflow-hidden">
-                                <div className="p-6 border-b border-gray-100 bg-gray-50/50">
-                                    <h3 className="text-xl font-bold text-gray-900 flex items-center">
+                                <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50/50">
+                                    <h3 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center">
                                         <TrendingUp size={20} className="mr-3 text-emerald-600" />
                                         Ventas Ordenadas por Vendedor
                                     </h3>
@@ -1544,9 +1588,9 @@ const Dashboard = () => {
                                             const goal = Number(seller.monthlyGoal || 0);
                                             const progress = goal > 0 ? Math.round((Number(seller.monthSalesNet || 0) / goal) * 100) : 0;
                                             return (
-                                                <div key={seller.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
-                                                    <div className="flex items-center gap-4">
-                                                        <div className={`w-11 h-11 rounded-2xl flex items-center justify-center text-sm font-black ${
+                                                <div key={seller.id} className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-4">
+                                                    <div className="flex items-center gap-3 sm:gap-4 min-w-0">
+                                                        <div className={`w-11 h-11 shrink-0 rounded-2xl flex items-center justify-center text-sm font-black ${
                                                             index === 0
                                                                 ? 'bg-amber-100 text-amber-700'
                                                                 : index === 1
@@ -1557,14 +1601,14 @@ const Dashboard = () => {
                                                         }`}>
                                                             #{index + 1}
                                                         </div>
-                                                        <div>
-                                                            <p className="font-black text-gray-900">{seller.name}</p>
+                                                        <div className="min-w-0">
+                                                            <p className="font-black text-gray-900 break-words">{seller.name}</p>
                                                             <p className="text-xs text-gray-500 font-bold uppercase tracking-wide">
                                                                 {seller.todayVisits} visitas hoy · ${Math.round(seller.todaySalesNet || 0).toLocaleString()} facturado hoy
                                                             </p>
                                                         </div>
                                                     </div>
-                                                    <div className="flex flex-col md:items-end">
+                                                    <div className="flex flex-col md:items-end pl-14 md:pl-0">
                                                         <p className="text-xl font-black text-emerald-600">
                                                             ${Math.round(seller.monthSalesNet || 0).toLocaleString()}
                                                         </p>
@@ -1579,8 +1623,8 @@ const Dashboard = () => {
                                 </div>
                             </div>
 
-                            <div className="premium-card p-6">
-                                <h3 className="text-xl font-bold text-gray-900 flex items-center">
+                            <div className="premium-card p-4 sm:p-6">
+                                <h3 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center">
                                     <Users size={20} className="mr-3 text-indigo-600" />
                                     Lectura Comercial
                                 </h3>
@@ -1629,14 +1673,15 @@ const Dashboard = () => {
                         </div>
 
                         <div className="premium-card overflow-hidden">
-                            <div className="p-6 border-b border-gray-100 bg-gray-50/50">
-                                <h3 className="text-xl font-bold text-gray-900 flex items-center">
+                            <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50/50">
+                                <h3 className="text-lg sm:text-xl font-bold text-gray-900 flex items-center">
                                     <Users size={20} className="mr-3 text-indigo-600" />
                                     Resumen Comercial del Equipo
                                 </h3>
                             </div>
+                            <p className="md:hidden px-4 pt-3 text-[10px] font-bold text-gray-400 uppercase tracking-widest">Desliza para ver más →</p>
                             <div className="overflow-x-auto">
-                                <table className="w-full text-left">
+                                <table className="w-full text-left min-w-[1000px] md:min-w-0">
                                     <thead className="bg-white border-b border-gray-50">
                                         <tr>
                                             <th className="px-6 py-4 text-[10px] font-black text-gray-400 uppercase tracking-widest">Ranking</th>

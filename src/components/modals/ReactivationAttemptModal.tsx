@@ -177,12 +177,12 @@ const ReactivationAttemptModal = ({ caseRow, isOpen, onClose, onSaved }: Props) 
     };
 
     return (
-        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <div className="bg-white w-full max-w-lg rounded-[2.5rem] p-8 shadow-2xl">
-                <div className="flex items-start justify-between mb-6">
-                    <div>
+        <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm">
+            <div className="bg-white w-full sm:max-w-lg rounded-t-[2rem] sm:rounded-[2.5rem] p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 shadow-2xl max-h-[92dvh] sm:max-h-[90vh] overflow-y-auto overscroll-contain">
+                <div className="flex items-start justify-between gap-3 mb-6">
+                    <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-[0.2em] text-gray-400">Registrar intento</p>
-                        <h3 className="text-2xl font-black text-gray-900 mt-1">{caseRow.client_name}</h3>
+                        <h3 className="text-xl sm:text-2xl font-black text-gray-900 mt-1 break-words">{caseRow.client_name}</h3>
                         <p className="text-xs font-bold text-gray-500 mt-1">
                             Intentos previos: {caseRow.attempts_count}
                         </p>
@@ -238,11 +238,11 @@ const ReactivationAttemptModal = ({ caseRow, isOpen, onClose, onSaved }: Props) 
                             <label className="text-[10px] font-black uppercase tracking-widest text-gray-400">
                                 Plantilla
                             </label>
-                            <div className="mt-2 flex gap-2">
+                            <div className="mt-2 flex flex-col sm:flex-row gap-2">
                                 <select
                                     value={templateId}
                                     onChange={(event) => aplicarPlantilla(event.target.value)}
-                                    className="flex-1 p-4 bg-gray-50 focus:bg-white rounded-2xl font-bold text-gray-700 outline-none"
+                                    className="flex-1 min-w-0 p-4 bg-gray-50 focus:bg-white rounded-2xl font-bold text-gray-700 outline-none"
                                 >
                                     <option value="">Sin plantilla</option>
                                     {plantillasDelCanal.map((plantilla) => (

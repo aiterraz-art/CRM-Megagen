@@ -98,16 +98,16 @@ const SizeChangeRequestDetailModal = ({
     const totalAmount = items.reduce((sum, item) => sum + Number(item.line_total || 0), 0);
 
     const modalContent = (
-        <div className="fixed inset-0 z-[290] bg-black/70 backdrop-blur-sm flex items-center justify-center p-3 md:p-6">
-            <div className="w-full max-w-6xl max-h-[92vh] rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
+        <div className="fixed inset-0 z-[290] bg-black/70 backdrop-blur-sm flex items-end sm:items-center justify-center sm:p-3 md:p-6">
+            <div className="w-full max-w-6xl max-h-[92dvh] rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl overflow-hidden flex flex-col">
                 <div className="flex items-start justify-between gap-4 px-5 py-4 md:px-6 md:py-5 border-b border-gray-100 shrink-0">
                     <div className="min-w-0">
                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Detalle del cambio</p>
                         <h3 className="text-xl md:text-2xl font-black text-gray-900 mt-1">Cambio #{request.folio}</h3>
                         <p className="text-sm font-medium text-gray-500 mt-1 truncate">{request.client_name_snapshot}</p>
                     </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                        <span className={`rounded-full border px-3 py-2 text-[10px] font-black uppercase tracking-widest ${statusStyles[request.status] || statusStyles.requested}`}>
+                    <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+                        <span className={`rounded-full border px-2.5 sm:px-3 py-1.5 sm:py-2 text-[10px] font-black uppercase tracking-widest ${statusStyles[request.status] || statusStyles.requested}`}>
                             {statusLabels[request.status] || request.status}
                         </span>
                         <button onClick={onClose} className="p-2 rounded-full hover:bg-gray-100 transition-colors shrink-0">
@@ -120,24 +120,24 @@ const SizeChangeRequestDetailModal = ({
                     <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
                         <div className="premium-card p-5">
                             <p className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-400">Cliente</p>
-                            <h4 className="mt-2 text-lg font-black text-gray-900 uppercase">{request.client_name_snapshot}</h4>
+                            <h4 className="mt-2 text-lg font-black text-gray-900 uppercase break-words">{request.client_name_snapshot}</h4>
                             <p className="mt-2 text-sm font-medium text-gray-600">{[request.client_rut_snapshot, request.client_address_snapshot, request.client_comuna_snapshot].filter(Boolean).join(' · ') || 'Sin datos adicionales'}</p>
                         </div>
                         <div className="premium-card p-5">
                             <p className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-400">Vendedor</p>
                             <div className="mt-3 flex items-center gap-3">
-                                <div className="h-11 w-11 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
+                                <div className="h-11 w-11 shrink-0 rounded-2xl bg-indigo-50 border border-indigo-100 text-indigo-600 flex items-center justify-center">
                                     <User size={18} />
                                 </div>
-                                <div>
-                                    <p className="text-sm font-black text-gray-900 uppercase">{request.seller_name_snapshot}</p>
+                                <div className="min-w-0">
+                                    <p className="text-sm font-black text-gray-900 uppercase break-words">{request.seller_name_snapshot}</p>
                                     <p className="text-xs font-medium text-gray-500">Creado {formatDateTime(request.created_at)}</p>
                                 </div>
                             </div>
                         </div>
                         <div className="premium-card p-5">
                             <p className="text-[10px] font-black uppercase tracking-[0.25em] text-gray-400">Monto total</p>
-                            <p className="mt-2 text-3xl font-black text-indigo-600">{formatMoney(totalAmount)}</p>
+                            <p className="mt-2 text-2xl sm:text-3xl font-black text-indigo-600">{formatMoney(totalAmount)}</p>
                             <p className="text-xs font-medium text-gray-500 mt-1">{items.length} línea(s) de producto</p>
                         </div>
                     </div>
@@ -159,7 +159,7 @@ const SizeChangeRequestDetailModal = ({
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 md:hidden">Producto</p>
-                                        <p className="text-sm font-bold text-gray-900">{item.product_name_snapshot}</p>
+                                        <p className="text-sm font-bold text-gray-900 break-words">{item.product_name_snapshot}</p>
                                     </div>
                                     <div>
                                         <p className="text-[10px] font-black uppercase tracking-widest text-gray-400 md:hidden">Cantidad</p>
@@ -238,7 +238,7 @@ const SizeChangeRequestDetailModal = ({
                     </div>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-3 px-5 py-4 md:px-6 border-t border-gray-100 bg-white">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:items-center sm:justify-end sm:gap-3 px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-5 sm:py-4 md:px-6 border-t border-gray-100 bg-white shrink-0">
                     {canCancel && (
                         <button
                             onClick={onCancel}
@@ -258,7 +258,7 @@ const SizeChangeRequestDetailModal = ({
                     {canMarkSent && (
                         <button
                             onClick={onMarkSent}
-                            className="inline-flex items-center rounded-2xl bg-sky-600 px-4 py-3 text-sm font-black text-white hover:bg-sky-700 transition-colors"
+                            className="inline-flex items-center justify-center rounded-2xl bg-sky-600 px-4 py-3 text-sm font-black text-white hover:bg-sky-700 transition-colors"
                         >
                             <Send size={16} className="mr-2" />
                             Marcar enviado
@@ -267,7 +267,7 @@ const SizeChangeRequestDetailModal = ({
                     {canCloseRequest && (
                         <button
                             onClick={onCloseRequest}
-                            className="inline-flex items-center rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-black text-white hover:bg-emerald-700 transition-colors"
+                            className="inline-flex items-center justify-center rounded-2xl bg-emerald-600 px-4 py-3 text-sm font-black text-white hover:bg-emerald-700 transition-colors"
                         >
                             <CheckCircle2 size={16} className="mr-2" />
                             Cerrar cambio

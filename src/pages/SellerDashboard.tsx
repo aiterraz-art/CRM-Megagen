@@ -424,6 +424,12 @@ const SellerDashboard = () => {
     const limitedPendingVisits = useMemo(() => pendingVisits.slice(0, 5), [pendingVisits]);
     const limitedPendingQuotations = useMemo(() => pendingQuotations.slice(0, 5), [pendingQuotations]);
 
+    const renderVisitStatusBadge = (status: string | null | undefined) => (
+        <span className={`shrink-0 px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${status === 'completed' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-amber-50 text-amber-600 border border-amber-100'}`}>
+            {status === 'completed' ? 'Completada' : 'En curso'}
+        </span>
+    );
+
     if (loading) {
         return (
             <div className="min-h-[60vh] flex flex-col items-center justify-center space-y-4">
@@ -434,22 +440,22 @@ const SellerDashboard = () => {
     }
 
     return (
-        <div className="space-y-8 w-full mx-auto px-4 pb-12">
+        <div className="space-y-6 sm:space-y-8 w-full mx-auto px-0 sm:px-4 pb-12">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
                 <div>
-                    <h1 className="text-4xl font-black text-gray-900 tracking-tight">Mi Dashboard Comercial</h1>
+                    <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight">Mi Dashboard Comercial</h1>
                     <p className="text-gray-500 font-medium mt-1">Seguimiento diario de visitas, cotizaciones y ventas personales.</p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2">
-                    <button onClick={() => setPreset('today')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${preset === 'today' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Hoy</button>
-                    <button onClick={() => setPreset('7d')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${preset === '7d' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>7 días</button>
-                    <button onClick={() => setPreset('30d')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${preset === '30d' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>30 días</button>
-                    <button onClick={() => setPreset('custom')} className={`px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider ${preset === 'custom' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Personalizado</button>
+                <div className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-2">
+                    <button onClick={() => setPreset('today')} className={`px-1 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-normal sm:tracking-wider truncate ${preset === 'today' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Hoy</button>
+                    <button onClick={() => setPreset('7d')} className={`px-1 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-normal sm:tracking-wider truncate ${preset === '7d' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>7 días</button>
+                    <button onClick={() => setPreset('30d')} className={`px-1 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-normal sm:tracking-wider truncate ${preset === '30d' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>30 días</button>
+                    <button onClick={() => setPreset('custom')} className={`px-1 sm:px-4 py-2.5 sm:py-2 rounded-xl text-[10px] sm:text-xs font-black uppercase tracking-normal sm:tracking-wider truncate ${preset === 'custom' ? 'bg-indigo-600 text-white' : 'bg-white border border-gray-100 text-gray-500'}`}>Personalizado</button>
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 sm:gap-6">
                 <KPICard title="Visitas Hoy" value={todayMetrics.visits} icon={MapPin} color="emerald" trend={`${todayMetrics.completedVisits} completadas`} trendUp />
                 <KPICard title="Facturado Hoy" value={formatCurrency(todayMetrics.billedSales)} icon={ShoppingCart} color="blue" trend="Monto facturado desde pedidos" trendUp={todayMetrics.billedSales > 0} />
                 <KPICard title="Promedio Diario Mes" value={formatCurrency(monthMetrics.averageDailySales)} icon={TrendingUp} color="amber" trend="Promedio facturado mes actual" trendUp={monthMetrics.averageDailySales > 0} />
@@ -459,26 +465,26 @@ const SellerDashboard = () => {
             </div>
 
             <div className="premium-card overflow-hidden">
-                <div className="p-6 border-b border-gray-100 bg-gradient-to-r from-indigo-50 via-white to-emerald-50">
+                <div className="p-4 sm:p-6 border-b border-gray-100 bg-gradient-to-r from-indigo-50 via-white to-emerald-50">
                     <div className="flex flex-col lg:flex-row lg:items-start justify-between gap-4">
                         <div>
                             <p className="text-[10px] font-black text-indigo-500 uppercase tracking-[0.28em]">Metas del Mes</p>
-                            <h3 className="mt-2 text-2xl font-black text-gray-900">Tu avance comercial del mes actual</h3>
+                            <h3 className="mt-2 text-xl sm:text-2xl font-black text-gray-900">Tu avance comercial del mes actual</h3>
                             <p className="mt-2 text-sm text-gray-500 font-medium">
                                 Visualiza tu facturación neta, cuánto falta para llegar y el ritmo que necesitas sostener.
                             </p>
                         </div>
                         <div className="grid grid-cols-2 gap-3 lg:min-w-[340px]">
-                            <div className="rounded-2xl bg-white border border-indigo-100 p-4 shadow-sm">
+                            <div className="min-w-0 rounded-2xl bg-white border border-indigo-100 p-3 sm:p-4 shadow-sm">
                                 <p className="text-[10px] font-black text-indigo-500 uppercase tracking-widest">Meta mensual</p>
-                                <p className="mt-2 text-xl font-black text-gray-900">{formatCurrency(monthMetrics.goal)}</p>
+                                <p className="mt-2 text-lg sm:text-xl font-black text-gray-900 break-words">{formatCurrency(monthMetrics.goal)}</p>
                                 <p className="mt-1 text-xs font-bold text-gray-500">
                                     {monthMetrics.goal > 0 ? `${salesGoalPct}% cumplido` : 'Sin meta configurada'}
                                 </p>
                             </div>
-                            <div className="rounded-2xl bg-white border border-emerald-100 p-4 shadow-sm">
+                            <div className="min-w-0 rounded-2xl bg-white border border-emerald-100 p-3 sm:p-4 shadow-sm">
                                 <p className="text-[10px] font-black text-emerald-500 uppercase tracking-widest">Comisión estimada</p>
-                                <p className="mt-2 text-xl font-black text-gray-900">{formatCurrency(estimatedCommission)}</p>
+                                <p className="mt-2 text-lg sm:text-xl font-black text-gray-900 break-words">{formatCurrency(estimatedCommission)}</p>
                                 <p className="mt-1 text-xs font-bold text-gray-500">
                                     {monthMetrics.commissionRate > 0
                                         ? `${(monthMetrics.commissionRate * 100).toFixed(1)}% sobre facturado`
@@ -489,13 +495,13 @@ const SellerDashboard = () => {
                     </div>
                 </div>
 
-                <div className="p-6 grid grid-cols-1 xl:grid-cols-[340px,1fr] gap-6">
+                <div className="p-4 sm:p-6 grid grid-cols-1 xl:grid-cols-[340px,1fr] gap-4 sm:gap-6">
                     <div className="premium-card p-5 border border-gray-50">
                         <h4 className="font-black text-gray-900 mb-2">Meta de Facturación</h4>
                         <GoalProgressChart current={monthMetrics.billedSales} target={monthMetrics.goal || 1} />
                     </div>
 
-                    <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
                         <div className="rounded-3xl border border-emerald-100 bg-emerald-50/70 p-5">
                             <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest">Facturado neto</p>
                             <p className="mt-3 text-2xl font-black text-gray-900">{formatCurrency(monthMetrics.billedSales)}</p>
@@ -544,7 +550,7 @@ const SellerDashboard = () => {
                             </p>
                         </div>
 
-                        <div className="md:col-span-2 xl:col-span-4 rounded-3xl border border-gray-100 bg-white p-5">
+                        <div className="sm:col-span-2 xl:col-span-4 rounded-3xl border border-gray-100 bg-white p-5">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
                                 <div>
                                     <p className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Lectura rápida</p>
@@ -577,12 +583,12 @@ const SellerDashboard = () => {
 
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
                 <div className="premium-card overflow-hidden">
-                    <div className="p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-4">
-                        <div>
+                    <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
                             <h3 className="text-lg font-black text-gray-900">Visitas pendientes de cotización</h3>
                             <p className="text-sm text-gray-500 font-medium mt-1">Visitas completadas ayer sin cotización creada hasta ahora.</p>
                         </div>
-                        <span className="px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-black">
+                        <span className="shrink-0 px-4 py-2 rounded-xl bg-indigo-50 text-indigo-700 text-sm font-black">
                             {pendingVisits.length}
                         </span>
                     </div>
@@ -591,16 +597,16 @@ const SellerDashboard = () => {
                             <div className="p-8 text-center text-gray-400 italic">No hay visitas pendientes de cotización.</div>
                         ) : (
                             limitedPendingVisits.map((visit) => (
-                                <div key={visit.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                                    <div>
-                                        <p className="font-black text-gray-900">{visit.clientName}</p>
+                                <div key={visit.id} className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-black text-gray-900 break-words">{visit.clientName}</p>
                                         <p className="text-xs text-gray-500 font-bold">
                                             {visit.visitTime ? new Date(visit.visitTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'} · {visit.comunaOrZone}
                                         </p>
                                     </div>
                                     <button
                                         onClick={() => navigate('/quotations', { state: { client: { id: visit.clientId, name: visit.clientName } } })}
-                                        className="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase tracking-wider hover:bg-indigo-700 transition-colors"
+                                        className="w-full md:w-auto shrink-0 px-4 py-3 md:py-2 rounded-xl bg-indigo-600 text-white text-xs font-black uppercase tracking-wider hover:bg-indigo-700 transition-colors"
                                     >
                                         Cotizar
                                     </button>
@@ -611,12 +617,12 @@ const SellerDashboard = () => {
                 </div>
 
                 <div className="premium-card overflow-hidden">
-                    <div className="p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-4">
-                        <div>
+                    <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50/50 flex items-center justify-between gap-4">
+                        <div className="min-w-0">
                             <h3 className="text-lg font-black text-gray-900">Cotizaciones pendientes de pedido</h3>
                             <p className="text-sm text-gray-500 font-medium mt-1">Cotizaciones de ayer enviadas o aprobadas que aún no generan pedido.</p>
                         </div>
-                        <span className="px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-sm font-black">
+                        <span className="shrink-0 px-4 py-2 rounded-xl bg-rose-50 text-rose-700 text-sm font-black">
                             {pendingQuotations.length}
                         </span>
                     </div>
@@ -625,9 +631,9 @@ const SellerDashboard = () => {
                             <div className="p-8 text-center text-gray-400 italic">No hay cotizaciones pendientes de pedido.</div>
                         ) : (
                             limitedPendingQuotations.map((quotation) => (
-                                <div key={quotation.id} className="p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                                    <div>
-                                        <p className="font-black text-gray-900">
+                                <div key={quotation.id} className="p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="font-black text-gray-900 break-words">
                                             Cotización #{quotation.folio ?? '-'} · {quotation.clientName}
                                         </p>
                                         <p className="text-xs text-gray-500 font-bold">
@@ -636,7 +642,7 @@ const SellerDashboard = () => {
                                     </div>
                                     <button
                                         onClick={() => navigate(`/quotations/${quotation.id}/order-proof`)}
-                                        className="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider hover:bg-emerald-700 transition-colors"
+                                        className="w-full md:w-auto shrink-0 px-4 py-3 md:py-2 rounded-xl bg-emerald-600 text-white text-xs font-black uppercase tracking-wider hover:bg-emerald-700 transition-colors"
                                     >
                                         Generar pedido
                                     </button>
@@ -647,26 +653,26 @@ const SellerDashboard = () => {
                 </div>
             </div>
 
-            <div className="premium-card p-6">
+            <div className="premium-card p-4 sm:p-6">
                 <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4">
                     <h3 className="text-lg font-black text-gray-900 flex items-center"><Filter size={18} className="mr-2 text-indigo-600" />Filtro histórico</h3>
-                    <div className="flex flex-wrap items-center gap-2">
-                        <div className="relative">
+                    <div className="flex items-center gap-2 w-full md:w-auto">
+                        <div className="relative flex-1 min-w-0 md:flex-none">
                             <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input type="date" value={fromDate} onChange={(e) => { setPreset('custom'); setFromDate(e.target.value); }} className="pl-9 pr-3 py-2 bg-white border border-gray-100 rounded-xl text-sm font-bold" />
+                            <input type="date" value={fromDate} onChange={(e) => { setPreset('custom'); setFromDate(e.target.value); }} className="w-full md:w-auto pl-9 pr-2 sm:pr-3 py-2 bg-white border border-gray-100 rounded-xl text-base sm:text-sm font-bold" />
                         </div>
                         <span className="text-xs text-gray-400 font-black uppercase">a</span>
-                        <div className="relative">
+                        <div className="relative flex-1 min-w-0 md:flex-none">
                             <Calendar size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" />
-                            <input type="date" value={toDate} onChange={(e) => { setPreset('custom'); setToDate(e.target.value); }} className="pl-9 pr-3 py-2 bg-white border border-gray-100 rounded-xl text-sm font-bold" />
+                            <input type="date" value={toDate} onChange={(e) => { setPreset('custom'); setToDate(e.target.value); }} className="w-full md:w-auto pl-9 pr-2 sm:pr-3 py-2 bg-white border border-gray-100 rounded-xl text-base sm:text-sm font-bold" />
                         </div>
                     </div>
                 </div>
 
-                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                    <div className="xl:col-span-2 premium-card p-5 border border-gray-50">
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-4 sm:gap-6">
+                    <div className="xl:col-span-2 premium-card p-4 sm:p-5 border border-gray-50">
                         <h4 className="font-black text-gray-900 mb-4">Visitas por día</h4>
-                        <div className="h-56 flex items-end gap-2">
+                        <div className="h-56 flex items-end gap-0.5 sm:gap-2">
                             {visitSeries.length === 0 ? (
                                 <div className="w-full h-full flex items-center justify-center text-gray-400 text-sm">Sin visitas en el rango seleccionado.</div>
                             ) : (
@@ -677,7 +683,7 @@ const SellerDashboard = () => {
                                             style={{ height: `${Math.max(8, (point.visits / maxBar) * 160)}px` }}
                                             title={`${point.date}: ${point.visits} visitas`}
                                         />
-                                        <span className="text-[10px] text-gray-400 font-bold">{point.label}</span>
+                                        <span className="text-[8px] sm:text-[10px] text-gray-400 font-bold max-w-full truncate">{point.label}</span>
                                     </div>
                                 ))
                             )}
@@ -703,10 +709,30 @@ const SellerDashboard = () => {
             </div>
 
             <div className="premium-card overflow-hidden">
-                <div className="p-6 border-b border-gray-100 bg-gray-50/50">
+                <div className="p-4 sm:p-6 border-b border-gray-100 bg-gray-50/50">
                     <h3 className="text-lg font-black text-gray-900">Últimas visitas</h3>
                 </div>
-                <div className="overflow-x-auto">
+                {/* Vista móvil: tarjetas */}
+                <div className="md:hidden divide-y divide-gray-50">
+                    {recentVisits.length === 0 ? (
+                        <div className="px-4 py-10 text-center text-gray-400 italic">No hay visitas en el rango seleccionado.</div>
+                    ) : (
+                        recentVisits.map((visit) => (
+                            <div key={visit.id} className="p-4 space-y-2">
+                                <div className="flex items-start justify-between gap-3">
+                                    <div className="min-w-0">
+                                        <p className="text-sm font-black text-gray-900 break-words">{visit.clients?.name || 'Sin cliente'}</p>
+                                        <p className="text-[11px] font-bold text-gray-500 uppercase break-words">{visit.clients?.comuna || visit.clients?.zone || '-'}</p>
+                                    </div>
+                                    {renderVisitStatusBadge(visit.status)}
+                                </div>
+                                <p className="text-xs font-bold text-gray-500">{visit.check_in_time ? new Date(visit.check_in_time).toLocaleString() : '-'}</p>
+                                <p className="text-xs text-gray-600 break-words">{visit.notes || 'Sin notas'}</p>
+                            </div>
+                        ))
+                    )}
+                </div>
+                <div className="hidden md:block overflow-x-auto">
                     <table className="w-full text-left">
                         <thead className="bg-white border-b border-gray-50">
                             <tr>
@@ -729,9 +755,7 @@ const SellerDashboard = () => {
                                         <td className="px-6 py-4 text-sm font-bold text-gray-900">{visit.clients?.name || 'Sin cliente'}</td>
                                         <td className="px-6 py-4 text-xs font-bold text-gray-500 uppercase">{visit.clients?.comuna || visit.clients?.zone || '-'}</td>
                                         <td className="px-6 py-4">
-                                            <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-wider ${visit.status === 'completed' ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-amber-50 text-amber-600 border border-amber-100'}`}>
-                                                {visit.status === 'completed' ? 'Completada' : 'En curso'}
-                                            </span>
+                                            {renderVisitStatusBadge(visit.status)}
                                         </td>
                                         <td className="px-6 py-4 text-xs text-gray-600">{visit.notes || 'Sin notas'}</td>
                                     </tr>

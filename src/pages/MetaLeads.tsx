@@ -323,10 +323,10 @@ const MetaLeads = () => {
     }
 
     return (
-        <div className="space-y-8 max-w-7xl mx-auto pb-12">
+        <div className="space-y-6 sm:space-y-8 max-w-7xl mx-auto pb-12">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
+                <div className="min-w-0">
+                    <h1 className="text-2xl sm:text-4xl font-black text-gray-900 tracking-tight flex items-center gap-3">
                         <Megaphone className="text-indigo-600" />
                         Meta Leads
                     </h1>
@@ -366,11 +366,12 @@ const MetaLeads = () => {
             </div>
 
             {leads.length === 0 ? (
-                <div className="premium-card p-8 text-center text-gray-500 font-bold">
+                <div className="premium-card p-5 sm:p-8 text-center text-gray-500 font-bold">
                     No hay Meta Leads sin asignar por ahora.
                 </div>
             ) : (
                 <div className="premium-card border border-gray-100 overflow-hidden">
+                    <p className="md:hidden px-4 pt-3 text-[10px] font-black uppercase tracking-widest text-gray-400">Desliza →</p>
                     <div className="overflow-x-auto">
                         <table className="min-w-[1200px] w-full text-sm">
                             <thead className="bg-gray-50 border-b border-gray-100">
