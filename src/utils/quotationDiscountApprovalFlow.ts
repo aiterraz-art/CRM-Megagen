@@ -40,9 +40,23 @@ export const fetchLatestDiscountApproval = async (quotationId: string) => {
     return data || null;
 };
 
+/**
+ * Una solicitud solo cubre la version de la cotizacion que se envio a autorizar: si los items
+ * cambiaron despues (items_updated_at lo mantiene un trigger), hay que pedir una nueva.
+ * La base aplica la misma regla en convert_quotation_to_order.
+ */
+export const isDiscountApprovalCurrent = (approval: any, quotation: any) => {
+    const itemsUpdatedAt = Date.parse(String(quotation?.items_updated_at || ''));
+    if (!Number.isFinite(itemsUpdatedAt)) return true;
+    const requestedAt = Date.parse(String(approval?.requested_at || ''));
+    return Number.isFinite(requestedAt) && requestedAt >= itemsUpdatedAt;
+};
+
+export type DiscountApprovalRequestStatus = 'new_request' | 'rejected' | 'outdated';
+
 type ApprovalReasonContext = {
     quotation: any;
-    status: 'new_request' | 'rejected';
+    status: DiscountApprovalRequestStatus;
     maxDiscountPct: number;
     limitPct: number;
 };
@@ -94,11 +108,13 @@ export const ensureDiscountApprovalBeforeOrderConversion = async ({
         ? await fetchLatestDiscountApproval(quotation.id)
         : latestApproval;
 
-    if (currentApproval?.status === 'approved') {
+    const approvalIsCurrent = currentApproval ? isDiscountApprovalCurrent(currentApproval, quotation) : false;
+
+    if (currentApproval?.status === 'approved' && approvalIsCurrent) {
         return { allowed: true, action: 'approved', approval: currentApproval };
     }
 
-    if (currentApproval?.status === 'pending') {
+    if (currentApproval?.status === 'pending' && approvalIsCurrent) {
         return {
             allowed: false,
             action: 'pending',
@@ -109,7 +125,9 @@ export const ensureDiscountApprovalBeforeOrderConversion = async ({
 
     const requestReason = await requestReasonProvider({
         quotation,
-        status: currentApproval?.status === 'rejected' ? 'rejected' : 'new_request',
+        status: currentApproval && !approvalIsCurrent
+            ? 'outdated'
+            : currentApproval?.status === 'rejected' ? 'rejected' : 'new_request',
         maxDiscountPct,
         limitPct: effectiveLimitPct,
     });
@@ -165,7 +183,7 @@ export const ensureDiscountApprovalBeforeOrderConversion = async ({
         allowed: false,
         action: 'requested',
         approval: approvalRow,
-        message: currentApproval?.status === 'rejected'
+        message: currentApproval?.status === 'rejected' || (currentApproval && !approvalIsCurrent)
             ? 'Se envió una nueva solicitud de autorización de descuento. Cuando sea aprobada, el pedido se generará y enviará a facturación automáticamente.'
             : 'Se envió la solicitud de autorización de descuento. Cuando sea aprobada, el pedido se generará y enviará a facturación automáticamente.',
     };

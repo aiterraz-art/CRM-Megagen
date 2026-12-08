@@ -1459,6 +1459,7 @@ export interface Database {
                     interaction_type: string | null
                     lost_reason: string | null
                     created_at: string | null
+                    items_updated_at: string | null
                 }
                 Insert: {
                     id?: string

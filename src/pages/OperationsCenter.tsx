@@ -485,9 +485,20 @@ const OperationsCenter = () => {
         upsertApprovalNotice({ id, tone: 'progress', title: `${approve ? 'Aprobando' : 'Rechazando'} ${label}…` });
 
         try {
-            const { error } = await supabase.from('approval_requests').update(payload).eq('id', id);
+            // Solo se resuelve si sigue pendiente: otra persona (u otra pestaña con la lista
+            // desactualizada) pudo decidirla ya, y su decision no debe pisarse.
+            const { data: updatedRows, error } = await supabase
+                .from('approval_requests')
+                .update(payload)
+                .eq('id', id)
+                .eq('status', 'pending')
+                .select('id');
             if (error) {
                 upsertApprovalNotice({ id, tone: 'error', title: `No se pudo ${approve ? 'aprobar' : 'rechazar'} ${label}`, detail: error.message });
+                return;
+            }
+            if (!updatedRows || updatedRows.length === 0) {
+                upsertApprovalNotice({ id, tone: 'warning', title: `No se pudo ${approve ? 'aprobar' : 'rechazar'} ${label}`, detail: 'La solicitud ya fue resuelta por otra persona o no tienes acceso a ella. Se actualizó la lista.' });
                 return;
             }
 

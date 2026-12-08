@@ -9,7 +9,7 @@ import { formatPaymentTermsFromCreditDays, getClientCreditDays } from '../utils/
 import { isHeicLikeFile, prepareBrowserImageUpload } from '../utils/heic';
 import { formatOrderConversionErrorMessage } from '../utils/orderConversionErrors';
 import { uploadFileToStorage } from '../utils/storageUpload';
-import { ensureDiscountApprovalBeforeOrderConversion } from '../utils/quotationDiscountApprovalFlow';
+import { ensureDiscountApprovalBeforeOrderConversion, type DiscountApprovalRequestStatus } from '../utils/quotationDiscountApprovalFlow';
 
 const PAYMENT_PROOFS_BUCKET = 'payment-proofs';
 const PAYMENT_PROOF_MAX_BYTES = 20 * 1024 * 1024;
@@ -102,14 +102,16 @@ const QuotationOrderProof = () => {
         maxDiscountPct,
         limitPct,
     }: {
-        status: 'new_request' | 'rejected';
+        status: DiscountApprovalRequestStatus;
         maxDiscountPct: number;
         limitPct: number;
     }) => {
         const approvalReasonText = `Esta cotización supera el descuento permitido (${maxDiscountPct.toFixed(2)}% > ${limitPct.toFixed(2)}%).`;
         const message = status === 'rejected'
             ? `La última autorización fue rechazada. ${approvalReasonText} Escribe el motivo para reenviar la solicitud de descuento.`
-            : `${approvalReasonText} Escribe el motivo para solicitar autorización antes de generar el pedido.`;
+            : status === 'outdated'
+                ? `La cotización cambió después de la última solicitud de autorización, así que esa autorización ya no aplica. ${approvalReasonText} Escribe el motivo para solicitar una nueva.`
+                : `${approvalReasonText} Escribe el motivo para solicitar autorización antes de generar el pedido.`;
         const reason = window.prompt(message, '');
         const trimmed = String(reason || '').trim();
         return trimmed || null;

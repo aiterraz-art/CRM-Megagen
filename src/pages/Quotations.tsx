@@ -20,8 +20,10 @@ import { logQuotationOrderConversionSafe } from '../utils/quotationOrderConversi
 import { formatPaymentTermsFromCreditDays, getClientCreditDays, getPaymentTermsFromCreditDays } from '../utils/credit';
 import {
     ensureDiscountApprovalBeforeOrderConversion,
+    isDiscountApprovalCurrent,
     SELLER_MAX_DISCOUNT_PCT,
     getQuotationMaxDiscountPct,
+    type DiscountApprovalRequestStatus,
 } from '../utils/quotationDiscountApprovalFlow';
 import { isHeicLikeFile, prepareBrowserImageUpload } from '../utils/heic';
 import { buildQuotationPreviewData } from '../utils/quotationPreview';
@@ -358,7 +360,7 @@ const Quotations: React.FC = () => {
         maxDiscountPct,
         limitPct,
     }: {
-        status: 'new_request' | 'rejected';
+        status: DiscountApprovalRequestStatus;
         maxDiscountPct: number;
         limitPct: number;
     }) => {
@@ -367,7 +369,9 @@ const Quotations: React.FC = () => {
             : `Esta cotización supera el descuento permitido (${maxDiscountPct.toFixed(2)}% > ${limitPct.toFixed(2)}%).`;
         const message = status === 'rejected'
             ? `La última autorización fue rechazada. ${approvalReasonText} Escribe el motivo para reenviar la solicitud de descuento.`
-            : `${approvalReasonText} Escribe el motivo para solicitar autorización antes de generar el pedido.`;
+            : status === 'outdated'
+                ? `La cotización cambió después de la última solicitud de autorización, así que esa autorización ya no aplica. ${approvalReasonText} Escribe el motivo para solicitar una nueva.`
+                : `${approvalReasonText} Escribe el motivo para solicitar autorización antes de generar el pedido.`;
         const reason = window.prompt(message, '');
         const trimmed = String(reason || '').trim();
         return trimmed || null;
@@ -1120,6 +1124,18 @@ const Quotations: React.FC = () => {
             const orderRef = q?.linked_order_folio ? `#${q.linked_order_folio}` : 'existente';
             alert(`Esta cotización ya fue convertida a pedido ${orderRef} y ya no se puede editar.`);
             return;
+        }
+        // Una autorizacion de descuento cubre solo los items que se enviaron a revisar.
+        const discountApproval = q?.discount_approval;
+        if (discountApproval && isDiscountApprovalCurrent(discountApproval, q)) {
+            if (discountApproval.status === 'pending') {
+                alert('Esta cotización tiene una autorización de descuento pendiente. Espera la resolución antes de editarla, para que quien aprueba revise los mismos ítems que se van a vender.');
+                return;
+            }
+            if (discountApproval.status === 'approved'
+                && !confirm('Esta cotización ya tiene el descuento autorizado. Si cambias los ítems, la autorización dejará de valer y tendrás que solicitarla de nuevo para generar el pedido. ¿Continuar?')) {
+                return;
+            }
         }
         setEditingQuotation(q);
         setSelectedClient(q.client);
@@ -2547,9 +2563,18 @@ const Quotations: React.FC = () => {
 
                                 <div className="flex flex-wrap items-center gap-2">
                                     {q.discount_approval?.status && (
-                                        <span className={`px-1.5 py-1 rounded-lg text-[8px] font-black uppercase border ${q.discount_approval.status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-100' : q.discount_approval.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-red-50 text-red-700 border-red-100'}`}>
-                                            Desc. {q.discount_approval.status === 'pending' ? 'Pendiente' : q.discount_approval.status === 'approved' ? 'Aprobado' : 'Rechazado'}
-                                        </span>
+                                        !isDiscountApprovalCurrent(q.discount_approval, q) && q.discount_approval.status !== 'rejected' ? (
+                                            <span
+                                                title="La cotización cambió después de la solicitud: hay que pedir la autorización de nuevo."
+                                                className="px-1.5 py-1 rounded-lg text-[8px] font-black uppercase border bg-gray-50 text-gray-600 border-gray-200"
+                                            >
+                                                Desc. por renovar
+                                            </span>
+                                        ) : (
+                                            <span className={`px-1.5 py-1 rounded-lg text-[8px] font-black uppercase border ${q.discount_approval.status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-100' : q.discount_approval.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-red-50 text-red-700 border-red-100'}`}>
+                                                Desc. {q.discount_approval.status === 'pending' ? 'Pendiente' : q.discount_approval.status === 'approved' ? 'Aprobado' : 'Rechazado'}
+                                            </span>
+                                        )
                                     )}
                                     <div className="flex items-center gap-1 ml-auto">
                                         {q.location && (
