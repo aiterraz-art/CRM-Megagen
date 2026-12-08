@@ -3,7 +3,7 @@ import { X, MapPin, Phone, Mail, Building2, FileText, ShoppingBag, Clock, FileSp
 import { supabase } from '../../services/supabase';
 import { ATTEMPT_CHANNELS, ATTEMPT_OUTCOMES } from '../../utils/reactivation';
 import { Database } from '../../types/supabase';
-import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+import { APIProvider, Map, AdvancedMarker, Pin, useMap } from '@vis.gl/react-google-maps';
 import { useNavigate } from 'react-router-dom';
 import CallOutcomeModal from './CallOutcomeModal';
 import ScheduleVisitModal from './ScheduleVisitModal';
@@ -154,6 +154,27 @@ const extractErrorMessage = (error: unknown) => {
     return 'desconocido';
 };
 
+// Keeps the map centered on the client. The map's box grows after mount (the
+// overview column loads its content asynchronously), and Google Maps keeps the
+// original pixel center on resize, which leaves the pin off-center or hidden.
+const KeepMapCentered = ({ lat, lng }: { lat: number; lng: number }) => {
+    const map = useMap();
+
+    useEffect(() => {
+        if (!map) return;
+        const center = { lat, lng };
+        map.setCenter(center);
+
+        const container = map.getDiv();
+        if (typeof ResizeObserver === 'undefined' || !container) return;
+        const observer = new ResizeObserver(() => map.setCenter(center));
+        observer.observe(container);
+        return () => observer.disconnect();
+    }, [map, lat, lng]);
+
+    return null;
+};
+
 const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailModalProps) => {
     const navigate = useNavigate();
     const { profile, hasPermission } = useUser();
@@ -186,6 +207,12 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
     const [showVirtualVisitModal, setShowVirtualVisitModal] = useState(false);
 
     const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
+    const clientPosition = useMemo(() => {
+        const lat = Number(client.lat);
+        const lng = Number(client.lng);
+        if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) return null;
+        return { lat, lng };
+    }, [client.lat, client.lng]);
     const show3DentalClientFields = is3DentalCompany();
     const clientRutVariants = buildCollectionsRutVariants(client.rut);
     const normalizedClientRut = normalizeCollectionsRut(client.rut);
@@ -857,10 +884,11 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
                                         </div>
                                     </div>
                                     <div className="h-[240px] sm:h-full min-h-[240px] sm:min-h-[300px] rounded-3xl overflow-hidden shadow-lg border-2 border-white">
-                                        {client.lat && client.lng && GOOGLE_MAPS_API_KEY ? (
+                                        {clientPosition && GOOGLE_MAPS_API_KEY ? (
                                             <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
-                                                <Map defaultCenter={{ lat: client.lat, lng: client.lng }} defaultZoom={15} mapId="CLIENT_DETAIL_MAP" className="w-full h-full">
-                                                    <AdvancedMarker position={{ lat: client.lat, lng: client.lng }}><Pin background={'#4F46E5'} borderColor={'#312E81'} glyphColor={'#FFF'} /></AdvancedMarker>
+                                                <Map key={client.id} defaultCenter={clientPosition} defaultZoom={15} mapId="CLIENT_DETAIL_MAP" className="w-full h-full">
+                                                    <KeepMapCentered lat={clientPosition.lat} lng={clientPosition.lng} />
+                                                    <AdvancedMarker position={clientPosition}><Pin background={'#4F46E5'} borderColor={'#312E81'} glyphColor={'#FFF'} /></AdvancedMarker>
                                                 </Map>
                                             </APIProvider>
                                         ) : (
