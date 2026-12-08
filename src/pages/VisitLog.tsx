@@ -38,6 +38,7 @@ const VisitLog = () => {
     const [showOrder, setShowOrder] = useState(false);
     const [showEvidence, setShowEvidence] = useState(false);
     const [finishing, setFinishing] = useState(false);
+    const [checkingIn, setCheckingIn] = useState(false);
     const [showNotesModal, setShowNotesModal] = useState(false);
     const [visitNotes, setVisitNotes] = useState('');
     const [leadScore, setLeadScore] = useState<number | null>(null);
@@ -176,6 +177,7 @@ const VisitLog = () => {
             if (!confirmForce) return;
         }
 
+        setCheckingIn(true);
         try {
             // Use Global Context to start visit
             const newVisit = await startVisit(clientId);
@@ -189,6 +191,8 @@ const VisitLog = () => {
         } catch (error: any) {
             console.error("Catch error:", error);
             alert(`Error inesperado: ${error.message || 'Error desconocido'}`);
+        } finally {
+            setCheckingIn(false);
         }
     };
 
@@ -435,10 +439,10 @@ const VisitLog = () => {
                         </div>
                         <button
                             onClick={handleCheckIn}
-                            className={`w-full max-w-sm py-5 rounded-[2rem] font-black text-lg shadow-2xl transition-all active:scale-95 ${isNear ? 'bg-dental-600 text-white shadow-dental-200' : 'bg-red-500 text-white shadow-red-200'}`}
-                        // DISABLED REMOVED to allow force check-in
+                            disabled={checkingIn}
+                            className={`w-full max-w-sm py-5 rounded-[2rem] font-black text-lg shadow-2xl transition-all active:scale-95 disabled:opacity-60 disabled:cursor-wait ${isNear ? 'bg-dental-600 text-white shadow-dental-200' : 'bg-red-500 text-white shadow-red-200'}`}
                         >
-                            {isNear ? 'Establish Check-in' : 'Forzar Check-in (Fuera de Rango)'}
+                            {checkingIn ? 'Iniciando...' : isNear ? 'Establish Check-in' : 'Forzar Check-in (Fuera de Rango)'}
                         </button>
                     </div>
                 ) : (

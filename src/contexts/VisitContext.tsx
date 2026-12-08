@@ -1,9 +1,8 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { supabase } from '../services/supabase';
-import { checkGPSConnection } from '../utils/gps';
 import { Database } from '../types/supabase';
 import { useUser } from './UserContext';
-import { queueVisitCheckoutLocation } from '../services/locationQueue';
+import { queueVisitCheckinLocation, queueVisitCheckoutLocation } from '../services/locationQueue';
 import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 import { getVirtualChannelLabel, getVirtualOutcomeLabel, isVirtualVisit, VIRTUAL_VISIT_TYPE, VirtualChannel, VirtualCheckoutDetails } from '../utils/virtualVisits';
 
@@ -22,6 +21,10 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
     const { profile } = useUser();
     const [activeVisit, setActiveVisit] = useState<Visit | null>(null);
     const [loading, setLoading] = useState(true);
+    // A slow phone invites a second tap: both calls share the first one's promise
+    // instead of creating (or closing) the visit twice.
+    const startInFlight = useRef<Promise<Visit | null> | null>(null);
+    const endInFlight = useRef<Promise<boolean> | null>(null);
 
     useEffect(() => {
         const fetchActiveVisit = async () => {
@@ -103,7 +106,28 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         };
     }, [profile]);
 
-    const startVisit = async (clientId: string, options?: { type?: string; channel?: VirtualChannel }) => {
+    const fetchOpenVisit = async (): Promise<Visit | null> => {
+        if (!profile?.id) return null;
+        const { data } = await supabase
+            .from('visits')
+            .select('*')
+            .eq('sales_rep_id', profile.id)
+            .eq('status', 'in_progress')
+            .order('check_in_time', { ascending: false })
+            .limit(1);
+        return data?.[0] ?? null;
+    };
+
+    const startVisit = (clientId: string, options?: { type?: string; channel?: VirtualChannel }) => {
+        if (!startInFlight.current) {
+            startInFlight.current = doStartVisit(clientId, options).finally(() => {
+                startInFlight.current = null;
+            });
+        }
+        return startInFlight.current;
+    };
+
+    const doStartVisit = async (clientId: string, options?: { type?: string; channel?: VirtualChannel }): Promise<Visit | null> => {
         if (!profile?.id) return null;
 
         if (activeVisit) {
@@ -111,47 +135,20 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             return null;
         }
 
-        // Safety check: Ensure no other visit is legally in progress in the DB
-        // This prevents "zombie" visits if the local state was lost (e.g. refresh)
-        // Using limit(1) + array destructuring to handle cases where multiple duplicates might already exist
-        const { data: existingList } = await supabase
-            .from('visits')
-            .select('*')
-            .eq('sales_rep_id', profile.id)
-            .eq('status', 'in_progress')
-            .limit(1);
-
-        const existing = existingList?.[0];
-
+        // A visit left open in the database (lost local state, another device) is resumed
+        // so the seller closes it instead of stacking a second one.
+        const existing = await fetchOpenVisit();
         if (existing) {
-            console.log("Found existing stuck visit, resuming:", existing);
+            console.log("Found existing open visit, resuming:", existing);
             setActiveVisit(existing);
-
-            // If the user is trying to check-in to the SAME client, return existing
-            // If different client, we should probably warn them or auto-close the old one? 
-            // For now, let's just resume the old one to force them to close it.
             return existing;
         }
 
         const isVirtual = options?.type === VIRTUAL_VISIT_TYPE;
 
-        // Capture Location for Audit (virtual visits happen remotely: no location)
-        let checkInLat = null;
-        let checkInLng = null;
-
-        if (!isVirtual) {
-            try {
-                const pos = await checkGPSConnection({ showAlert: false, timeoutMs: 12000, retries: 1, minAccuracyMeters: 200 });
-                checkInLat = pos.coords.latitude;
-                checkInLng = pos.coords.longitude;
-            } catch (geoError) {
-                console.warn("Could not get geolocation for check-in audit:", geoError);
-                // We continue anyway, as blocking logic is handled in frontend if desired.
-                // But we try to capture it for "knowing where users are".
-            }
-        }
-
         try {
+            // The visit is saved first and its location is filled in afterwards: waiting for
+            // the GPS here left the check-in hanging for up to ~25 seconds on phones.
             const { data, error } = await supabase.from('visits').insert({
                 client_id: clientId,
                 check_in_time: new Date().toISOString(),
@@ -159,16 +156,29 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                 status: 'in_progress',
                 type: options?.type || null,
                 channel: isVirtual ? options?.channel || null : null,
-                lat: checkInLat, // Audit: Check-in location
-                lng: checkInLng, // Audit: Check-in location
                 scheduled_at: new Date().toISOString() // Required by DB constraint
             }).select().single();
 
+            if (error) {
+                // The database allows one open visit per seller: another tab or device won.
+                if (error.code === '23505') {
+                    const open = await fetchOpenVisit();
+                    if (open) {
+                        setActiveVisit(open);
+                        return open;
+                    }
+                }
+                throw error;
+            }
+
             if (data) {
                 setActiveVisit(data);
+                // Cold visits record the location they already captured themselves.
+                if (!isVirtual && options?.type !== 'cold_visit') {
+                    void queueVisitCheckinLocation({ visit_id: data.id, seller_id: profile.id });
+                }
                 return data;
             }
-            if (error) throw error;
         } catch (error: any) {
             console.error("Error starting visit:", error);
             alert(`Error trying to start visit:\n${error.message}\n${error.details || ''}\n${error.hint || ''}`);
@@ -176,63 +186,55 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
         return null;
     };
 
-    const endVisit = async (options?: { notes?: string; virtual?: VirtualCheckoutDetails }) => {
+    const endVisit = (options?: { notes?: string; virtual?: VirtualCheckoutDetails }) => {
+        if (!endInFlight.current) {
+            endInFlight.current = doEndVisit(options).finally(() => {
+                endInFlight.current = null;
+            });
+        }
+        return endInFlight.current;
+    };
+
+    const doEndVisit = async (options?: { notes?: string; virtual?: VirtualCheckoutDetails }) => {
         if (!activeVisit) return false;
 
-        const closingVisitId = activeVisit.id;
-        const isVirtual = isVirtualVisit(activeVisit);
+        const closingVisit = activeVisit;
+        const isVirtual = isVirtualVisit(closingVisit);
         const virtual = isVirtual ? options?.virtual : undefined;
 
         try {
-            // Get location (not for virtual visits)
-            let lat = null;
-            let lng = null;
-
-            if (!isVirtual) {
-                try {
-                    const pos = await checkGPSConnection({ showAlert: false, timeoutMs: 12000, maximumAgeMs: 2000, retries: 1, minAccuracyMeters: 200 });
-                    lat = pos.coords.latitude;
-                    lng = pos.coords.longitude;
-                } catch (geoError) {
-                    console.warn("Could not get geolocation for checkout:", geoError);
-                    // Continue without immediate location; queue retry after close.
-                }
-            }
-
+            // Close first, locate afterwards: waiting for the GPS before saving made the
+            // checkout look stuck on phones, and sellers left the app with the visit still open.
             const { error } = await supabase.from('visits').update({
                 check_out_time: new Date().toISOString(),
                 status: 'completed',
                 notes: options?.notes || null,
-                check_out_lat: lat as number | undefined,
-                check_out_lng: lng as number | undefined,
                 ...(virtual ? {
                     outcome: virtual.outcome,
                     duration_minutes: virtual.durationMinutes,
                     next_action_at: virtual.nextActionAt
                 } : {})
-            } as any).eq('id', closingVisitId);
+            } as any).eq('id', closingVisit.id);
 
             if (error) {
                 console.error("Error closing visit in DB:", error);
                 alert(`Error al guardar término de visita: ${error.message}\n\nAvisa a soporte si esto persiste.`);
                 // Do NOT clear activeVisit so user can try again
                 return false;
-            } else {
-                if (virtual?.nextActionAt) {
-                    await createFollowUpTask(activeVisit, virtual, options?.notes || '');
-                }
-                // If checkout location was unavailable at close time, retry in background queue.
-                if (!isVirtual && (lat === null || lng === null)) {
-                    void queueVisitCheckoutLocation({
-                        visit_id: closingVisitId,
-                        seller_id: profile?.id || activeVisit.sales_rep_id || ''
-                    });
-                }
-                // ONLY clear on success
-                setActiveVisit(null);
-                return true;
             }
 
+            setActiveVisit(null);
+
+            if (!isVirtual) {
+                void queueVisitCheckoutLocation({
+                    visit_id: closingVisit.id,
+                    seller_id: profile?.id || closingVisit.sales_rep_id || ''
+                });
+            }
+            if (virtual?.nextActionAt) {
+                await createFollowUpTask(closingVisit, virtual, options?.notes || '');
+            }
+            return true;
         } catch (error: any) {
             console.error("Error in endVisit process:", error);
             alert(`Error inesperado al terminar visita: ${error.message || 'Error desconocido'}`);
