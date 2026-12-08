@@ -25,6 +25,9 @@ const DEFAULT_FORM_DATA = {
     phone: '',
     email: '',
     address: '',
+    // True only when the address came from a Google Maps suggestion (or is an
+    // existing client's saved address left untouched), so every address is normalized.
+    addressVerified: false,
     office: '',
     lat: 0,
     lng: 0,
@@ -46,6 +49,7 @@ const buildClientFormData = (initialData?: Partial<Client> | null) => ({
     phone: initialData?.phone || '',
     email: initialData?.email || '',
     address: initialData?.address || '',
+    addressVerified: Boolean(initialData?.address),
     office: initialData?.office || '',
     lat: initialData?.lat || 0,
     lng: initialData?.lng || 0,
@@ -105,7 +109,7 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
 
         autocomplete.addListener('place_changed', () => {
             const place = autocomplete.getPlace();
-            if (place.geometry?.location) {
+            if (place.geometry?.location && place.formatted_address) {
                 const lat = place.geometry.location.lat();
                 const lng = place.geometry.location.lng();
                 const address = place.formatted_address || '';
@@ -118,7 +122,7 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
                     }
                 });
 
-                setFormData(prev => ({ ...prev, address, lat, lng, comuna: comuna || prev.comuna }));
+                setFormData(prev => ({ ...prev, address, addressVerified: true, lat, lng, comuna: comuna || prev.comuna }));
             }
         });
     }, [effectiveOpen, placesLib]);
@@ -138,9 +142,15 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        if (!formData.addressVerified) {
+            alert('⚠️ Selecciona la dirección desde las sugerencias de Google Maps.\n\nEscribe la calle y número, y elige una opción de la lista. Oficina, depto o edificio van en "Información adicional".');
+            inputRef.current?.focus();
+            return;
+        }
         setLoading(true);
         try {
-            await onSave(formData);
+            const { addressVerified: _addressVerified, ...clientData } = formData;
+            await onSave(clientData);
             if (persistenceKey) clearPersistedModalDraft(persistenceKey);
             hasInitializedRef.current = false;
             setRestoredOpen(false);
@@ -271,22 +281,31 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
                                     type="text"
                                     required
                                     value={formData.address}
-                                    onChange={(e) => handleChange('address', e.target.value)}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, address: e.target.value, addressVerified: false }))}
+                                    onKeyDown={(e) => {
+                                        // Enter picks the highlighted suggestion; don't let it submit the form.
+                                        if (e.key === 'Enter') e.preventDefault();
+                                    }}
                                     className="w-full pl-10 pr-4 py-3 bg-gray-50 border border-transparent rounded-xl font-bold text-gray-900 focus:bg-white focus:ring-2 focus:ring-indigo-100 focus:border-indigo-200 outline-none transition-all placeholder:font-medium placeholder:text-gray-300"
                                     placeholder="Buscar dirección en Google Maps..."
                                 />
                             </div>
+                            {formData.addressVerified ? (
+                                <p className="pl-1 text-xs font-bold text-emerald-600">✓ Dirección verificada en Google Maps</p>
+                            ) : formData.address.trim() ? (
+                                <p className="pl-1 text-xs font-bold text-amber-600">Selecciona una dirección de la lista de sugerencias</p>
+                            ) : null}
                         </div>
 
                         {/* Office / Dept */}
                         <div className="space-y-2">
-                            <label className="text-xs font-black text-gray-400 uppercase tracking-widest pl-1">Oficina / Depto</label>
+                            <label className="text-xs font-black text-gray-400 uppercase tracking-widest pl-1">Información adicional</label>
                             <input
                                 type="text"
                                 value={formData.office}
                                 onChange={(e) => handleChange('office', e.target.value)}
                                 className="w-full px-4 py-3 bg-gray-50 border border-transparent rounded-xl font-bold text-gray-900 focus:bg-white focus:ring-2 focus:ring-indigo-100 focus:border-indigo-200 outline-none transition-all placeholder:font-medium placeholder:text-gray-300"
-                                placeholder="Ej. Of 402"
+                                placeholder="Ej. Of 402, Torre B, Edificio Costanera"
                             />
                         </div>
 

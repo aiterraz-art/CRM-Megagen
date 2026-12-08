@@ -238,6 +238,9 @@ const buildClientFormState = (assignedSellerId = '') => ({
     phone: '',
     email: '',
     address: '',
+    // True only when the address came from a Google Maps suggestion (or is an
+    // existing client's saved address left untouched), so every address is normalized.
+    addressVerified: false,
     lat: SANTIAGO_CENTER.lat,
     lng: SANTIAGO_CENTER.lng,
     notes: '',
@@ -409,9 +412,12 @@ const ClientsContent = () => {
                 }
             }
 
+            const isNormalizedPlace = Boolean(place.formatted_address) && typeof lat === 'number' && typeof lng === 'number';
+
             setClientForm((prev) => ({
                 ...prev,
                 address: formattedAddress || prev.address,
+                addressVerified: isNormalizedPlace,
                 lat: typeof lat === 'number' ? lat : prev.lat,
                 lng: typeof lng === 'number' ? lng : prev.lng,
                 comuna: comuna || prev.comuna
@@ -671,6 +677,7 @@ const ClientsContent = () => {
                 phone: clientToEdit.phone || '',
                 email: clientToEdit.email || '',
                 address: clientToEdit.address || '',
+                addressVerified: Boolean(clientToEdit.address),
                 lat: clientToEdit.lat ?? SANTIAGO_CENTER.lat,
                 lng: clientToEdit.lng ?? SANTIAGO_CENTER.lng,
                 notes: clientToEdit.notes || '',
@@ -762,6 +769,12 @@ const ClientsContent = () => {
         if (!isCreditOnlyEdit && (!clientForm.name || !normalizedRut || !clientForm.email || !clientForm.phone || !finalAddress || !clientForm.giro)) {
             alert("⚠️ Todos los campos son obligatorios (Nombre, RUT, Email, Teléfono, Dirección, Giro), excepto las Notas.");
             setSubmitting(false);
+            return;
+        }
+        if (!isCreditOnlyEdit && !clientForm.addressVerified) {
+            alert('⚠️ Selecciona la dirección desde las sugerencias de Google Maps.\n\nEscribe la calle y número, y elige una opción de la lista. Oficina, depto o edificio van en "Información adicional".');
+            setSubmitting(false);
+            inputRef.current?.focus();
             return;
         }
         if (!isCreditOnlyEdit && canAssignClientOwner && !clientForm.assignedSellerId) {
@@ -2797,15 +2810,24 @@ const ClientsContent = () => {
                                                             placeholder="Escribe una dirección y selecciónala desde Google Maps"
                                                             className="w-full p-4 bg-gray-50 border-transparent focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-2xl transition-all font-medium text-gray-700 outline-none"
                                                             value={clientForm.address}
-                                                            onChange={e => setClientForm({ ...clientForm, address: e.target.value })}
+                                                            onChange={e => setClientForm({ ...clientForm, address: e.target.value, addressVerified: false })}
+                                                            onKeyDown={e => {
+                                                                // Enter picks the highlighted suggestion; don't let it submit the form.
+                                                                if (e.key === 'Enter') e.preventDefault();
+                                                            }}
                                                         />
                                                     </div>
+                                                    {clientForm.addressVerified ? (
+                                                        <p className="ml-1 text-xs font-bold text-emerald-600">✓ Dirección verificada en Google Maps</p>
+                                                    ) : clientForm.address.trim() ? (
+                                                        <p className="ml-1 text-xs font-bold text-amber-600">Selecciona una dirección de la lista de sugerencias</p>
+                                                    ) : null}
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Oficina / Depto</label>
+                                                    <label className="text-xs font-black text-gray-400 uppercase tracking-widest ml-1">Información adicional</label>
                                                     <input
                                                         type="text"
-                                                        placeholder="Ej: Of 402"
+                                                        placeholder="Ej: Of 402, Torre B, Edificio Costanera"
                                                         className="w-full p-4 bg-gray-50 border-transparent focus:bg-white focus:border-indigo-500 focus:ring-4 focus:ring-indigo-500/10 rounded-2xl transition-all font-medium text-gray-700 outline-none"
                                                         value={clientForm.office}
                                                         onChange={e => setClientForm({ ...clientForm, office: e.target.value })}
