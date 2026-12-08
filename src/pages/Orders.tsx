@@ -829,6 +829,11 @@ const Orders = () => {
             return;
         }
 
+        if (isCourierShipment(order) || String(order.delivery_status || '').toLowerCase() === 'courier_shipped') {
+            alert('Este pedido ya se envió por encomienda y no puede cancelarse desde aquí.');
+            return;
+        }
+
         const reason = window.prompt(
             `Motivo de cancelación del pedido #${order.folio ?? order.id.slice(0, 8)}:`,
             'Comprobante adjunto por error'
@@ -946,24 +951,20 @@ const Orders = () => {
         setCourierModalError(null);
 
         try {
-            const isDelivered = normalizeDeliveryStatus(courierModalOrder.delivery_status) === 'delivered';
-            const { error } = await supabase
-                .from('orders')
-                .update({
-                    shipment_method: 'courier',
-                    courier_name: courierProvider,
-                    tracking_number: normalizedTracking,
-                    courier_marked_at: new Date().toISOString(),
-                    courier_marked_by: profile.id,
-                    delivery_status: isDelivered ? 'delivered' : 'courier_shipped'
-                })
-                .eq('id', courierModalOrder.id);
+            // La base valida el estado del pedido y lo retira de la cola de despacho local,
+            // para que no salga dos veces.
+            const { data, error } = await supabase.rpc('mark_order_courier_shipment', {
+                p_order_id: courierModalOrder.id,
+                p_courier_name: courierProvider,
+                p_tracking_number: normalizedTracking
+            });
 
             if (error) throw error;
 
+            const removedFromDispatch = Number((data as { removed_queue_items?: number } | null)?.removed_queue_items || 0) > 0;
             await fetchOrders();
             closeCourierModal();
-            alert(`Pedido #${courierModalOrder.folio ?? '-'} marcado como encomienda correctamente.`);
+            alert(`Pedido #${courierModalOrder.folio ?? '-'} marcado como encomienda correctamente.${removedFromDispatch ? ' Se retiró de la cola de despacho local.' : ''}`);
         } catch (error: any) {
             console.error('Error saving courier shipment:', error);
             setCourierModalError(error?.message || 'No se pudo guardar la encomienda.');
@@ -1005,7 +1006,8 @@ const Orders = () => {
         const isDispatchLocked = ['assigned', 'out_for_delivery', 'delivered'].includes(String(order.delivery_status || '').toLowerCase());
         const hasCourier = isCourierShipment(order);
         const canEditCourier = canManageCourier && !isCancelled && (!isDispatchLocked || hasCourier);
-        return { canResend, canRetryEmail, canCancel, canManageCourier, isCancelled, isDispatchLocked, hasCourier, canEditCourier };
+        const isShippedByCourier = hasCourier || String(order.delivery_status || '').toLowerCase() === 'courier_shipped';
+        return { canResend, canRetryEmail, canCancel, canManageCourier, isCancelled, isDispatchLocked, hasCourier, canEditCourier, isShippedByCourier };
     };
 
     const renderOrderStatusBadge = (order: EnrichedOrder) => (
@@ -1069,7 +1071,7 @@ const Orders = () => {
 
     // Acciones compartidas entre la tabla (desktop) y las tarjetas (móvil).
     const renderOrderActions = (order: EnrichedOrder, variant: 'table' | 'card') => {
-        const { canResend, canCancel, canManageCourier, isCancelled, isDispatchLocked, hasCourier, canEditCourier } = getOrderRowContext(order);
+        const { canResend, canCancel, canManageCourier, isCancelled, isDispatchLocked, hasCourier, canEditCourier, isShippedByCourier } = getOrderRowContext(order);
         const isCard = variant === 'card';
         const containerClass = isCard ? 'grid grid-cols-2 gap-2' : 'flex flex-col items-start gap-2';
         const sizeClass = isCard ? 'justify-center min-h-[40px] text-center' : '';
@@ -1159,13 +1161,15 @@ const Orders = () => {
                 {canCancel ? (
                     <button
                         onClick={() => handleCancelOrder(order)}
-                        disabled={isCancelled || isDispatchLocked || cancellingOrderId === order.id}
+                        disabled={isCancelled || isDispatchLocked || isShippedByCourier || cancellingOrderId === order.id}
                         title={
                             isCancelled
                                 ? 'Este pedido ya fue cancelado.'
                                 : isDispatchLocked
                                     ? 'No se puede cancelar un pedido ya asignado a despacho o entregado.'
-                                    : 'Cancelar pedido y reabrir cotización'
+                                    : isShippedByCourier
+                                        ? 'No se puede cancelar un pedido ya enviado por encomienda.'
+                                        : 'Cancelar pedido y reabrir cotización'
                         }
                         className={`inline-flex items-center px-3 py-2 rounded-xl border border-amber-200 bg-amber-50 text-amber-700 text-[11px] font-black uppercase tracking-wider hover:bg-amber-100 transition-all disabled:opacity-50 disabled:cursor-not-allowed ${sizeClass}`}
                     >

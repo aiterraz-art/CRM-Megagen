@@ -1731,6 +1731,14 @@ export interface Database {
                 }
                 Returns: Json
             }
+            mark_order_courier_shipment: {
+                Args: {
+                    p_order_id: string
+                    p_courier_name: string
+                    p_tracking_number: string
+                }
+                Returns: Json
+            }
             search_clients_readonly: {
                 Args: {
                     p_search: string

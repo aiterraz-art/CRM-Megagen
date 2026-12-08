@@ -178,10 +178,13 @@ serve(async (req) => {
 
     const { data: order, error: orderError } = await serviceClient
       .from("orders")
-      .select("id, folio, quotation_id, client_id, user_id, total_amount, payment_proof_path, payment_proof_name, payment_proof_mime_type")
+      .select("id, folio, status, quotation_id, client_id, user_id, total_amount, payment_proof_path, payment_proof_name, payment_proof_mime_type")
       .eq("id", orderId)
       .single();
     if (orderError || !order) throw orderError || new Error("Order not found");
+    if (String(order.status || "").toLowerCase() === "cancelled") {
+      throw new Error("El pedido está cancelado y no se envía a facturación");
+    }
 
     const isAllowedActor = order.user_id === authUser.id
       || await userHasPermission(serviceClient, authUser.id, "RESEND_ORDER_EMAIL")
