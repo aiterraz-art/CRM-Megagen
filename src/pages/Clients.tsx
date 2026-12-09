@@ -9,6 +9,7 @@ import { useUser } from '../contexts/UserContext';
 import { ID_FILTER_CHUNK_SIZE, chunkArray } from '../utils/chunk';
 import { APIProvider, Map, AdvancedMarker, Pin, useMapsLibrary, useMap } from '@vis.gl/react-google-maps';
 import ClientDetailModal from '../components/modals/ClientDetailModal';
+import CallOutcomeModal from '../components/modals/CallOutcomeModal';
 import { checkGPSConnection } from '../utils/gps';
 import { sendGmailMessage } from '../utils/gmail';
 import { isProspectStatus } from '../utils/prospect';
@@ -215,7 +216,63 @@ const fallbackRutLookup = async (normalizedRut: string, profileId?: string | nul
     };
 };
 
-const getDistanceFromLatLonInKm = (lat1: number, lon1: number, lat2: number, lon2: number) => {
+/**
+ * Lee la tabla de clientes completa, por tramos.
+ *
+ * PostgREST corta cada respuesta en `max-rows` filas (1000 en el Supabase autoalojado).
+ * Con una sola consulta las importaciones masivas no veian a los clientes que quedaban
+ * fuera del corte: los trataban como nuevos y el alta chocaba con el RUT ya existente.
+ */
+const fetchAllClientRows = async <T,>(columns: string): Promise<T[]> => {
+    const PAGE_SIZE = 1000;
+    const rows: T[] = [];
+    for (let from = 0; ; from += PAGE_SIZE) {
+        const { data, error } = await supabase
+            .from('clients')
+            .select(columns)
+            .order('created_at', { ascending: true })
+            .order('id', { ascending: true })
+            .range(from, from + PAGE_SIZE - 1);
+        if (error) throw error;
+        if (!data || data.length === 0) break;
+        rows.push(...(data as unknown as T[]));
+    }
+    return rows;
+};
+
+const rutLookupKey = (rut: string | null | undefined) => normalizeRut(rut || '').toUpperCase();
+
+/**
+ * Indice en memoria de la cartera para las importaciones: busca por id y por RUT en
+ * tiempo constante, en lugar de recorrer la cartera completa en cada fila del Excel.
+ */
+const buildClientIndex = <T extends { id: string; rut: string | null }>(initial: T[]) => {
+    const byId = new globalThis.Map<string, T>();
+    const byRut = new globalThis.Map<string, T>();
+    const put = (client: T) => {
+        const previous = byId.get(client.id);
+        if (previous?.rut) {
+            const previousKey = rutLookupKey(previous.rut);
+            if (byRut.get(previousKey)?.id === client.id) byRut.delete(previousKey);
+        }
+        byId.set(client.id, client);
+        const key = rutLookupKey(client.rut);
+        // Ante RUT repetidos se conserva el cliente mas antiguo, igual que hacia find().
+        if (key && !byRut.has(key)) byRut.set(key, client);
+    };
+    initial.forEach(put);
+    return {
+        put,
+        getById: (id: string) => byId.get(id) || null,
+        getByRut: (rut: string | null | undefined) => {
+            const key = rutLookupKey(rut);
+            return key ? byRut.get(key) || null : null;
+        },
+        values: () => Array.from(byId.values())
+    };
+};
+
+const getDistanceFromLatLonInKm =(lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371; // Radius of the earth in km
     const dLat = deg2rad(lat2 - lat1);
     const dLon = deg2rad(lon2 - lon1);
@@ -230,6 +287,14 @@ const getDistanceFromLatLonInKm = (lat1: number, lon1: number, lat2: number, lon
 
 const deg2rad = (deg: number) => {
     return deg * (Math.PI / 180);
+};
+
+const hasClientCoordinates = (client: { lat: number | null; lng: number | null }) => {
+    const lat = Number(client.lat);
+    const lng = Number(client.lng);
+    return client.lat != null && client.lng != null
+        && Number.isFinite(lat) && Number.isFinite(lng)
+        && !(lat === 0 && lng === 0);
 };
 
 const buildClientFormState = (assignedSellerId = '') => ({
@@ -316,6 +381,8 @@ const ClientsContent = () => {
     const [updatingClients, setUpdatingClients] = useState(false);
     const [creditDaysImporting, setCreditDaysImporting] = useState(false);
     const [mergingDuplicateGroupId, setMergingDuplicateGroupId] = useState<string | null>(null);
+    const [exporting, setExporting] = useState(false);
+    const [callOutcomeClient, setCallOutcomeClient] = useState<{ id: string; name: string } | null>(null);
 
     const [viewMode, setViewMode] = useState<'all' | 'mine'>('all'); // For Admins
     const [portfolioTab, setPortfolioTab] = useState<'portfolio' | 'pool' | 'archived'>('portfolio');
@@ -353,6 +420,9 @@ const ClientsContent = () => {
                     setClientForm({ ...buildClientFormState(), ...(parsed.clientForm || {}) });
                     setManualLocation(parsed.manualLocation);
                     setIsEditing(parsed.isEditing);
+                    // Sin esto, quien solo puede editar el credito volvia al formulario
+                    // completo tras cambiar de app en el telefono.
+                    setEditScope(parsed.editScope === 'credit' ? 'credit' : 'full');
                     setIsModalOpen(true);
                 }
             } catch (e) {
@@ -369,6 +439,7 @@ const ClientsContent = () => {
                 clientForm,
                 manualLocation,
                 isEditing,
+                editScope,
                 isModalOpen: true
             };
             localStorage.setItem('crm_client_draft', JSON.stringify(stateToSave));
@@ -376,7 +447,7 @@ const ClientsContent = () => {
             // If closed explicitly, clear the draft to avoid phantom openings later
             localStorage.removeItem('crm_client_draft');
         }
-    }, [clientForm, manualLocation, isEditing, isModalOpen]);
+    }, [clientForm, manualLocation, isEditing, editScope, isModalOpen]);
 
     useEffect(() => {
         if (!placesLib || !inputRef.current || !isModalOpen) return;
@@ -474,17 +545,23 @@ const ClientsContent = () => {
         p_offset: Math.max(0, (page - 1) * pageSize)
     });
 
+    // Cada consulta lleva un numero de orden. Si el usuario cambia de filtro o de pagina
+    // antes de que llegue la respuesta anterior, esa respuesta ya no corresponde a lo que
+    // se ve en pantalla y se descarta en vez de pisar los resultados nuevos.
+    const clientsRequestSeqRef = useRef(0);
+
     const fetchClients = async () => {
+        const requestSeq = ++clientsRequestSeqRef.current;
+        const isStale = () => requestSeq !== clientsRequestSeqRef.current;
         setLoading(true);
         setErrorMessage(null);
         try {
-            await fetchClientFollowupSettings();
-
             const { data, error } = await supabase.rpc(
                 'search_clients_paged',
                 buildClientSearchParams(currentPage, CLIENTS_PAGE_SIZE)
             );
 
+            if (isStale()) return;
             if (error) throw error;
 
             const rows = (data || []) as ClientSearchRow[];
@@ -506,10 +583,11 @@ const ClientsContent = () => {
             });
             setLastRefreshAt(new Date().toISOString());
         } catch (err: any) {
+            if (isStale()) return;
             console.error("Critical error in fetchClients:", err);
             setErrorMessage(err?.message || 'No se pudo cargar la cartera de clientes.');
         } finally {
-            setLoading(false);
+            if (!isStale()) setLoading(false);
         }
     };
 
@@ -607,26 +685,28 @@ const ClientsContent = () => {
 
     // Cualquier cambio de filtro devuelve a la primera pagina: mantener la pagina actual
     // dejaria al usuario en un tramo que quiza ya no existe en el nuevo conjunto.
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [debouncedSearch, portfolioTab, viewMode, clientTypeFilter, neglectFilter, sellerFilter]);
+    // Se resuelve en el mismo efecto que consulta para no pedir primero la pagina vieja
+    // con el filtro nuevo y luego la pagina 1 (dos consultas por cada cambio de filtro).
+    const filtersKey = JSON.stringify([debouncedSearch, portfolioTab, viewMode, clientTypeFilter, neglectFilter, sellerFilter]);
+    const lastFiltersKeyRef = useRef(filtersKey);
 
     useEffect(() => {
         if (!profile?.id) return;
+        if (lastFiltersKeyRef.current !== filtersKey) {
+            lastFiltersKeyRef.current = filtersKey;
+            if (currentPage !== 1) {
+                setCurrentPage(1);
+                return;
+            }
+        }
         void fetchClients();
-    }, [
-        profile?.id,
-        portfolioTab,
-        viewMode,
-        clientTypeFilter,
-        neglectFilter,
-        sellerFilter,
-        debouncedSearch,
-        currentPage
-    ]);
+    }, [profile?.id, filtersKey, currentPage]);
 
     useEffect(() => {
         if (!profile?.id) return;
+        // Los umbrales de seguimiento casi nunca cambian: basta con leerlos al abrir el
+        // modulo, no en cada pagina o filtro.
+        void fetchClientFollowupSettings();
         void fetchProfiles();
         void fetchDuplicateCandidates();
     }, [profile?.id]);
@@ -938,7 +1018,11 @@ const ClientsContent = () => {
 
         } catch (error: any) {
             console.error('Error saving client:', error);
-            alert(`Error: ${error.message} `);
+            if (isRutUniqueViolation(error)) {
+                alert(`⚠️ El RUT ${normalizedRut} ya pertenece a otro cliente del sistema.\n\nRevisa el RUT o busca la ficha existente en vez de duplicarla.`);
+            } else {
+                alert(`Error: ${getErrorMessage(error)}`);
+            }
         } finally {
             setSubmitting(false);
         }
@@ -1030,12 +1114,9 @@ const ClientsContent = () => {
                     return;
                 }
 
-                const { data: existingClients, error: existingClientsError } = await supabase
-                    .from('clients')
-                    .select('id, rut')
-                    .order('created_at', { ascending: true });
-                if (existingClientsError) throw existingClientsError;
-                const existingClientRows = [...(existingClients || [])];
+                const existingClientIndex = buildClientIndex(
+                    await fetchAllClientRows<{ id: string; rut: string | null }>('id, rut')
+                );
                 const seenRuts = new Set<string>();
                 const normalizedSellerMap = new globalThis.Map<string, any>();
                 let insertedCount = 0;
@@ -1090,9 +1171,7 @@ const ClientsContent = () => {
                     const email = `${emailRaw ?? ''}`.trim();
                     const purchase_contact = `${purchaseContactRaw ?? ''}`.trim();
                     const notes = `${notesRaw ?? ''}`.trim();
-                    const existingClient = rut
-                        ? existingClientRows.find((candidate) => normalizeRut(candidate.rut || '').toUpperCase() === rut) || null
-                        : null;
+                    const existingClient = rut ? existingClientIndex.getByRut(rut) : null;
 
                     if (!name) {
                         errorCount++;
@@ -1285,12 +1364,7 @@ const ClientsContent = () => {
                     return;
                 }
 
-                const { data: existingClients, error: existingClientsError } = await supabase
-                    .from('clients')
-                    .select('*')
-                    .order('created_at', { ascending: true });
-                if (existingClientsError) throw existingClientsError;
-                const mutableExistingClients = [...(existingClients || [])];
+                const existingClientIndex = buildClientIndex(await fetchAllClientRows<Client>('*'));
                 const seenRuts = new Set<string>();
                 const normalizedSellerMap = new globalThis.Map<string, any>();
                 let insertedCount = 0;
@@ -1349,9 +1423,9 @@ const ClientsContent = () => {
                     const notes = `${notesRaw ?? ''}`.trim();
 
                     const existingClient = clientId
-                        ? mutableExistingClients.find((candidate) => candidate.id === clientId) || null
+                        ? existingClientIndex.getById(clientId)
                         : rut
-                            ? mutableExistingClients.find((candidate) => normalizeRut(candidate.rut || '').toUpperCase() === rut) || null
+                            ? existingClientIndex.getByRut(rut)
                             : null;
 
                     if (!existingClient && !name) {
@@ -1435,10 +1509,7 @@ const ClientsContent = () => {
                                 .single();
                             if (updateError) throw updateError;
 
-                            const existingIndex = mutableExistingClients.findIndex((candidate) => candidate.id === existingClient.id);
-                            if (existingIndex >= 0) {
-                                mutableExistingClients[existingIndex] = updatedClient as Client;
-                            }
+                            existingClientIndex.put(updatedClient as Client);
 
                             updatedCount++;
                             successCount++;
@@ -1474,9 +1545,7 @@ const ClientsContent = () => {
                             if (insertError) {
                                 if (!isRutUniqueViolation(insertError)) throw insertError;
 
-                                const duplicateByRut = mutableExistingClients.find(
-                                    (candidate) => normalizeRut(candidate.rut || '').toUpperCase() === insertPayload.rut
-                                );
+                                const duplicateByRut = existingClientIndex.getByRut(insertPayload.rut);
                                 if (!duplicateByRut) throw insertError;
 
                                 const { data: updatedClient, error: retryUpdateError } = await (supabase.from('clients') as any)
@@ -1499,17 +1568,14 @@ const ClientsContent = () => {
                                     .single();
                                 if (retryUpdateError) throw retryUpdateError;
 
-                                const existingIndex = mutableExistingClients.findIndex((candidate) => candidate.id === duplicateByRut.id);
-                                if (existingIndex >= 0) {
-                                    mutableExistingClients[existingIndex] = updatedClient as Client;
-                                }
+                                existingClientIndex.put(updatedClient as Client);
 
                                 updatedCount++;
                                 successCount++;
                                 continue;
                             }
 
-                            mutableExistingClients.push(insertedClient as Client);
+                            existingClientIndex.put(insertedClient as Client);
                         } else {
                             const duplicateLookupPayload = {
                                 rut: insertPayload.rut ?? null,
@@ -1523,7 +1589,7 @@ const ClientsContent = () => {
                                 lat: insertPayload.lat ?? null,
                                 lng: insertPayload.lng ?? null
                             };
-                            const duplicateMatch = findDuplicateClientInList(duplicateLookupPayload, mutableExistingClients);
+                            const duplicateMatch = findDuplicateClientInList(duplicateLookupPayload, existingClientIndex.values());
                             if (duplicateMatch) {
                                 const { data: updatedClient, error: updateError } = await (supabase.from('clients') as any)
                                     .update({
@@ -1546,10 +1612,7 @@ const ClientsContent = () => {
                                     .single();
                                 if (updateError) throw updateError;
 
-                                const existingIndex = mutableExistingClients.findIndex((candidate) => candidate.id === duplicateMatch.client.id);
-                                if (existingIndex >= 0) {
-                                    mutableExistingClients[existingIndex] = updatedClient as Client;
-                                }
+                                existingClientIndex.put(updatedClient as Client);
 
                                 updatedCount++;
                             } else {
@@ -1558,7 +1621,7 @@ const ClientsContent = () => {
                                     .select()
                                     .single();
                                 if (insertError) throw insertError;
-                                mutableExistingClients.push(insertedClient as Client);
+                                existingClientIndex.put(insertedClient as Client);
                                 insertedCount++;
                             }
                         }
@@ -1700,21 +1763,30 @@ const ClientsContent = () => {
             return;
         }
 
-        // La exportacion cubre todo lo filtrado, no solo la pagina visible.
-        const { clients: exportables } = await fetchAllMatchingClients();
+        if (exporting) return;
+        setExporting(true);
+        try {
+            // La exportacion cubre todo lo filtrado, no solo la pagina visible.
+            const { clients: exportables } = await fetchAllMatchingClients();
 
-        const headers = ['ID', 'RUT', 'Nombre', 'Días de Crédito'];
-        const data = exportables.map((client) => [
-            client.id,
-            client.rut || '',
-            client.name,
-            client.credit_days ?? ''
-        ]);
+            const headers = ['ID', 'RUT', 'Nombre', 'Días de Crédito'];
+            const data = exportables.map((client) => [
+                client.id,
+                client.rut || '',
+                client.name,
+                client.credit_days ?? ''
+            ]);
 
-        const wb = XLSX.utils.book_new();
-        const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
-        XLSX.utils.book_append_sheet(wb, ws, 'Clientes');
-        XLSX.writeFile(wb, 'clientes_dias_credito.xlsx');
+            const wb = XLSX.utils.book_new();
+            const ws = XLSX.utils.aoa_to_sheet([headers, ...data]);
+            XLSX.utils.book_append_sheet(wb, ws, 'Clientes');
+            XLSX.writeFile(wb, 'clientes_dias_credito.xlsx');
+        } catch (error) {
+            console.error('Error exporting credit days:', error);
+            alert(`No se pudo generar el listado de días de crédito: ${getErrorMessage(error)}`);
+        } finally {
+            setExporting(false);
+        }
     };
 
     const exportClientsList = async () => {
@@ -1723,52 +1795,61 @@ const ClientsContent = () => {
             return;
         }
 
-        const { clients: exportables, daysById } = await fetchAllMatchingClients();
+        if (exporting) return;
+        setExporting(true);
+        try {
+            const { clients: exportables, daysById } = await fetchAllMatchingClients();
 
-        const exportRows = exportables.map((client) => ({
-            ID: client.id,
-            RUT: normalizeRut(client.rut || ''),
-            'Razón Social': client.name,
-            Estado: client.status || '',
-            Giro: client.giro || '',
-            Dirección: client.address || '',
-            'Oficina / Depto': client.office || '',
-            Comuna: client.comuna || '',
-            Teléfono: client.phone || '',
-            Email: client.email || '',
-            Contacto: client.purchase_contact || '',
-            'Días de Crédito': client.credit_days ?? 0,
-            'Última visita': client.last_visit_date ? new Date(client.last_visit_date).toLocaleDateString('es-CL') : '',
-            'Días sin actividad': daysById[client.id] ?? '',
-            'Vendedor Asignado': ownersById[client.created_by || ''] || client.pending_seller_email || 'Sin asignar',
-            Notas: client.notes || ''
-        }));
+            const exportRows = exportables.map((client) => ({
+                ID: client.id,
+                RUT: normalizeRut(client.rut || ''),
+                'Razón Social': client.name,
+                Estado: client.status || '',
+                Giro: client.giro || '',
+                Dirección: client.address || '',
+                'Oficina / Depto': client.office || '',
+                Comuna: client.comuna || '',
+                Teléfono: client.phone || '',
+                Email: client.email || '',
+                Contacto: client.purchase_contact || '',
+                'Días de Crédito': client.credit_days ?? 0,
+                'Última visita': client.last_visit_date ? new Date(client.last_visit_date).toLocaleDateString('es-CL') : '',
+                'Días sin actividad': daysById[client.id] ?? '',
+                'Vendedor Asignado': ownersById[client.created_by || ''] || client.pending_seller_email || 'Sin asignar',
+                Notas: client.notes || ''
+            }));
 
-        const workbook = XLSX.utils.book_new();
-        const worksheet = XLSX.utils.json_to_sheet(exportRows, {
-            header: [
-                'ID',
-                'RUT',
-                'Razón Social',
-                'Estado',
-                'Giro',
-                'Dirección',
-                'Oficina / Depto',
-                'Comuna',
-                'Teléfono',
-                'Email',
-                'Contacto',
-                'Días de Crédito',
-                'Última visita',
-                'Días sin visita',
-                'Vendedor Asignado',
-                'Notas'
-            ]
-        });
-        XLSX.utils.book_append_sheet(workbook, worksheet, 'Clientes');
+            const workbook = XLSX.utils.book_new();
+            const worksheet = XLSX.utils.json_to_sheet(exportRows, {
+                header: [
+                    'ID',
+                    'RUT',
+                    'Razón Social',
+                    'Estado',
+                    'Giro',
+                    'Dirección',
+                    'Oficina / Depto',
+                    'Comuna',
+                    'Teléfono',
+                    'Email',
+                    'Contacto',
+                    'Días de Crédito',
+                    'Última visita',
+                    'Días sin actividad',
+                    'Vendedor Asignado',
+                    'Notas'
+                ]
+            });
+            XLSX.utils.book_append_sheet(workbook, worksheet, 'Clientes');
 
-        const timestamp = new Date().toISOString().slice(0, 10);
-        XLSX.writeFile(workbook, `clientes_export_${timestamp}.xlsx`);
+            const timestamp = new Date().toISOString().slice(0, 10);
+            XLSX.writeFile(workbook, `clientes_export_${timestamp}.xlsx`);
+        } catch (error) {
+            console.error('Error exporting clients:', error);
+            alert(`No se pudo exportar la cartera: ${getErrorMessage(error)}`);
+        } finally {
+            setExporting(false);
+        }
     };
 
     const handleCreditDaysUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1975,7 +2056,7 @@ const ClientsContent = () => {
                     <h2 className="text-2xl sm:text-3xl font-black text-gray-900 leading-tight">Gestión de Clientes</h2>
                     <p className="text-gray-500 font-medium mt-1">
                         {portfolioTab === 'pool'
-                            ? 'Pool de Leads Libres (sin gestión por más de 30 días)'
+                            ? `Pool de Leads Libres (sin gestión por más de ${clientFollowupSettings.pool_reassignment_days} días)`
                             : portfolioTab === 'archived'
                                 ? 'Clientes archivados, fuera de los indicadores de cartera'
                                 : (canViewAll ? 'Administración total de la cartera' : 'Tu cartera de clientes asignada')}
@@ -2066,11 +2147,12 @@ const ClientsContent = () => {
 
                     <button
                         onClick={exportClientsList}
-                        className="bg-white text-gray-700 px-4 py-4 rounded-2xl font-bold flex items-center justify-center border border-gray-200 hover:bg-gray-50 transition-all text-sm order-30 md:order-none"
-                        title="Exportar clientes visibles"
+                        disabled={exporting}
+                        className="bg-white text-gray-700 px-4 py-4 rounded-2xl font-bold flex items-center justify-center border border-gray-200 hover:bg-gray-50 transition-all text-sm disabled:opacity-50 order-30 md:order-none"
+                        title="Exportar todos los clientes del filtro actual"
                     >
                         <Download size={18} className="mr-2" />
-                        Exportar
+                        {exporting ? 'Exportando...' : 'Exportar'}
                     </button>
 
                     {canManageClientCredit && (
@@ -2084,7 +2166,8 @@ const ClientsContent = () => {
                             />
                             <button
                                 onClick={downloadCreditDaysList}
-                                className="bg-sky-50 text-sky-700 px-4 py-4 rounded-2xl font-bold flex items-center justify-center hover:bg-sky-100 transition-all text-sm order-30 md:order-none"
+                                disabled={exporting}
+                                className="disabled:opacity-50 bg-sky-50 text-sky-700 px-4 py-4 rounded-2xl font-bold flex items-center justify-center hover:bg-sky-100 transition-all text-sm order-30 md:order-none"
                                 title="Descargar listado de clientes con días de crédito"
                             >
                                 <CheckCircle2 size={18} className="mr-2" />
@@ -2298,7 +2381,7 @@ const ClientsContent = () => {
                 <Search className="absolute left-6 top-1/2 -translate-y-1/2 text-gray-400" size={20} />
                 <input
                     type="text"
-                    placeholder="Buscar por nombre, RUT o dirección..."
+                    placeholder="Buscar por nombre, RUT, dirección, comuna, email o teléfono..."
                     className="w-full pl-14 pr-6 py-4 bg-white border-none rounded-[2rem] shadow-sm ring-1 ring-gray-100 focus:ring-2 focus:ring-indigo-500 outline-none transition-all text-gray-700 font-medium placeholder:text-gray-400"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
@@ -2462,22 +2545,12 @@ const ClientsContent = () => {
                                         <div className="grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
                                             {client.phone && (
                                                 <button
-                                                    onClick={async () => {
-                                                        if (profile?.id) {
-                                                            try {
-                                                                const { error } = await supabase.from('call_logs').insert({
-                                                                    user_id: profile.id,
-                                                                    client_id: client.id,
-                                                                    status: 'contestada',
-                                                                    interaction_type: 'Llamada',
-                                                                    notes: 'Llamada iniciada desde ficha de cliente'
-                                                                });
-                                                                if (error) console.error("Error logging call:", error);
-                                                            } catch (err) {
-                                                                console.error("Critical error logging call:", err);
-                                                            }
-                                                        }
+                                                    onClick={() => {
+                                                        // Antes se registraba cada toque como llamada "contestada", aunque
+                                                        // nadie respondiera, y eso sacaba al cliente de "en riesgo". Ahora se
+                                                        // pide el resultado real, igual que desde la ficha del cliente.
                                                         window.location.href = `tel:${client.phone}`;
+                                                        window.setTimeout(() => setCallOutcomeClient({ id: client.id, name: client.name }), 1500);
                                                     }}
                                                     className="flex items-center min-w-0 text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-3 sm:py-2 rounded-lg hover:bg-emerald-50 hover:text-emerald-600 transition-colors cursor-pointer w-full text-left"
                                                 >
@@ -2501,7 +2574,12 @@ const ClientsContent = () => {
 
                                 <div className="pt-4 sm:pt-6 mt-4 border-t border-gray-50 flex gap-2 sm:gap-3" onClick={(e) => e.stopPropagation()}>
                                     <button
-                                        onClick={() => window.open(`https://www.google.com/maps/dir/?api=1&destination=${client.lat},${client.lng}`, '_blank')}
+                                        onClick={() => {
+                                            const destination = hasClientCoordinates(client)
+                                                ? `${client.lat},${client.lng}`
+                                                : [client.address, client.comuna, 'Chile'].filter(Boolean).join(', ');
+                                            window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`, '_blank');
+                                        }}
                                         className="p-4 bg-gray-50 text-gray-400 rounded-2xl hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
                                         title="Ver en Mapa"
                                     >
@@ -2512,9 +2590,15 @@ const ClientsContent = () => {
                                             e.preventDefault();
                                             checkGPSConnection({ showAlert: true, timeoutMs: 10000, retries: 1, minAccuracyMeters: 500 })
                                                 .then((position) => {
+                                                    // Sin coordenadas validas no hay contra que medir: comparar con (0,0)
+                                                    // daba miles de km y bloqueaba la visita con una alerta engañosa.
+                                                    if (!hasClientCoordinates(client)) {
+                                                        navigate(`/visit/${client.id}`);
+                                                        return;
+                                                    }
                                                     const userLat = position.coords.latitude;
                                                     const userLng = position.coords.longitude;
-                                                    const dist = getDistanceFromLatLonInKm(userLat, userLng, client.lat || 0, client.lng || 0);
+                                                    const dist = getDistanceFromLatLonInKm(userLat, userLng, Number(client.lat), Number(client.lng));
 
                                                     // User Request: Warn if > 2km, but allow if confirmed.
                                                     if (dist > 2.0) {
@@ -2608,6 +2692,17 @@ const ClientsContent = () => {
                     />
                 )
             }
+
+            {callOutcomeClient && (
+                <CallOutcomeModal
+                    client={callOutcomeClient}
+                    isOpen={Boolean(callOutcomeClient)}
+                    onClose={() => setCallOutcomeClient(null)}
+                    onSaved={() => {
+                        void fetchClients();
+                    }}
+                />
+            )}
 
             {/* Email Modal */}
             {

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { X, MapPin, Phone, Mail, Building2, FileText, ShoppingBag, Clock, FileSpreadsheet, Pencil, CalendarRange, CheckCircle2, AlertTriangle, Send, MessageCircle, HeartPulse, Headset } from 'lucide-react';
 import { supabase } from '../../services/supabase';
 import { ATTEMPT_CHANNELS, ATTEMPT_OUTCOMES } from '../../utils/reactivation';
@@ -179,7 +179,7 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
     const navigate = useNavigate();
     const { profile, hasPermission } = useUser();
     const [activeTab, setActiveTab] = useState<ClientDetailTab>('overview');
-    const [stats, setStats] = useState({
+    const [stats, setStatsState] = useState({
         totalVisits: 0,
         totalSales: 0,
         lastVisit: null as string | null,
@@ -189,18 +189,18 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
         totalCollectionsOutstanding: 0,
         overdueCollectionsOutstanding: 0
     });
-    const [visits, setVisits] = useState<any[]>([]);
-    const [quotations, setQuotations] = useState<any[]>([]);
-    const [orders, setOrders] = useState<any[]>([]);
-    const [collections, setCollections] = useState<any[]>([]);
-    const [emails, setEmails] = useState<any[]>([]);
-    const [callLogs, setCallLogs] = useState<any[]>([]);
-    const [messageLogs, setMessageLogs] = useState<any[]>([]);
-    const [historyItems, setHistoryItems] = useState<ClientHistoryItem[]>([]);
-    const [recentActivity, setRecentActivity] = useState<ClientHistoryItem[]>([]);
-    const [sentQuotations, setSentQuotations] = useState<any[]>([]);
+    const [visits, setVisitsState] = useState<any[]>([]);
+    const [quotations, setQuotationsState] = useState<any[]>([]);
+    const [orders, setOrdersState] = useState<any[]>([]);
+    const [collections, setCollectionsState] = useState<any[]>([]);
+    const [emails, setEmailsState] = useState<any[]>([]);
+    const [callLogs, setCallLogsState] = useState<any[]>([]);
+    const [messageLogs, setMessageLogsState] = useState<any[]>([]);
+    const [historyItems, setHistoryItemsState] = useState<ClientHistoryItem[]>([]);
+    const [recentActivity, setRecentActivityState] = useState<ClientHistoryItem[]>([]);
+    const [sentQuotations, setSentQuotationsState] = useState<any[]>([]);
     const [loading, setLoading] = useState(false);
-    const [loadError, setLoadError] = useState<string | null>(null);
+    const [loadError, setLoadErrorState] = useState<string | null>(null);
     const [showCallOutcome, setShowCallOutcome] = useState(false);
     const [showScheduleModal, setShowScheduleModal] = useState(false);
     const [showManagementModal, setShowManagementModal] = useState(false);
@@ -224,6 +224,10 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
         const sellerEmail = normalizeCollectionSellerEmail(row?.seller_email);
         return (profile?.id && sellerId === profile.id) || (mySellerEmail && sellerEmail === mySellerEmail);
     };
+
+    // Numero de orden de la ultima carga: al cambiar de pestaña o de cliente antes de
+    // que termine la anterior, su respuesta se descarta en vez de pisar la vigente.
+    const fetchSeqRef = useRef(0);
 
     useEffect(() => {
         fetchData();
@@ -415,6 +419,24 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
     };
 
     const fetchData = async () => {
+        const requestSeq = ++fetchSeqRef.current;
+        const isStale = () => requestSeq !== fetchSeqRef.current;
+        // Los setters solo se aplican si esta carga sigue siendo la vigente.
+        const guard = <T,>(setter: (value: T) => void) => (value: T) => {
+            if (!isStale()) setter(value);
+        };
+        const setStats = guard(setStatsState);
+        const setSentQuotations = guard(setSentQuotationsState);
+        const setCollections = guard(setCollectionsState);
+        const setRecentActivity = guard(setRecentActivityState);
+        const setHistoryItems = guard(setHistoryItemsState);
+        const setVisits = guard(setVisitsState);
+        const setQuotations = guard(setQuotationsState);
+        const setOrders = guard(setOrdersState);
+        const setEmails = guard(setEmailsState);
+        const setCallLogs = guard(setCallLogsState);
+        const setMessageLogs = guard(setMessageLogsState);
+        const setLoadError = guard(setLoadErrorState);
         setLoading(true);
         setLoadError(null);
         try {
@@ -433,7 +455,7 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
                 ] = await Promise.all([
                     supabase.from('visits').select('*', { count: 'exact', head: true }).eq('client_id', client.id),
                     supabase.from('visits').select('check_in_time').eq('client_id', client.id).eq('status', 'completed').order('check_in_time', { ascending: false }).limit(1).maybeSingle(),
-                    supabase.from('orders').select('total_amount').eq('client_id', client.id),
+                    supabase.from('orders').select('total_amount, status').eq('client_id', client.id),
                     supabase.from('quotations').select('id, status, folio, total_amount, created_at, comments').eq('client_id', client.id).order('created_at', { ascending: false }),
                     collectionsPromise,
                     fetchHistoryItems(8)
@@ -448,7 +470,11 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
                     ...historyResult.warnings
                 ].filter((warning): warning is string => Boolean(warning));
 
-                const totalSales = salesData?.reduce((acc, curr) => acc + (Number(curr.total_amount) || 0), 0) || 0;
+                // Mismo criterio que el resto del CRM (vw_client_last_activity, dashboard):
+                // un pedido anulado no es venta.
+                const totalSales = (salesData || [])
+                    .filter((order) => String(order.status || '').toLowerCase() !== 'cancelled')
+                    .reduce((acc, curr) => acc + (Number(curr.total_amount) || 0), 0);
                 const totalQuotations = quotesData?.length || 0;
                 const approvedQuotations = (quotesData || []).filter((q) => q.status === 'approved').length;
                 const sent = (quotesData || []).filter((q) => q.status === 'sent');
@@ -579,7 +605,7 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
             console.error("Error fetching client details:", error);
             setLoadError(`No se pudo cargar la información de esta ficha. Detalle: ${extractErrorMessage(error)}`);
         } finally {
-            setLoading(false);
+            if (!isStale()) setLoading(false);
         }
     };
 
