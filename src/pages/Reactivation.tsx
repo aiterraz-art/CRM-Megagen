@@ -15,6 +15,7 @@ import {
 } from '../utils/reactivation';
 import { normalizeChileanPhone } from '../utils/messageTemplates';
 
+import { notify } from '../utils/feedback';
 const CASES_PAGE_SIZE = 25;
 
 type CaseRow = {
@@ -128,7 +129,7 @@ const Reactivation = () => {
     const abrirWhatsApp = (row: CaseRow) => {
         const telefono = normalizeChileanPhone(row.client_phone);
         if (!telefono) {
-            alert('Este cliente no tiene un teléfono válido registrado.');
+            notify.warning('Este cliente no tiene un teléfono válido registrado.');
             return;
         }
         window.open(`https://wa.me/${telefono}`, '_blank', 'noopener');

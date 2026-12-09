@@ -5,6 +5,7 @@ import { useUser } from '../contexts/UserContext';
 import ReactivationAssignModal from './modals/ReactivationAssignModal';
 import { SEGMENT_LABELS, SEGMENT_STYLES, formatDays, formatMoney, type ReactivationSegment } from '../utils/reactivation';
 
+import { notify, confirmAction } from '../utils/feedback';
 const CANDIDATES_PAGE_SIZE = 25;
 // La funcion de busqueda acota cada llamada a 200 filas, asi que recoger "todo lo
 // filtrado" se hace recorriendo paginas de ese tamaño en lugar de pedirlo de una vez.
@@ -185,7 +186,7 @@ const ReactivationConsole = () => {
 
             setSelected(new Map(recogidos.map((c) => [c.client_id, c])));
         } catch (error: any) {
-            alert(`No se pudo seleccionar todo: ${error?.message || 'error desconocido'}`);
+            notify.error(`No se pudo seleccionar todo: ${error?.message || 'error desconocido'}`);
         } finally {
             setLoading(false);
         }
@@ -203,11 +204,11 @@ const ReactivationConsole = () => {
             if (error) throw error;
             setOrphanPreview(data);
             if (!enSeco) {
-                alert(`Archivado ejecutado. Clientes archivados: ${(data as any)?.archivados ?? 0}.`);
+                notify.success(`Archivado ejecutado. Clientes archivados: ${(data as any)?.archivados ?? 0}.`);
                 void fetchCandidates();
             }
         } catch (error: any) {
-            alert(`No se pudo procesar la cartera huérfana: ${error?.message || 'error desconocido'}`);
+            notify.error(`No se pudo procesar la cartera huérfana: ${error?.message || 'error desconocido'}`);
         } finally {
             setOrphanBusy(false);
         }
@@ -459,8 +460,8 @@ const ReactivationConsole = () => {
 
                             {canArchive && orphanPreview.ensayo && Number(orphanPreview.a_archivar || 0) > 0 && (
                                 <button
-                                    onClick={() => {
-                                        if (!window.confirm(
+                                    onClick={async () => {
+                                        if (!await confirmAction(
                                             `Vas a archivar ${orphanPreview.a_archivar} cliente(s) sin compras ni cotizaciones.\n\n`
                                             + 'Dejarán de contar como cartera y de aparecer en los indicadores. Es reversible.\n\n¿Continuar?'
                                         )) return;

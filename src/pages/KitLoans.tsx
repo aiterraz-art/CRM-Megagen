@@ -23,6 +23,7 @@ import { Database } from '../types/supabase';
 import { checkGPSConnection } from '../utils/gps';
 import { buildIlikeOrFilter } from '../utils/postgrestSearch';
 
+import { notify, confirmAction } from '../utils/feedback';
 type LoanKitRow = Database['public']['Tables']['loan_kits']['Row'];
 type KitLoanRequestRow = Database['public']['Tables']['kit_loan_requests']['Row'];
 type ClientRow = Pick<Database['public']['Tables']['clients']['Row'], 'id' | 'name' | 'address' | 'lat' | 'lng' | 'rut' | 'comuna' | 'office'>;
@@ -215,7 +216,7 @@ const KitLoans: React.FC = () => {
             setProfiles((profilesRes.data || []) as ProfileRow[]);
         } catch (error: any) {
             console.error('Error loading kit loans module:', error);
-            alert(`Error cargando módulo de kits: ${error.message}`);
+            notify.error(`Error cargando módulo de kits: ${error.message}`);
         } finally {
             setLoading(false);
         }
@@ -405,7 +406,7 @@ const KitLoans: React.FC = () => {
     const handleSaveKit = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!profile?.id || !canManageKitLoans) {
-            alert('No tienes permisos para registrar kits.');
+            notify.warning('No tienes permisos para registrar kits.');
             return;
         }
 
@@ -413,7 +414,7 @@ const KitLoans: React.FC = () => {
         const kitNumber = kitForm.kitNumber.trim();
 
         if (!kitName || !kitNumber) {
-            alert('Nombre y número del kit son obligatorios.');
+            notify.warning('Nombre y número del kit son obligatorios.');
             return;
         }
 
@@ -447,7 +448,7 @@ const KitLoans: React.FC = () => {
             await fetchKitLoanData();
         } catch (error: any) {
             console.error('Error saving kit:', error);
-            alert(`Error guardando kit: ${error.message}`);
+            notify.error(`Error guardando kit: ${error.message}`);
         } finally {
             setSavingKit(false);
         }
@@ -458,7 +459,7 @@ const KitLoans: React.FC = () => {
         if (!(kit.status === 'available' || kit.status === 'inactive')) return;
 
         const nextStatus = kit.status === 'inactive' ? 'available' : 'inactive';
-        const confirmed = window.confirm(nextStatus === 'inactive'
+        const confirmed = await confirmAction(nextStatus === 'inactive'
             ? `¿Desactivar ${kit.kit_name} (${kit.kit_number})?`
             : `¿Reactivar ${kit.kit_name} (${kit.kit_number})?`);
         if (!confirmed) return;
@@ -469,40 +470,40 @@ const KitLoans: React.FC = () => {
             await fetchKitLoanData();
         } catch (error: any) {
             console.error('Error toggling kit availability:', error);
-            alert(`Error actualizando kit: ${error.message}`);
+            notify.error(`Error actualizando kit: ${error.message}`);
         }
     };
 
     const handleSaveRequest = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!profile?.id || !canRequestKitLoans) {
-            alert('No tienes permisos para solicitar kits.');
+            notify.warning('No tienes permisos para solicitar kits.');
             return;
         }
 
         const selectedKit = requestForm.kitId ? kitsById.get(requestForm.kitId) || null : null;
         if (!selectedKit || selectedKit.status !== 'available') {
-            alert('Debes seleccionar un kit disponible.');
+            notify.warning('Debes seleccionar un kit disponible.');
             return;
         }
 
         if (!selectedClient) {
-            alert('Debes seleccionar un cliente desde el listado.');
+            notify.warning('Debes seleccionar un cliente desde el listado.');
             return;
         }
 
         if (!requestForm.deliveryAddress.trim()) {
-            alert('Debes confirmar la dirección del préstamo.');
+            notify.warning('Debes confirmar la dirección del préstamo.');
             return;
         }
 
         if (!isValidCoordinates(requestForm.lat, requestForm.lng)) {
-            alert('Debes confirmar una ubicación GPS válida para el préstamo.');
+            notify.warning('Debes confirmar una ubicación GPS válida para el préstamo.');
             return;
         }
 
         if (!requestForm.requestedDays || requestForm.requestedDays <= 0) {
-            alert('Los días de préstamo deben ser mayores a cero.');
+            notify.warning('Los días de préstamo deben ser mayores a cero.');
             return;
         }
 
@@ -533,7 +534,7 @@ const KitLoans: React.FC = () => {
             setActiveTab('requests');
         } catch (error: any) {
             console.error('Error creating kit loan request:', error);
-            alert(`Error creando solicitud: ${error.message}`);
+            notify.error(`Error creando solicitud: ${error.message}`);
         } finally {
             setSavingRequest(false);
         }
@@ -546,7 +547,7 @@ const KitLoans: React.FC = () => {
 
     const handleCancelRequest = async (request: KitLoanRequestRow) => {
         if (!canManageKitLoans) return;
-        const confirmed = window.confirm(`¿Cancelar la solicitud del kit ${request.kit_number_snapshot}?`);
+        const confirmed = await confirmAction(`¿Cancelar la solicitud del kit ${request.kit_number_snapshot}?`);
         if (!confirmed) return;
 
         setProcessingAction(true);
@@ -559,7 +560,7 @@ const KitLoans: React.FC = () => {
             await fetchKitLoanData();
         } catch (error: any) {
             console.error('Error cancelling request:', error);
-            alert(`Error cancelando solicitud: ${error.message}`);
+            notify.error(`Error cancelando solicitud: ${error.message}`);
         } finally {
             setProcessingAction(false);
         }
@@ -586,7 +587,7 @@ const KitLoans: React.FC = () => {
             await fetchKitLoanData();
         } catch (error: any) {
             console.error('Error processing kit request action:', error);
-            alert(`Error actualizando préstamo: ${error.message}`);
+            notify.error(`Error actualizando préstamo: ${error.message}`);
         } finally {
             setProcessingAction(false);
         }

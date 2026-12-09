@@ -19,6 +19,7 @@ import {
     normalizeCollectionsRut,
 } from '../../utils/collectionsLinking';
 
+import { notify, confirmAction } from '../../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 
 const normalizeCollectionSellerEmail = (value: string | null | undefined) =>
@@ -996,7 +997,7 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
                                                 {visit.status === 'scheduled' && (
                                                     <button
                                                         onClick={async () => {
-                                                            if (!confirm('¿Estás seguro de cancelar esta visita? Se eliminará también de Google Calendar.')) return;
+                                                            if (!await confirmAction('¿Estás seguro de cancelar esta visita? Se eliminará también de Google Calendar.')) return;
                                                             setLoading(true);
                                                             try {
                                                                 // 1. Delete from Google if ID exists
@@ -1009,10 +1010,10 @@ const ClientDetailModal = ({ client, onClose, onEdit, onEmail }: ClientDetailMod
                                                                 // 2. Mark as Cancelled in Supabase
                                                                 await supabase.from('visits').update({ status: 'cancelled' }).eq('id', visit.id);
                                                                 fetchData();
-                                                                alert('Visita cancelada correctamente.');
+                                                                notify.success('Visita cancelada correctamente.');
                                                             } catch (err) {
                                                                 console.error("Error cancelling visit:", err);
-                                                                alert("Error al cancelar visita.");
+                                                                notify.error("Error al cancelar visita.");
                                                             } finally {
                                                                 setLoading(false);
                                                             }

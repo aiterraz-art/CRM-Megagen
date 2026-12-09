@@ -6,6 +6,7 @@ import { Link, Navigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import { grossToNet } from '../utils/amounts';
 
+import { notify, confirmAction } from '../utils/feedback';
 const TeamStats = () => {
     const { hasPermission, loading: userLoading, profile: currentUser } = useUser();
     const [teamData, setTeamData] = useState<any[]>([]);
@@ -86,10 +87,10 @@ const TeamStats = () => {
             }, { onConflict: 'user_id, month, year' });
 
         if (!error) {
-            alert('Meta actualizada correctamente');
+            notify.success('Meta actualizada correctamente');
             setShowGoalModal(false);
         } else {
-            alert('Error al guardar meta: ' + error.message);
+            notify.error('Error al guardar meta: ' + error.message);
         }
     };
 
@@ -306,11 +307,11 @@ const TeamStats = () => {
     const exportSellerManagementReport = async () => {
         const sellerIds = getSelectedSellerIds();
         if (sellerIds.length === 0) {
-            alert('No hay vendedores disponibles para exportar en tu alcance.');
+            notify.warning('No hay vendedores disponibles para exportar en tu alcance.');
             return;
         }
         if (!exportFrom || !exportTo) {
-            alert('Debes indicar rango de fechas.');
+            notify.warning('Debes indicar rango de fechas.');
             return;
         }
 
@@ -495,7 +496,7 @@ const TeamStats = () => {
             XLSX.writeFile(wb, `gestion_vendedores_${exportFrom}_${exportTo}.xlsx`);
         } catch (err: any) {
             console.error('Export seller report error:', err);
-            alert('Error exportando gestión de vendedores: ' + (err?.message || 'desconocido'));
+            notify.error('Error exportando gestión de vendedores: ' + (err?.message || 'desconocido'));
         } finally {
             setExporting(false);
         }
@@ -504,11 +505,11 @@ const TeamStats = () => {
     const exportClientsIntelligenceReport = async () => {
         const sellerIds = getSelectedSellerIds();
         if (sellerIds.length === 0) {
-            alert('No hay vendedores disponibles para exportar en tu alcance.');
+            notify.warning('No hay vendedores disponibles para exportar en tu alcance.');
             return;
         }
         if (!exportFrom || !exportTo) {
-            alert('Debes indicar rango de fechas.');
+            notify.warning('Debes indicar rango de fechas.');
             return;
         }
 
@@ -669,7 +670,7 @@ const TeamStats = () => {
             XLSX.writeFile(wb, `informe_clientes_${exportFrom}_${exportTo}.xlsx`);
         } catch (err: any) {
             console.error('Export clients report error:', err);
-            alert('Error exportando informe de clientes: ' + (err?.message || 'desconocido'));
+            notify.error('Error exportando informe de clientes: ' + (err?.message || 'desconocido'));
         } finally {
             setExporting(false);
         }
@@ -678,11 +679,11 @@ const TeamStats = () => {
     const exportDataLakeReport = async () => {
         const sellerIds = getSelectedSellerIds();
         if (sellerIds.length === 0) {
-            alert('No hay vendedores disponibles para exportar en tu alcance.');
+            notify.warning('No hay vendedores disponibles para exportar en tu alcance.');
             return;
         }
         if (!exportFrom || !exportTo) {
-            alert('Debes indicar rango de fechas.');
+            notify.warning('Debes indicar rango de fechas.');
             return;
         }
 
@@ -831,7 +832,7 @@ const TeamStats = () => {
             XLSX.writeFile(wb, `datalake_crm_${exportFrom}_${exportTo}.xlsx`);
         } catch (err: any) {
             console.error('Export datalake error:', err);
-            alert('Error exportando Data Lake CRM: ' + (err?.message || 'desconocido'));
+            notify.error('Error exportando Data Lake CRM: ' + (err?.message || 'desconocido'));
         } finally {
             setExporting(false);
         }
@@ -839,16 +840,16 @@ const TeamStats = () => {
 
     const handleCleanGhostLeads = async () => {
         if (!canCleanGhostLeads) return;
-        const confirmed = window.confirm('Esta acción archivará leads prospecto sin email/teléfono y sin movimiento por más de 60 días. ¿Deseas continuar?');
+        const confirmed = await confirmAction('Esta acción archivará leads prospecto sin email/teléfono y sin movimiento por más de 60 días. ¿Deseas continuar?');
         if (!confirmed) return;
 
         setCleaningLeads(true);
         try {
             const { data, error } = await supabase.rpc('archive_abandoned_prospects');
             if (error) throw error;
-            alert(`Limpieza ejecutada. Leads archivados: ${Number(data || 0)}.`);
+            notify.success(`Limpieza ejecutada. Leads archivados: ${Number(data || 0)}.`);
         } catch (error: any) {
-            alert(`No se pudo ejecutar la limpieza: ${error.message}`);
+            notify.error(`No se pudo ejecutar la limpieza: ${error.message}`);
         } finally {
             setCleaningLeads(false);
         }

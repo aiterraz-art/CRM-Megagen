@@ -16,6 +16,7 @@ import {
     normalizeRole
 } from '../utils/permissions';
 
+import { notify, confirmAction } from '../utils/feedback';
 type InvitePayload = {
     email: string;
     full_name?: string | null;
@@ -195,7 +196,7 @@ const Settings: React.FC = () => {
             }).eq('id', id).select('id');
 
             if (!error && (!updatedRows || updatedRows.length === 0)) {
-                alert(noRowsUpdatedMessage);
+                notify.error(noRowsUpdatedMessage);
                 return;
             }
 
@@ -207,7 +208,7 @@ const Settings: React.FC = () => {
                 updatedRows = retry.data as any;
                 error = retry.error;
                 if (!error && (!updatedRows || updatedRows.length === 0)) {
-                    alert(noRowsUpdatedMessage);
+                    notify.error(noRowsUpdatedMessage);
                     return;
                 }
             }
@@ -221,13 +222,13 @@ const Settings: React.FC = () => {
                 updatedRows = legacyRetry.data as any;
                 error = legacyRetry.error;
                 if (!error && (!updatedRows || updatedRows.length === 0)) {
-                    alert(noRowsUpdatedMessage);
+                    notify.error(noRowsUpdatedMessage);
                     return;
                 }
             }
 
             if (error) {
-                alert('Error al actualizar en tabla principal: ' + error.message);
+                notify.error('Error al actualizar en tabla principal: ' + error.message);
                 return;
             }
 
@@ -237,12 +238,12 @@ const Settings: React.FC = () => {
                 console.warn("Silent failure updating crm schema profile:", e);
             }
 
-            alert('Usuario actualizado correctamente.');
+            notify.success('Usuario actualizado correctamente.');
             setEditingId(null);
             fetchUsers();
         } catch (error: any) {
             console.error("Save error:", error);
-            alert('Error crítico: ' + error.message);
+            notify.error('Error crítico: ' + error.message);
         }
     };
 
@@ -279,10 +280,10 @@ const Settings: React.FC = () => {
 
             if (error) throw error;
             await fetchRolePermissions();
-            alert('Matriz de permisos actualizada correctamente y accesos de Administrador blindados.');
+            notify.success('Matriz de permisos actualizada correctamente y accesos de Administrador blindados.');
         } catch (error: any) {
             console.error('Error saving perms:', error);
-            alert('Error al guardar: ' + error.message);
+            notify.error('Error al guardar: ' + error.message);
         } finally {
             setSavingPerms(false);
         }
@@ -298,21 +299,21 @@ const Settings: React.FC = () => {
         try {
             const normalizedEmail = inviteData.email.trim().toLowerCase();
             if (!normalizedEmail) {
-                alert('Debes indicar un email válido para invitar.');
+                notify.warning('Debes indicar un email válido para invitar.');
                 return;
             }
 
             // 1. Verify existence in Profiles or Whitelist
             const { data: existingProfile } = await supabase.from('profiles').select('id').eq('email', normalizedEmail).maybeSingle();
             if (existingProfile) {
-                alert("Este usuario ya está registrado en el sistema.");
+                notify.warning("Este usuario ya está registrado en el sistema.");
                 setSendingInvite(false);
                 return;
             }
 
             const { data: existingWhitelist } = await supabase.from('user_whitelist').select('email').eq('email', normalizedEmail).maybeSingle();
             if (existingWhitelist) {
-                if (!confirm("Este usuario ya fue invitado previamente. ¿Deseas actualizar su rol y reenviar el correo?")) {
+                if (!await confirmAction("Este usuario ya fue invitado previamente. ¿Deseas actualizar su rol y reenviar el correo?")) {
                     setSendingInvite(false);
                     return;
                 }
@@ -334,9 +335,9 @@ const Settings: React.FC = () => {
             });
 
             if (mailResult.sent) {
-                alert('✅ Invitación creada y correo enviado.');
+                notify.success('✅ Invitación creada y correo enviado.');
             } else {
-                alert('⚠️ Invitación creada pero NO enviada (falta sesión Google). Notificar manualmente.');
+                notify.warning('⚠️ Invitación creada pero NO enviada (falta sesión Google). Notificar manualmente.');
             }
 
             setIsInviteModalOpen(false);
@@ -344,7 +345,7 @@ const Settings: React.FC = () => {
             fetchPendingInvites();
         } catch (error: any) {
             console.error('Error in handleInviteUser:', error);
-            alert('Error al procesar invitación: ' + (error.message || 'Error desconocido'));
+            notify.error('Error al procesar invitación: ' + (error.message || 'Error desconocido'));
         } finally {
             setSendingInvite(false);
         }
@@ -355,7 +356,7 @@ const Settings: React.FC = () => {
         const normalizedEmail = additionalSellerEmail.trim().toLowerCase();
 
         if (!normalizedName) {
-            alert('Debes indicar el nombre del vendedor adicional.');
+            notify.warning('Debes indicar el nombre del vendedor adicional.');
             return;
         }
 
@@ -373,7 +374,7 @@ const Settings: React.FC = () => {
 
             if (error) throw error;
 
-            alert('Vendedor adicional creado correctamente.');
+            notify.success('Vendedor adicional creado correctamente.');
             setAdditionalSellerName('');
             setAdditionalSellerEmail('');
             setIsInviteModalOpen(false);
@@ -381,7 +382,7 @@ const Settings: React.FC = () => {
             await fetchQuotationSellers();
         } catch (error: any) {
             console.error('Error creating quotation seller:', error);
-            alert(`No se pudo crear el vendedor adicional: ${error.message || 'desconocido'}`);
+            notify.error(`No se pudo crear el vendedor adicional: ${error.message || 'desconocido'}`);
         } finally {
             setSavingQuotationSeller(false);
         }
@@ -390,7 +391,7 @@ const Settings: React.FC = () => {
     const handleToggleQuotationSeller = async (seller: QuotationSellerRow) => {
         const nextActive = !seller.active;
         const actionLabel = nextActive ? 'reactivar' : 'desactivar';
-        if (!window.confirm(`¿Deseas ${actionLabel} a ${seller.name}?`)) return;
+        if (!await confirmAction(`¿Deseas ${actionLabel} a ${seller.name}?`)) return;
 
         setTogglingQuotationSellerId(seller.id);
         try {
@@ -406,7 +407,7 @@ const Settings: React.FC = () => {
             await fetchQuotationSellers();
         } catch (error: any) {
             console.error('Error toggling quotation seller:', error);
-            alert(`No se pudo actualizar el vendedor adicional: ${error.message || 'desconocido'}`);
+            notify.error(`No se pudo actualizar el vendedor adicional: ${error.message || 'desconocido'}`);
         } finally {
             setTogglingQuotationSellerId(null);
         }
@@ -450,20 +451,20 @@ const Settings: React.FC = () => {
         try {
             const mailResult = await sendInvitationEmail(invite);
             if (mailResult.sent) {
-                alert(`✅ Invitación reenviada a ${invite.email}.`);
+                notify.success(`✅ Invitación reenviada a ${invite.email}.`);
             } else {
-                alert('⚠️ No se pudo reenviar: falta sesión Google activa. Reconecta Google e intenta nuevamente.');
+                notify.error('⚠️ No se pudo reenviar: falta sesión Google activa. Reconecta Google e intenta nuevamente.');
             }
         } catch (error: any) {
             console.error('Error resending invite:', error);
-            alert(`❌ Error al reenviar invitación: ${error.message || 'Error desconocido'}`);
+            notify.error(`❌ Error al reenviar invitación: ${error.message || 'Error desconocido'}`);
         } finally {
             setResendingInviteEmail(null);
         }
     };
 
     const handleDisableUser = async (id: string, email: string) => {
-        if (email === ownerEmail || !window.confirm(`¿Deshabilitar a ${email}?\n\nEl historial de visitas, pedidos, cotizaciones y tareas se conservará.`)) return;
+        if (email === ownerEmail || !await confirmAction(`¿Deshabilitar a ${email}?\n\nEl historial de visitas, pedidos, cotizaciones y tareas se conservará.`)) return;
 
         try {
             let { error } = await supabase
@@ -481,22 +482,22 @@ const Settings: React.FC = () => {
 
             if (error) throw error;
 
-            alert(`Usuario ${email} deshabilitado correctamente.`);
+            notify.success(`Usuario ${email} deshabilitado correctamente.`);
             fetchUsers();
         } catch (error: any) {
             console.error('Error al deshabilitar usuario:', error);
-            alert('Error al deshabilitar: ' + error.message);
+            notify.error('Error al deshabilitar: ' + error.message);
         }
     };
 
     const handleDeleteUser = async (user: Profile) => {
         const email = user.email || 'este usuario';
         if (user.id === profile?.id) {
-            alert('No puedes eliminar tu propia cuenta mientras tienes una sesión activa.');
+            notify.warning('No puedes eliminar tu propia cuenta mientras tienes una sesión activa.');
             return;
         }
 
-        const confirmed = window.confirm(
+        const confirmed = await confirmAction(
             `¿Eliminar permanentemente a ${email}?\n\nSe eliminará su acceso al CRM. Si el usuario tiene historial operativo asociado, deberás deshabilitarlo para conservar la trazabilidad.`
         );
         if (!confirmed) return;
@@ -506,11 +507,11 @@ const Settings: React.FC = () => {
             const { error } = await supabase.rpc('delete_crm_user', { p_user_id: user.id });
             if (error) throw error;
 
-            alert(`Usuario ${email} eliminado correctamente.`);
+            notify.success(`Usuario ${email} eliminado correctamente.`);
             await Promise.all([fetchUsers(), fetchPendingInvites()]);
         } catch (error: any) {
             console.error('Error al eliminar usuario:', error);
-            alert(`No se pudo eliminar a ${email}: ${error.message || 'Error desconocido'}`);
+            notify.error(`No se pudo eliminar a ${email}: ${error.message || 'Error desconocido'}`);
         } finally {
             setDeletingUserId(null);
         }
@@ -521,11 +522,11 @@ const Settings: React.FC = () => {
         try {
             const data = await googleService.fetchGoogleJson<any>('https://www.googleapis.com/calendar/v3/users/me/calendarList');
             console.log("Google Sync Success:", data);
-            alert(`✅ CONEXIÓN EXITOSA\n\nGoogle Calendar respondió correctamente.\nCalendarios detectados: ${data.items?.length || 0}\n\nLa sincronización está activa.`);
+            notify.success(`✅ CONEXIÓN EXITOSA\n\nGoogle Calendar respondió correctamente.\nCalendarios detectados: ${data.items?.length || 0}\n\nLa sincronización está activa.`);
             fetchGoogleStatus();
         } catch (error: any) {
             console.error("Test Error:", error);
-            alert("❌ ERROR CRÍTICO:\n" + error.message);
+            notify.error("❌ ERROR CRÍTICO:\n" + error.message);
         } finally {
             setTestingSync(false);
         }
@@ -626,17 +627,17 @@ const Settings: React.FC = () => {
         };
 
         if (activeCriticalDays < activeWarningDays) {
-            alert('El umbral crítico de clientes activos no puede ser menor que el de riesgo.');
+            notify.warning('El umbral crítico de clientes activos no puede ser menor que el de riesgo.');
             return;
         }
 
         if (prospectCriticalDays < prospectWarningDays) {
-            alert('El umbral crítico de prospectos no puede ser menor que el de riesgo.');
+            notify.warning('El umbral crítico de prospectos no puede ser menor que el de riesgo.');
             return;
         }
 
         if (quotationLossDays < 1) {
-            alert('La cotización perdida automática debe ser de al menos 1 día.');
+            notify.warning('La cotización perdida automática debe ser de al menos 1 día.');
             return;
         }
 
@@ -648,11 +649,11 @@ const Settings: React.FC = () => {
 
             if (error) throw error;
 
-            alert('Configuración de seguimiento de clientes actualizada.');
+            notify.success('Configuración de seguimiento de clientes actualizada.');
             await fetchClientFollowupSettings();
         } catch (error: any) {
             console.error('Error saving client followup settings:', error);
-            alert(`No se pudo guardar la configuración de clientes: ${error.message}`);
+            notify.error(`No se pudo guardar la configuración de clientes: ${error.message}`);
         } finally {
             setSavingClientFollowupSettings(false);
         }
@@ -665,7 +666,7 @@ const Settings: React.FC = () => {
         const invalidEmails = recipientEmails.filter((email) => !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email));
 
         if (invalidEmails.length > 0) {
-            alert(`Hay correos inválidos en la lista: ${invalidEmails.join(', ')}`);
+            notify.warning(`Hay correos inválidos en la lista: ${invalidEmails.join(', ')}`);
             return;
         }
 
@@ -686,11 +687,11 @@ const Settings: React.FC = () => {
 
             if (error) throw error;
 
-            alert('Destinatarios de pedidos actualizados correctamente.');
+            notify.success('Destinatarios de pedidos actualizados correctamente.');
             await fetchOrderNotificationSettings();
         } catch (error: any) {
             console.error('Error saving order notification settings:', error);
-            alert(`No se pudo guardar la configuración de destinatarios: ${error.message}`);
+            notify.error(`No se pudo guardar la configuración de destinatarios: ${error.message}`);
         } finally {
             setSavingOrderNotificationSettings(false);
         }
@@ -1072,7 +1073,7 @@ const Settings: React.FC = () => {
                                                 </button>
                                                 <button
                                                     onClick={async () => {
-                                                        if (confirm(`¿Eliminar invitación para ${invite.email}?`)) {
+                                                        if (await confirmAction(`¿Eliminar invitación para ${invite.email}?`)) {
                                                             await supabase.from('user_whitelist').delete().eq('email', invite.email);
                                                             fetchPendingInvites();
                                                         }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../services/supabase';
 import { Calendar, Crown, Trophy, Medal } from 'lucide-react';
 
+import { notify } from '../utils/feedback';
 type RankingRow = {
     sellerId: string;
     sellerName: string;
@@ -164,7 +165,7 @@ const ConversionsRanking = () => {
             setRanking(result);
         } catch (error: any) {
             console.error('Error loading conversions ranking:', error);
-            alert(`Error cargando ranking de conversiones: ${error.message || 'desconocido'}`);
+            notify.error(`Error cargando ranking de conversiones: ${error.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }

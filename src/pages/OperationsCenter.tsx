@@ -9,6 +9,7 @@ import { buildQuotationPreviewData } from '../utils/quotationPreview';
 import { convertQuotationAfterDiscountApproval, type ApprovedDiscountConversionResult } from '../utils/approvedDiscountOrderConversion';
 import { CollectionUploadRejected, parseCollectionsImportFile, uploadCollectionsSnapshot } from '../utils/collectionsImport';
 
+import { notify } from '../utils/feedback';
 type TabKey = 'health' | 'automations' | 'sla' | 'approvals' | 'postsale';
 
 // Paso en curso de una aprobacion mientras se guarda y, si corresponde, se genera el pedido.
@@ -351,9 +352,9 @@ const OperationsCenter = () => {
     }, []);
 
     const createRule = async () => {
-        if (!hasPermission('MANAGE_AUTOMATIONS')) return alert('Sin permisos para automatizaciones.');
+        if (!hasPermission('MANAGE_AUTOMATIONS')) return notify.warning('Sin permisos para automatizaciones.');
         const template = AUTOMATION_TEMPLATES.find((item) => item.key === automationTemplateKey);
-        if (!template) return alert('Selecciona una plantilla valida.');
+        if (!template) return notify.warning('Selecciona una plantilla valida.');
         const name = ruleDraft.name.trim() || template.name;
         const { error } = await supabase.from('automation_rules').insert({
             name,
@@ -362,15 +363,15 @@ const OperationsCenter = () => {
             condition_json: {},
             action_json: {}
         } as any);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         setRuleDraft({ ...ruleDraft, name: '' });
         fetchData();
     };
 
     const createSla = async () => {
-        if (!hasPermission('MANAGE_SLA')) return alert('Sin permisos para objetivos de tiempo.');
+        if (!hasPermission('MANAGE_SLA')) return notify.warning('Sin permisos para objetivos de tiempo.');
         const template = SLA_TEMPLATES.find((item) => item.key === slaTemplateKey);
-        if (!template) return alert('Selecciona una plantilla valida.');
+        if (!template) return notify.warning('Selecciona una plantilla valida.');
         const name = slaDraft.name.trim() || template.name;
         const { error } = await supabase.from('sla_policies').insert({
             name,
@@ -379,21 +380,21 @@ const OperationsCenter = () => {
             threshold_minutes: Number(slaDraft.threshold_minutes),
             severity: 'warning'
         } as any);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         setSlaDraft({ ...slaDraft, name: '', threshold_minutes: template.threshold_minutes });
         fetchData();
     };
 
     const resolveAlert = async (id: string) => {
         const { error } = await supabase.from('ops_alerts').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', id);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         fetchData();
     };
 
     const toggleRuleStatus = async (id: string, isActive: boolean) => {
-        if (!hasPermission('MANAGE_AUTOMATIONS')) return alert('Sin permisos para automatizaciones.');
+        if (!hasPermission('MANAGE_AUTOMATIONS')) return notify.warning('Sin permisos para automatizaciones.');
         const { error } = await supabase.from('automation_rules').update({ is_active: !isActive }).eq('id', id);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         fetchData();
     };
 
@@ -420,7 +421,7 @@ const OperationsCenter = () => {
 
     const resolveSlaEvent = async (id: string) => {
         const { error } = await supabase.from('sla_events').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', id);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         fetchData();
     };
 
@@ -467,7 +468,7 @@ const OperationsCenter = () => {
     };
 
     const approveRequest = async (id: string, approve: boolean) => {
-        if (!hasPermission('MANAGE_APPROVALS')) return alert('Sin permisos para aprobaciones.');
+        if (!hasPermission('MANAGE_APPROVALS')) return notify.warning('Sin permisos para aprobaciones.');
         // Evita doble clic: cada solicitud se procesa una sola vez a la vez.
         if (approvalsInFlightRef.current.has(id)) return;
         approvalsInFlightRef.current.add(id);
@@ -561,14 +562,14 @@ const OperationsCenter = () => {
 
     const closeTicket = async (id: string) => {
         const { error } = await supabase.from('service_tickets').update({ status: 'resolved', resolved_at: new Date().toISOString() }).eq('id', id);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         fetchData();
     };
 
     const markCommitmentPaid = async (id: string) => {
         const today = new Date().toISOString().slice(0, 10);
         const { error } = await supabase.from('payment_commitments').update({ status: 'paid', paid_date: today }).eq('id', id);
-        if (error) return alert(error.message);
+        if (error) return notify.error(error.message);
         fetchData();
     };
 
@@ -618,7 +619,7 @@ const OperationsCenter = () => {
         if (!file) return;
 
         if (!hasPermission('MANAGE_COLLECTIONS')) {
-            alert('No tienes permiso para cargar cobranzas.');
+            notify.warning('No tienes permiso para cargar cobranzas.');
             e.target.value = '';
             return;
         }
@@ -646,10 +647,10 @@ const OperationsCenter = () => {
             });
 
             const rejectedNotice = parsed.rejected.length > 0 ? ` Filas rechazadas: ${parsed.rejected.length}.` : '';
-            alert(`Sincronización completada. Documentos vigentes cargados: ${parsed.valid.length}.${rejectedNotice} Lo que no venía en este archivo quedó marcado como pagado.`);
+            notify.success(`Sincronización completada. Documentos vigentes cargados: ${parsed.valid.length}.${rejectedNotice} Lo que no venía en este archivo quedó marcado como pagado.`);
             fetchData();
         } catch (err: any) {
-            alert(`Error cargando cobranzas: ${err?.message || 'desconocido'}`);
+            notify.error(`Error cargando cobranzas: ${err?.message || 'desconocido'}`);
         } finally {
             setUploadingCollections(false);
             e.target.value = '';

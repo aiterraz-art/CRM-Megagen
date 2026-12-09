@@ -24,6 +24,7 @@ import { generatePurchaseOrderPdfFile, type PurchaseOrderPdfData } from '../util
 import { sendPurchaseOrderNotificationEmail } from '../utils/purchaseOrderEmail';
 import { uploadFileToStorage } from '../utils/storageUpload';
 
+import { notify, confirmAction } from '../utils/feedback';
 type SupplierRow = Database['public']['Tables']['suppliers']['Row'];
 type InventoryRow = Database['public']['Tables']['inventory']['Row'];
 type PurchaseOrderRow = Database['public']['Tables']['purchase_orders']['Row'];
@@ -334,7 +335,7 @@ const PurchaseOrders: React.FC = () => {
             );
         } catch (error: any) {
             console.error('Error loading purchase orders module:', error);
-            alert(`Error cargando órdenes de compra: ${error.message}`);
+            notify.error(`Error cargando órdenes de compra: ${error.message}`);
         } finally {
             setLoading(false);
             setRefreshing(false);
@@ -506,14 +507,14 @@ const PurchaseOrders: React.FC = () => {
         event.preventDefault();
 
         if (!profile?.id) {
-            alert('No se pudo identificar al usuario creador.');
+            notify.error('No se pudo identificar al usuario creador.');
             return;
         }
 
         const name = supplierForm.name.trim();
         const email = supplierForm.email.trim().toLowerCase();
         if (!name || !email) {
-            alert('Proveedor y correo principal son obligatorios.');
+            notify.warning('Proveedor y correo principal son obligatorios.');
             return;
         }
 
@@ -544,25 +545,25 @@ const PurchaseOrders: React.FC = () => {
                     } as Database['public']['Tables']['suppliers']['Update'])
                     .eq('id', editingSupplierId);
                 if (error) throw error;
-                alert('Proveedor actualizado correctamente.');
+                notify.success('Proveedor actualizado correctamente.');
             } else {
                 const { error } = await supabase.from('suppliers').insert(payload);
                 if (error) throw error;
-                alert('Proveedor creado correctamente.');
+                notify.success('Proveedor creado correctamente.');
             }
 
             resetSupplierModal();
             await fetchModuleData(false);
         } catch (error: any) {
             console.error('Error saving supplier:', error);
-            alert(`No se pudo guardar el proveedor: ${error.message}`);
+            notify.error(`No se pudo guardar el proveedor: ${error.message}`);
         } finally {
             setSubmitting(false);
         }
     };
 
     const handleDeleteSupplier = async (supplier: SupplierRow) => {
-        if (!window.confirm(`¿Eliminar el proveedor ${supplier.name}?`)) return;
+        if (!await confirmAction(`¿Eliminar el proveedor ${supplier.name}?`)) return;
 
         try {
             const { error } = await supabase.from('suppliers').delete().eq('id', supplier.id);
@@ -570,7 +571,7 @@ const PurchaseOrders: React.FC = () => {
             await fetchModuleData(false);
         } catch (error: any) {
             console.error('Error deleting supplier:', error);
-            alert(`No se pudo eliminar el proveedor. Si ya tiene OCs asociadas, déjalo inactivo. Detalle: ${error.message}`);
+            notify.error(`No se pudo eliminar el proveedor. Si ya tiene OCs asociadas, déjalo inactivo. Detalle: ${error.message}`);
         }
     };
 
@@ -648,31 +649,31 @@ const PurchaseOrders: React.FC = () => {
         event.preventDefault();
 
         if (!selectedSupplier) {
-            alert('Debes seleccionar un proveedor activo.');
+            notify.warning('Debes seleccionar un proveedor activo.');
             return;
         }
 
         const normalizedLines = orderLineDetails.filter((line) => line.inventoryId);
         if (normalizedLines.length === 0) {
-            alert('Debes agregar al menos una línea válida.');
+            notify.warning('Debes agregar al menos una línea válida.');
             return;
         }
 
         for (const line of normalizedLines) {
             if (!line.product) {
-                alert('Todas las líneas deben tener un producto de inventario válido.');
+                notify.warning('Todas las líneas deben tener un producto de inventario válido.');
                 return;
             }
             if (line.qty <= 0) {
-                alert('La cantidad debe ser mayor a 0.');
+                notify.warning('La cantidad debe ser mayor a 0.');
                 return;
             }
             if (line.unitPrice < 0) {
-                alert('El precio unitario no puede ser negativo.');
+                notify.warning('El precio unitario no puede ser negativo.');
                 return;
             }
             if (line.discountAmount < 0 || line.discountAmount > line.qty * line.unitPrice) {
-                alert('El descuento de una línea no puede superar su total bruto.');
+                notify.warning('El descuento de una línea no puede superar su total bruto.');
                 return;
             }
         }
@@ -771,17 +772,17 @@ const PurchaseOrders: React.FC = () => {
                     requestSource: 'creation',
                     pdfAttachment: pdfFile,
                 });
-                alert(`OC ${formatFolio(folio)} generada y enviada correctamente.`);
+                notify.success(`OC ${formatFolio(folio)} generada y enviada correctamente.`);
             } catch (emailError: any) {
                 console.error('Purchase order email failed:', emailError);
-                alert(`OC ${formatFolio(folio)} generada, pero el correo falló.\n\nDetalle: ${emailError.message}`);
+                notify.error(`OC ${formatFolio(folio)} generada, pero el correo falló.\n\nDetalle: ${emailError.message}`);
             }
 
             resetOrderModal();
             await fetchModuleData(false);
         } catch (error: any) {
             console.error('Error creating purchase order:', error);
-            alert(`No se pudo crear la orden de compra: ${error.message}`);
+            notify.error(`No se pudo crear la orden de compra: ${error.message}`);
         } finally {
             setSubmitting(false);
         }
@@ -796,13 +797,13 @@ const PurchaseOrders: React.FC = () => {
             window.setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
         } catch (error: any) {
             console.error('Error opening purchase order PDF:', error);
-            alert(`No se pudo abrir el PDF de la OC: ${error.message}`);
+            notify.error(`No se pudo abrir el PDF de la OC: ${error.message}`);
         }
     };
 
     const handleResendPurchaseOrder = async (order: PurchaseOrderView) => {
         if (order.status === 'cancelled') {
-            alert('No se puede reenviar una OC cancelada.');
+            notify.warning('No se puede reenviar una OC cancelada.');
             return;
         }
 
@@ -834,11 +835,11 @@ const PurchaseOrders: React.FC = () => {
                 pdfAttachment: pdfFile,
             });
 
-            alert(`OC ${formatFolio(order.folio)} reenviada correctamente.`);
+            notify.success(`OC ${formatFolio(order.folio)} reenviada correctamente.`);
             await fetchModuleData(false);
         } catch (error: any) {
             console.error('Error resending purchase order:', error);
-            alert(`No se pudo reenviar la OC: ${error.message}`);
+            notify.error(`No se pudo reenviar la OC: ${error.message}`);
         } finally {
             setResendingOrderId(null);
         }
@@ -846,7 +847,7 @@ const PurchaseOrders: React.FC = () => {
 
     const handleCancelPurchaseOrder = async (order: PurchaseOrderView) => {
         if (order.status === 'cancelled') return;
-        if (!window.confirm(`¿Cancelar la OC ${formatFolio(order.folio)}?`)) return;
+        if (!await confirmAction(`¿Cancelar la OC ${formatFolio(order.folio)}?`)) return;
 
         try {
             const { error } = await supabase
@@ -861,7 +862,7 @@ const PurchaseOrders: React.FC = () => {
             await fetchModuleData(false);
         } catch (error: any) {
             console.error('Error cancelling purchase order:', error);
-            alert(`No se pudo cancelar la OC: ${error.message}`);
+            notify.error(`No se pudo cancelar la OC: ${error.message}`);
         }
     };
 

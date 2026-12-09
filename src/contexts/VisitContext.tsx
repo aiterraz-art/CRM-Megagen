@@ -6,6 +6,7 @@ import { queueVisitCheckinLocation, queueVisitCheckoutLocation } from '../servic
 import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 import { getVirtualChannelLabel, getVirtualOutcomeLabel, isVirtualVisit, VIRTUAL_VISIT_TYPE, VirtualChannel, VirtualCheckoutDetails } from '../utils/virtualVisits';
 
+import { notify } from '../utils/feedback';
 type Visit = Database['public']['Tables']['visits']['Row'];
 
 interface VisitContextType {
@@ -181,7 +182,7 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             }
         } catch (error: any) {
             console.error("Error starting visit:", error);
-            alert(`Error trying to start visit:\n${error.message}\n${error.details || ''}\n${error.hint || ''}`);
+            notify.error(`Error trying to start visit:\n${error.message}\n${error.details || ''}\n${error.hint || ''}`);
         }
         return null;
     };
@@ -218,7 +219,7 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
             if (error) {
                 console.error("Error closing visit in DB:", error);
-                alert(`Error al guardar término de visita: ${error.message}\n\nAvisa a soporte si esto persiste.`);
+                notify.error(`Error al guardar término de visita: ${error.message}\n\nAvisa a soporte si esto persiste.`);
                 // Do NOT clear activeVisit so user can try again
                 return false;
             }
@@ -237,7 +238,7 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
             return true;
         } catch (error: any) {
             console.error("Error in endVisit process:", error);
-            alert(`Error inesperado al terminar visita: ${error.message || 'Error desconocido'}`);
+            notify.error(`Error inesperado al terminar visita: ${error.message || 'Error desconocido'}`);
             return false;
         }
     };
@@ -260,7 +261,7 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
 
         if (error || !data) {
             console.error("Error creating follow-up task:", error);
-            alert('La gestión quedó registrada, pero no se pudo crear la tarea de seguimiento. Créala manualmente desde la agenda.');
+            notify.error('La gestión quedó registrada, pero no se pudo crear la tarea de seguimiento. Créala manualmente desde la agenda.');
             return;
         }
 

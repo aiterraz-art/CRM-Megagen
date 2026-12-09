@@ -11,6 +11,7 @@ import {
     resolveRolePermissions
 } from '../../utils/permissions';
 
+import { notify } from '../../utils/feedback';
 type TargetUser = {
     id: string;
     email: string | null;
@@ -95,7 +96,7 @@ const UserPermissionsModal = ({ user, isOpen, onClose }: Props) => {
             if (error) throw error;
             onClose();
         } catch (error: any) {
-            alert(`No se pudieron guardar los permisos: ${error?.message || 'error desconocido'}`);
+            notify.error(`No se pudieron guardar los permisos: ${error?.message || 'error desconocido'}`);
         } finally {
             setSaving(false);
         }

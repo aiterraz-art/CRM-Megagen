@@ -5,6 +5,7 @@ import { useUser } from '../../contexts/UserContext';
 import { clearPersistedModalDraft, loadPersistedModalDraft, savePersistedModalDraft } from '../../utils/modalDrafts';
 import { logClientInteraction } from '../../utils/clientInteractions';
 
+import { notify } from '../../utils/feedback';
 type ManagementType = 'call' | 'whatsapp' | 'email';
 type CallStatus = 'contestada' | 'no_contesto' | 'ocupado' | 'equivocado' | 'buzon';
 type MessageStatus = 'sent' | 'failed' | 'opened_external';
@@ -122,18 +123,18 @@ const ClientManagementModal = ({ client, isOpen, onClose, onSaved }: ClientManag
 
     const handleSave = async () => {
         if (!profile?.id) {
-            alert('No se pudo identificar al usuario. Recarga la página.');
+            notify.error('No se pudo identificar al usuario. Recarga la página.');
             return;
         }
 
         if (managementType === 'call' && !callStatus) {
-            alert('Selecciona el resultado de la llamada.');
+            notify.warning('Selecciona el resultado de la llamada.');
             return;
         }
 
         const finalDestination = (destination || defaultDestination).trim();
         if (managementType !== 'call' && !finalDestination) {
-            alert(`Falta ${managementType === 'email' ? 'correo' : 'número de WhatsApp'} del cliente.`);
+            notify.warning(`Falta ${managementType === 'email' ? 'correo' : 'número de WhatsApp'} del cliente.`);
             return;
         }
 
@@ -155,7 +156,7 @@ const ClientManagementModal = ({ client, isOpen, onClose, onSaved }: ClientManag
             handleClose();
         } catch (error: any) {
             console.error('Error saving management log:', error);
-            alert(`No se pudo guardar la gestión: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo guardar la gestión: ${error?.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }

@@ -1,3 +1,4 @@
+import { notify } from './feedback';
 export interface GPSRequestOptions {
     enableHighAccuracy?: boolean;
     timeoutMs?: number;
@@ -56,13 +57,13 @@ export const getCurrentLocation = async (options: GPSRequestOptions = {}): Promi
 
     if (!navigator.geolocation) {
         const msg = "Este dispositivo o navegador no soporta geolocalización.";
-        if (showAlert) alert(msg);
+        if (showAlert) notify.error(msg);
         throw new Error(msg);
     }
 
     if (!window.isSecureContext && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
         const msg = "GPS requiere HTTPS en producción. Verifica la URL del sistema.";
-        if (showAlert) alert(msg);
+        if (showAlert) notify.error(msg);
         throw new Error(msg);
     }
 
@@ -95,14 +96,14 @@ export const getCurrentLocation = async (options: GPSRequestOptions = {}): Promi
                 await new Promise((resolve) => setTimeout(resolve, 800));
             } else {
                 const msg = buildErrorMessage(lastError);
-                if (showAlert) alert(msg);
+                if (showAlert) notify.error(msg);
                 throw new Error(msg);
             }
         }
     }
 
     const fallbackMsg = buildErrorMessage(lastError);
-    if (showAlert) alert(fallbackMsg);
+    if (showAlert) notify.error(fallbackMsg);
     throw new Error(fallbackMsg);
 };
 

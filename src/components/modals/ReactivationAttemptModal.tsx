@@ -14,6 +14,7 @@ import {
     type AttemptOutcome
 } from '../../utils/reactivation';
 
+import { notify } from '../../utils/feedback';
 type ReactivationCase = {
     id: string;
     client_id: string;
@@ -111,7 +112,7 @@ const ReactivationAttemptModal = ({ caseRow, isOpen, onClose, onSaved }: Props) 
         if (!caseRow) return;
         const telefono = normalizeChileanPhone(caseRow.client_phone);
         if (!telefono) {
-            alert('Este cliente no tiene un teléfono válido registrado.');
+            notify.warning('Este cliente no tiene un teléfono válido registrado.');
             return;
         }
         window.open(`https://wa.me/${telefono}?text=${encodeURIComponent(notes)}`, '_blank', 'noopener');
@@ -170,7 +171,7 @@ const ReactivationAttemptModal = ({ caseRow, isOpen, onClose, onSaved }: Props) 
             onSaved();
             onClose();
         } catch (error: any) {
-            alert(`No se pudo registrar el intento: ${error?.message || 'error desconocido'}`);
+            notify.error(`No se pudo registrar el intento: ${error?.message || 'error desconocido'}`);
         } finally {
             setSaving(false);
         }

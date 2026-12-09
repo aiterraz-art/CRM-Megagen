@@ -3,6 +3,7 @@ import { AlertTriangle, UserCheck, X } from 'lucide-react';
 import { supabase } from '../../services/supabase';
 import { formatMoney } from '../../utils/reactivation';
 
+import { notify } from '../../utils/feedback';
 type Candidate = {
     client_id: string;
     name: string;
@@ -56,7 +57,7 @@ const ReactivationAssignModal = ({ isOpen, candidates, sellers, onClose, onAssig
             if (error) throw error;
 
             const resultado = data as any;
-            alert(
+            notify.success(
                 `Reparto completado. Casos creados: ${resultado?.creados ?? 0}.`
                 + (Number(resultado?.omitidos || 0) > 0
                     ? ` Omitidos por tener ya un caso abierto: ${resultado.omitidos}.`
@@ -66,7 +67,7 @@ const ReactivationAssignModal = ({ isOpen, candidates, sellers, onClose, onAssig
             onAssigned();
             onClose();
         } catch (error: any) {
-            alert(`No se pudo repartir: ${error?.message || 'error desconocido'}`);
+            notify.error(`No se pudo repartir: ${error?.message || 'error desconocido'}`);
         } finally {
             setSaving(false);
         }

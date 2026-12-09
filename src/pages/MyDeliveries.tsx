@@ -5,6 +5,7 @@ import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 
+import { notify } from '../utils/feedback';
 type OrderRow = {
     id: string;
     folio: number | null;
@@ -121,7 +122,7 @@ const StatusContent: React.FC = () => {
                 setDriverNameByRoute({});
             }
         } catch (err: any) {
-            alert(`Error cargando estado de pedidos: ${err.message || 'desconocido'}`);
+            notify.error(`Error cargando estado de pedidos: ${err.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }

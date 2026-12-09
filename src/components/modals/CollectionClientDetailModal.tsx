@@ -7,6 +7,7 @@ import {
 } from '../../utils/collectionsLinking';
 import { generateCollectionDebtPdfFile } from '../../utils/collectionDebtPdf';
 
+import { notify } from '../../utils/feedback';
 type CollectionClientDetailModalProps = {
     isOpen: boolean;
     onClose: () => void;
@@ -101,7 +102,7 @@ const CollectionClientDetailModal = ({
             document.body.removeChild(anchor);
             URL.revokeObjectURL(blobUrl);
         } catch (error: any) {
-            alert(error?.message || 'No se pudo generar el PDF de facturas vencidas.');
+            notify.error(error?.message || 'No se pudo generar el PDF de facturas vencidas.');
         } finally {
             setDownloadingPdf(false);
         }

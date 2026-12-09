@@ -7,6 +7,7 @@ import { formatPaymentTermsFromCreditDays, getClientCreditDays } from '../utils/
 import { buildQuotationPreviewData } from '../utils/quotationPreview';
 import { hasLostReason, notifyLostReasonUpdated } from '../utils/lostReason';
 
+import { notify } from '../utils/feedback';
 interface PipelineStage {
     id: string;
     title: string;
@@ -276,7 +277,7 @@ const Pipeline = () => {
         if (error) {
             console.error('Error updating stage:', error);
             setQuotations(previousQuotations);
-            alert('Error al actualizar etapa.');
+            notify.error('Error al actualizar etapa.');
             return false;
         }
         notifyLostReasonUpdated();
@@ -300,7 +301,7 @@ const Pipeline = () => {
         if (!lostReasonDialog) return;
         const normalizedReason = lostReasonDraft.trim();
         if (!normalizedReason) {
-            alert('Debes indicar la razón del cierre perdido.');
+            notify.warning('Debes indicar la razón del cierre perdido.');
             return;
         }
 
@@ -356,7 +357,7 @@ const Pipeline = () => {
             });
         } catch (error: any) {
             console.error('Error loading lost quotation preview:', error);
-            alert(error?.message || 'No se pudo cargar la vista previa de la cotización.');
+            notify.error(error?.message || 'No se pudo cargar la vista previa de la cotización.');
         } finally {
             setLoadingLostPreviewId(null);
         }

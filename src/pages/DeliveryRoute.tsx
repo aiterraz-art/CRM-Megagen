@@ -8,6 +8,7 @@ import { checkGPSConnection, watchCurrentLocation } from '../utils/gps';
 import { prepareBrowserImageUpload } from '../utils/heic';
 import { completeDeliveryProof, markDeliveryAttemptClosed } from '../utils/deliveryProof';
 
+import { notify } from '../utils/feedback';
 // Helper for distance calc (Haversine formula)
 const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
     const R = 6371e3; // metres
@@ -416,7 +417,7 @@ const DeliveryRoute: React.FC = () => {
     // Debug: Teleport function
     const handleTeleport = (lat: number, lng: number) => {
         setUserLocation({ lat, lng });
-        alert(`📍 Teletransportado a: ${lat}, ${lng}`);
+        notify.info(`📍 Teletransportado a: ${lat}, ${lng}`);
     };
 
     const geocodeAddress = async (address: string) => {
@@ -458,10 +459,10 @@ const DeliveryRoute: React.FC = () => {
             if (error) throw error;
 
             await fetchRoute();
-            alert('Ruta iniciada correctamente.');
+            notify.success('Ruta iniciada correctamente.');
         } catch (error: any) {
             console.error("Error starting delivery routes:", error);
-            alert("No se pudo iniciar la ruta: " + error.message);
+            notify.error("No se pudo iniciar la ruta: " + error.message);
         } finally {
             setStartingRoute(false);
         }
@@ -479,10 +480,10 @@ const DeliveryRoute: React.FC = () => {
             if (error) throw error;
 
             await fetchRoute();
-            alert('Ruta terminada correctamente.');
+            notify.success('Ruta terminada correctamente.');
         } catch (error: any) {
             console.error("Error finishing delivery route:", error);
-            alert("No se pudo terminar la ruta: " + error.message);
+            notify.error("No se pudo terminar la ruta: " + error.message);
         } finally {
             setFinishingRoute(false);
         }
@@ -502,13 +503,13 @@ const DeliveryRoute: React.FC = () => {
         if (!Number.isFinite(clientLat) || !Number.isFinite(clientLng)) return true;
 
         if (!userLocation) {
-            alert("⚠️ No se ha detectado tu ubicación. Activa el GPS.");
+            notify.warning("⚠️ No se ha detectado tu ubicación. Activa el GPS.");
             return false;
         }
 
         const dist = calculateDistance(userLocation.lat, userLocation.lng, clientLat, clientLng);
         if (dist > 500) {
-            alert(`⚠️ Estás lejos del punto de entrega (${Math.round(dist)}m). Se permitirá continuar solo para pruebas.`);
+            notify.warning(`⚠️ Estás lejos del punto de entrega (${Math.round(dist)}m). Se permitirá continuar solo para pruebas.`);
             return true;
         }
         return true;
@@ -648,7 +649,7 @@ const DeliveryRoute: React.FC = () => {
     const handleCompleteDelivery = async () => {
         if (!selectedOrder) return;
         if (!photoFile) {
-            alert('Debes subir una foto como comprobante de entrega.');
+            notify.warning('Debes subir una foto como comprobante de entrega.');
             return;
         }
 
@@ -665,7 +666,7 @@ const DeliveryRoute: React.FC = () => {
                     setDeliveryGpsStatus('ready');
                 } catch (_gpsErr) {
                     setDeliveryGpsStatus('error');
-                    alert('No se pudo obtener GPS preciso del repartidor. Activa ubicación e intenta nuevamente.');
+                    notify.error('No se pudo obtener GPS preciso del repartidor. Activa ubicación e intenta nuevamente.');
                     return;
                 }
             }
@@ -677,13 +678,13 @@ const DeliveryRoute: React.FC = () => {
                 bucket: deliveryProofsBucket,
             });
 
-            alert("¡Entrega completada exitosamente! Se ha enviado un correo al cliente.");
+            notify.success("¡Entrega completada exitosamente! Se ha enviado un correo al cliente.");
             closeDeliveryModal();
             fetchRoute(); // Refresh list
 
         } catch (error: any) {
             console.error("Error completing delivery:", error);
-            alert("Error al finalizar entrega: " + error.message);
+            notify.error("Error al finalizar entrega: " + error.message);
         } finally {
             setUploading(false);
         }
@@ -692,7 +693,7 @@ const DeliveryRoute: React.FC = () => {
     const handleMarkClientClosed = async () => {
         if (!selectedOrder) return;
         if (!photoFile) {
-            alert('Debes subir una foto del local cerrado.');
+            notify.warning('Debes subir una foto del local cerrado.');
             return;
         }
 
@@ -709,7 +710,7 @@ const DeliveryRoute: React.FC = () => {
                     setDeliveryGpsStatus('ready');
                 } catch (_gpsErr) {
                     setDeliveryGpsStatus('error');
-                    alert('No se pudo obtener GPS preciso del repartidor. Activa ubicación e intenta nuevamente.');
+                    notify.error('No se pudo obtener GPS preciso del repartidor. Activa ubicación e intenta nuevamente.');
                     return;
                 }
             }
@@ -721,12 +722,12 @@ const DeliveryRoute: React.FC = () => {
                 bucket: deliveryProofsBucket,
             });
 
-            alert('Cliente marcado como cerrado. El pedido volvió a la cola para rearmar otra ruta.');
+            notify.success('Cliente marcado como cerrado. El pedido volvió a la cola para rearmar otra ruta.');
             closeDeliveryModal();
             fetchRoute();
         } catch (error: any) {
             console.error('Error marking delivery as closed:', error);
-            alert('Error al registrar cliente cerrado: ' + error.message);
+            notify.error('Error al registrar cliente cerrado: ' + error.message);
         } finally {
             setUploading(false);
         }
@@ -833,7 +834,7 @@ const DeliveryRoute: React.FC = () => {
                                     position={{ lat: Number(order.client.lat), lng: Number(order.client.lng) }}
                                     onClick={() => {
                                         if (String(order.route_status || '').toLowerCase() === 'draft') {
-                                            alert('La ruta está asignada, pero aún no se ha iniciado.');
+                                            notify.warning('La ruta está asignada, pero aún no se ha iniciado.');
                                             return;
                                         }
                                         if (validateGeofence(order)) openDeliveryModal(order);
@@ -903,7 +904,7 @@ const DeliveryRoute: React.FC = () => {
                                 <button
                                     onClick={() => {
                                         if (String(order.route_status || '').toLowerCase() === 'draft') {
-                                            alert('Debes iniciar la ruta antes de registrar entregas.');
+                                            notify.warning('Debes iniciar la ruta antes de registrar entregas.');
                                             return;
                                         }
                                         if (validateGeofence(order)) openDeliveryModal(order);

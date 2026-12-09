@@ -17,6 +17,7 @@ import {
 } from '../utils/collectionsLinking';
 import { Database } from '../types/supabase';
 
+import { notify, confirmAction } from '../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 type CollectionProofRecord = {
     id: string;
@@ -574,7 +575,7 @@ const Collections = () => {
 
     const downloadTemplate = () => {
         if (!canDownloadTemplate) {
-            alert('Solo usuarios con gestión de cobranzas pueden descargar la plantilla.');
+            notify.warning('Solo usuarios con gestión de cobranzas pueden descargar la plantilla.');
             return;
         }
         const ws = utils.aoa_to_sheet([
@@ -634,7 +635,7 @@ const Collections = () => {
         if (!file) return;
 
         if (!canUpload) {
-            alert('Solo usuarios con gestión de cobranzas pueden cargar cobranzas.');
+            notify.warning('Solo usuarios con gestión de cobranzas pueden cargar cobranzas.');
             e.target.value = '';
             return;
         }
@@ -712,7 +713,7 @@ const Collections = () => {
 
             lineas.push('', '¿Continuar?');
 
-            if (!window.confirm(lineas.join('\n'))) {
+            if (!await confirmAction(lineas.join('\n'))) {
                 return;
             }
 
@@ -724,10 +725,10 @@ const Collections = () => {
             });
 
             const rejectedNotice = parsed.rejected.length > 0 ? ` Filas rechazadas: ${parsed.rejected.length}.` : '';
-            alert(`Sincronización completada. Documentos vigentes cargados: ${parsed.valid.length}.${rejectedNotice} Lo que no venía en este archivo quedó marcado como pagado.`);
+            notify.success(`Sincronización completada. Documentos vigentes cargados: ${parsed.valid.length}.${rejectedNotice} Lo que no venía en este archivo quedó marcado como pagado.`);
             fetchData();
         } catch (err: any) {
-            alert(`Error cargando cobranzas: ${err?.message || 'desconocido'}`);
+            notify.error(`Error cargando cobranzas: ${err?.message || 'desconocido'}`);
         } finally {
             setUploading(false);
             e.target.value = '';
@@ -766,7 +767,7 @@ const Collections = () => {
             if (error) throw error;
             setAllRows(prev => prev.map((r: any) => r.id === row.id ? { ...r, seller_comment: draft || null } : r));
         } catch (e: any) {
-            alert(`No se pudo guardar descargo: ${e?.message || 'desconocido'}`);
+            notify.error(`No se pudo guardar descargo: ${e?.message || 'desconocido'}`);
         } finally {
             setSavingCommentId(null);
         }
@@ -887,19 +888,19 @@ const Collections = () => {
                 });
                 const convertedHeicCount = files.filter((file) => isHeicLikeFile(file)).length;
                 if (normalizedFiles.length > 1) {
-                    alert(convertedHeicCount > 0
+                    notify.success(convertedHeicCount > 0
                         ? `Se cargaron ${normalizedFiles.length} comprobantes, incluyendo ${convertedHeicCount} HEIC convertidos a JPG, y se enviaron a pagos correctamente.`
                         : `Se cargaron ${normalizedFiles.length} comprobantes y se enviaron a pagos correctamente.`);
                 } else {
-                    alert(convertedHeicCount > 0
+                    notify.success(convertedHeicCount > 0
                         ? 'Comprobante HEIC convertido a JPG, cargado y enviado a pagos correctamente.'
                         : 'Comprobante de pago cargado y enviado a pagos correctamente.');
                 }
             } catch (emailError: any) {
-                alert(`Comprobante cargado, pero el correo a pagos falló: ${emailError?.message || 'desconocido'}`);
+                notify.error(`Comprobante cargado, pero el correo a pagos falló: ${emailError?.message || 'desconocido'}`);
             }
         } catch (uploadError: any) {
-            alert(`No se pudo cargar el comprobante: ${uploadError?.message || 'desconocido'}`);
+            notify.error(`No se pudo cargar el comprobante: ${uploadError?.message || 'desconocido'}`);
         } finally {
             setProofUploadingId(null);
             setProofTargetRow(null);
@@ -916,7 +917,7 @@ const Collections = () => {
             if (signedUrlError) throw signedUrlError;
             window.open(data.signedUrl, '_blank', 'noopener,noreferrer');
         } catch (openError: any) {
-            alert(`No se pudo abrir el comprobante: ${openError?.message || 'desconocido'}`);
+            notify.error(`No se pudo abrir el comprobante: ${openError?.message || 'desconocido'}`);
         } finally {
             setProofOpeningId(null);
         }
@@ -927,7 +928,7 @@ const Collections = () => {
 
         const sellerId = sellerAssignments[row.id];
         if (!sellerId) {
-            alert('Selecciona un vendedor antes de guardar la asignación.');
+            notify.warning('Selecciona un vendedor antes de guardar la asignación.');
             return;
         }
 
@@ -947,10 +948,10 @@ const Collections = () => {
 
             const updatedDocuments = Number(data?.updated_documents || 0);
             const updatedClients = Number(data?.updated_clients || 0);
-            alert(`Vendedor asignado correctamente. Documentos actualizados: ${updatedDocuments}. Clientes corregidos: ${updatedClients}.`);
+            notify.success(`Vendedor asignado correctamente. Documentos actualizados: ${updatedDocuments}. Clientes corregidos: ${updatedClients}.`);
             await fetchData();
         } catch (e: any) {
-            alert(`No se pudo asignar vendedor: ${e?.message || 'desconocido'}`);
+            notify.error(`No se pudo asignar vendedor: ${e?.message || 'desconocido'}`);
         } finally {
             setAssigningSellerId(null);
         }
@@ -1011,7 +1012,7 @@ const Collections = () => {
 
             const updatedDocuments = Number(data?.updated_documents || 0);
             const updatedClients = Number(data?.updated_clients || 0);
-            alert(`Cliente creado y vendedor asignado correctamente. Documentos actualizados: ${updatedDocuments}. Clientes corregidos: ${updatedClients}.`);
+            notify.success(`Cliente creado y vendedor asignado correctamente. Documentos actualizados: ${updatedDocuments}. Clientes corregidos: ${updatedClients}.`);
             await fetchData();
         } finally {
             setAssigningSellerId(null);

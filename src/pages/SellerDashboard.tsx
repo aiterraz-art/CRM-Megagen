@@ -9,6 +9,7 @@ import { grossToNet } from '../utils/amounts';
 import { getPreviousBusinessDay } from '../utils/businessDate';
 import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 
+import { notify } from '../utils/feedback';
 type VisitRow = {
     id: string;
     check_in_time: string | null;
@@ -395,7 +396,7 @@ const SellerDashboard = () => {
             );
         } catch (error: any) {
             console.error('SellerDashboard error:', error);
-            alert(`Error cargando dashboard vendedor: ${error?.message || 'desconocido'}`);
+            notify.error(`Error cargando dashboard vendedor: ${error?.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }

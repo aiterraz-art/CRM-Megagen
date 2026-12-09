@@ -17,6 +17,7 @@ import { getPreviousBusinessDay } from '../utils/businessDate';
 import { grossToNet } from '../utils/amounts';
 import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 
+import { notify, confirmAction } from '../utils/feedback';
 const gpsComunaCache = new Map<string, string>();
 
 const isValidGpsNumber = (value: unknown) => {
@@ -1181,7 +1182,7 @@ const Dashboard = () => {
             {visit.status !== 'completed' && (
                 <button
                     onClick={async () => {
-                        if (confirm('¿Forzar término de esta visita?')) {
+                        if (await confirmAction('¿Forzar término de esta visita?')) {
                             try {
                                 // Use endVisit from context if it's the active visit, 
                                 // or direct update if it's another rep's visit (supervisor case)
@@ -1198,7 +1199,7 @@ const Dashboard = () => {
                                 }
                                 fetchDashboardData();
                             } catch (error: any) {
-                                alert('Error al terminar visita: ' + error.message);
+                                notify.error('Error al terminar visita: ' + error.message);
                             }
                         }
                     }}

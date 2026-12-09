@@ -4,6 +4,7 @@ import { useUser } from '../contexts/UserContext';
 import { MessageSquare, Plus, Save, Trash2, Upload, FileText, Link as LinkIcon, Eye, X } from 'lucide-react';
 import { TEMPLATE_TAGS, renderSubject, renderTemplate } from '../utils/messageTemplates';
 
+import { notify, confirmAction } from '../utils/feedback';
 type Template = {
     id: string;
     name: string;
@@ -79,7 +80,7 @@ const LeadMessages = () => {
                 setAttachmentsByTemplate({});
             }
         } catch (error: any) {
-            alert(`Error cargando plantillas: ${error.message}`);
+            notify.error(`Error cargando plantillas: ${error.message}`);
         } finally {
             setLoading(false);
         }
@@ -115,11 +116,11 @@ const LeadMessages = () => {
     const handleSaveTemplate = async () => {
         if (!canManage) return;
         if (!draft.name.trim() || !draft.body.trim()) {
-            alert('Nombre y cuerpo son obligatorios.');
+            notify.warning('Nombre y cuerpo son obligatorios.');
             return;
         }
         if ((draft.channel === 'email' || draft.channel === 'both') && !draft.subject.trim()) {
-            alert('Asunto obligatorio para plantillas de email.');
+            notify.warning('Asunto obligatorio para plantillas de email.');
             return;
         }
 
@@ -155,9 +156,9 @@ const LeadMessages = () => {
             }
 
             await fetchTemplates();
-            alert('Plantilla guardada.');
+            notify.success('Plantilla guardada.');
         } catch (error: any) {
-            alert(`Error guardando plantilla: ${error.message}`);
+            notify.error(`Error guardando plantilla: ${error.message}`);
         } finally {
             setSaving(false);
         }
@@ -165,7 +166,7 @@ const LeadMessages = () => {
 
     const handleDeleteTemplate = async () => {
         if (!canManage || !selectedTemplateId) return;
-        if (!window.confirm('¿Eliminar esta plantilla y sus adjuntos?')) return;
+        if (!await confirmAction('¿Eliminar esta plantilla y sus adjuntos?')) return;
 
         try {
             const files = attachmentsByTemplate[selectedTemplateId] || [];
@@ -177,7 +178,7 @@ const LeadMessages = () => {
             handleNewTemplate();
             await fetchTemplates();
         } catch (error: any) {
-            alert(`Error eliminando plantilla: ${error.message}`);
+            notify.error(`Error eliminando plantilla: ${error.message}`);
         }
     };
 
@@ -187,7 +188,7 @@ const LeadMessages = () => {
         const fileName = file.name.toLowerCase();
         const allowedExtension = fileName.endsWith('.pdf') || fileName.endsWith('.jpg') || fileName.endsWith('.jpeg') || fileName.endsWith('.png');
         if (!allowedMimeTypes.includes(file.type) && !allowedExtension) {
-            alert('Solo se permiten archivos PDF, JPG, JPEG o PNG.');
+            notify.warning('Solo se permiten archivos PDF, JPG, JPEG o PNG.');
             return;
         }
         setUploading(true);
@@ -211,9 +212,9 @@ const LeadMessages = () => {
             if (insertError) throw insertError;
 
             await fetchTemplates();
-            alert('Adjunto cargado correctamente.');
+            notify.success('Adjunto cargado correctamente.');
         } catch (error: any) {
-            alert(`Error subiendo adjunto: ${error.message}`);
+            notify.error(`Error subiendo adjunto: ${error.message}`);
         } finally {
             setUploading(false);
         }
@@ -221,7 +222,7 @@ const LeadMessages = () => {
 
     const handleDeleteAttachment = async (attachment: Attachment) => {
         if (!canManage) return;
-        if (!window.confirm(`Eliminar adjunto ${attachment.file_name}?`)) return;
+        if (!await confirmAction(`Eliminar adjunto ${attachment.file_name}?`)) return;
 
         try {
             await supabase.storage.from('lead-assets').remove([attachment.file_path]);
@@ -229,7 +230,7 @@ const LeadMessages = () => {
             if (error) throw error;
             await fetchTemplates();
         } catch (error: any) {
-            alert(`Error eliminando adjunto: ${error.message}`);
+            notify.error(`Error eliminando adjunto: ${error.message}`);
         }
     };
 
@@ -248,7 +249,7 @@ const LeadMessages = () => {
                 mimeType: attachment.mime_type
             });
         } catch (error: any) {
-            alert(`No se pudo previsualizar adjunto: ${error.message}`);
+            notify.error(`No se pudo previsualizar adjunto: ${error.message}`);
         }
     };
 
@@ -451,7 +452,7 @@ const LeadMessages = () => {
                                                     const url = await getAttachmentUrl(attachment.file_path);
                                                     window.open(url, '_blank');
                                                 } catch (error: any) {
-                                                    alert(`No se pudo abrir adjunto: ${error.message}`);
+                                                    notify.error(`No se pudo abrir adjunto: ${error.message}`);
                                                 }
                                             }}
                                             className="p-2 rounded-lg bg-white border border-gray-200 text-gray-600 hover:text-indigo-600"

@@ -26,6 +26,7 @@ import ClientFormModal from '../components/modals/ClientFormModal';
 import { saveClientWithDeduplication } from '../utils/clientDuplicates';
 import { getVirtualChannelLabel, getVirtualOutcomeLabel, isVirtualVisit, VIRTUAL_VISIT_TYPE } from '../utils/virtualVisits';
 
+import { notify } from '../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 type VisitStatusFilter = 'all' | 'in_progress' | 'completed' | 'cancelled';
 type VisitTypeFilter = 'all' | 'cold_visit' | 'virtual';
@@ -704,11 +705,11 @@ const VisitHistory = () => {
 
     const handleSellColdVisit = (visit: VisitHistoryItem) => {
         if (visit.conversion_status === 'converted') {
-            alert(`Esta visita ya fue convertida${visit.linked_order_folio ? ` en el pedido #${visit.linked_order_folio}` : ' en una venta'}.`);
+            notify.warning(`Esta visita ya fue convertida${visit.linked_order_folio ? ` en el pedido #${visit.linked_order_folio}` : ' en una venta'}.`);
             return;
         }
         if (normalizeVisitStatus(visit.status) === 'cancelled') {
-            alert('No se puede vender una visita cancelada.');
+            notify.warning('No se puede vender una visita cancelada.');
             return;
         }
         setSelectedVisit(visit);
@@ -822,7 +823,7 @@ const VisitHistory = () => {
 
     const handleExportExcel = () => {
         if (filteredVisits.length === 0) {
-            alert('No hay visitas para exportar con los filtros actuales.');
+            notify.warning('No hay visitas para exportar con los filtros actuales.');
             return;
         }
 

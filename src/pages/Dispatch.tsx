@@ -25,6 +25,7 @@ import { uploadFileToStorage } from '../utils/storageUpload';
 import { markDeliveryAttemptClosed } from '../utils/deliveryProof';
 import { ID_FILTER_CHUNK_SIZE, chunkArray } from '../utils/chunk';
 
+import { notify, confirmAction } from '../utils/feedback';
 type DispatchTab = 'upload' | 'queue' | 'routes' | 'history';
 
 type DispatchImportRow = {
@@ -553,7 +554,7 @@ const Dispatch: React.FC = () => {
             await Promise.all([fetchDrivers(), fetchBatches(), fetchQueueItems(), fetchRoutes()]);
         } catch (error: any) {
             console.error('Error loading dispatch module:', error);
-            alert(`Error cargando despacho: ${error?.message || 'desconocido'}`);
+            notify.error(`Error cargando despacho: ${error?.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }
@@ -745,14 +746,14 @@ const Dispatch: React.FC = () => {
                 throw error;
             }
 
-            alert(`Carga realizada correctamente. Se agregaron ${parsedRows.length} filas a la cola de despacho.`);
+            notify.success(`Carga realizada correctamente. Se agregaron ${parsedRows.length} filas a la cola de despacho.`);
             setSelectedQueueIds(new Set());
             setBulkDriverId('');
             setActiveTab('queue');
             await refreshAll();
         } catch (error: any) {
             console.error('Error importing dispatch file:', error);
-            alert(`Error al importar despacho: ${error?.message || 'desconocido'}`);
+            notify.error(`Error al importar despacho: ${error?.message || 'desconocido'}`);
         } finally {
             setUploading(false);
             event.target.value = '';
@@ -787,7 +788,7 @@ const Dispatch: React.FC = () => {
             setQueueItems((prev) => prev.map((item) => item.id === queueItemId ? { ...item, assigned_driver_id: driverId || null } : item));
         } catch (error: any) {
             console.error('Error assigning driver:', error);
-            alert(`No se pudo asignar repartidor: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo asignar repartidor: ${error?.message || 'desconocido'}`);
         }
     };
 
@@ -805,12 +806,12 @@ const Dispatch: React.FC = () => {
             setBulkDriverId('');
         } catch (error: any) {
             console.error('Error bulk assigning driver:', error);
-            alert(`No se pudo asignar repartidor masivamente: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo asignar repartidor masivamente: ${error?.message || 'desconocido'}`);
         }
     };
 
     const handleCancelQueueItem = async (item: DispatchQueueItem) => {
-        if (!window.confirm(`¿Cancelar el despacho pendiente de la factura ${item.invoice_number}?`)) return;
+        if (!await confirmAction(`¿Cancelar el despacho pendiente de la factura ${item.invoice_number}?`)) return;
         try {
             const { error } = await supabase
                 .from('dispatch_queue_items')
@@ -826,21 +827,21 @@ const Dispatch: React.FC = () => {
             });
         } catch (error: any) {
             console.error('Error cancelling queue item:', error);
-            alert(`No se pudo cancelar el item de despacho: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo cancelar el item de despacho: ${error?.message || 'desconocido'}`);
         }
     };
 
     const handleCreateRoutes = async () => {
         const selectedItems = filteredQueueItems.filter((item) => selectedQueueIds.has(item.id));
         if (selectedItems.length === 0) {
-            alert('Selecciona al menos un item de la cola para crear rutas.');
+            notify.warning('Selecciona al menos un item de la cola para crear rutas.');
             return;
         }
 
         const missingDriver = selectedItems.filter((item) => !item.assigned_driver_id);
         if (missingDriver.length > 0) {
             const sample = missingDriver.slice(0, 5).map((item) => `Factura ${item.invoice_number}`).join(', ');
-            alert(`Faltan repartidores asignados en ${missingDriver.length} item(s): ${sample}`);
+            notify.warning(`Faltan repartidores asignados en ${missingDriver.length} item(s): ${sample}`);
             return;
         }
 
@@ -852,13 +853,13 @@ const Dispatch: React.FC = () => {
             }));
             const { error } = await supabase.rpc('create_dispatch_routes_from_queue', { p_items: payload });
             if (error) throw error;
-            alert('Rutas creadas correctamente.');
+            notify.success('Rutas creadas correctamente.');
             setSelectedQueueIds(new Set());
             setActiveTab('routes');
             await refreshAll();
         } catch (error: any) {
             console.error('Error creating dispatch routes:', error);
-            alert(`No se pudieron crear las rutas: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudieron crear las rutas: ${error?.message || 'desconocido'}`);
         } finally {
             setSubmitting(false);
         }
@@ -952,7 +953,7 @@ const Dispatch: React.FC = () => {
             hydrateRouteDrafts(route, mappedDetails);
         } catch (error: any) {
             console.error('Error fetching route details:', error);
-            alert(`No se pudieron cargar los detalles de la ruta: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudieron cargar los detalles de la ruta: ${error?.message || 'desconocido'}`);
             setSelectedRoute(null);
             setRouteDetails([]);
         }
@@ -972,7 +973,7 @@ const Dispatch: React.FC = () => {
             window.URL.revokeObjectURL(blobUrl);
         } catch (error) {
             console.error('Error downloading image:', error);
-            alert('No se pudo descargar la imagen.');
+            notify.error('No se pudo descargar la imagen.');
         }
     };
 
@@ -988,11 +989,11 @@ const Dispatch: React.FC = () => {
         if (!selectedRoute) return;
         const normalizedName = normalizeText(routeEditState.name);
         if (!normalizedName) {
-            alert('Debes ingresar un nombre para la ruta.');
+            notify.warning('Debes ingresar un nombre para la ruta.');
             return;
         }
         if (!routeEditState.driverId) {
-            alert('Debes seleccionar un repartidor.');
+            notify.warning('Debes seleccionar un repartidor.');
             return;
         }
 
@@ -1023,10 +1024,10 @@ const Dispatch: React.FC = () => {
             setSelectedRoute(updatedRoute);
             await fetchRoutes();
             await refreshSelectedRoute(updatedRoute);
-            alert('Ruta actualizada correctamente.');
+            notify.success('Ruta actualizada correctamente.');
         } catch (error: any) {
             console.error('Error updating route meta:', error);
-            alert(`No se pudo actualizar la ruta: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo actualizar la ruta: ${error?.message || 'desconocido'}`);
         } finally {
             setSavingRouteMeta(false);
         }
@@ -1051,10 +1052,10 @@ const Dispatch: React.FC = () => {
 
             await fetchRoutes();
             await refreshSelectedRoute();
-            alert('Pedido de la ruta actualizado.');
+            notify.success('Pedido de la ruta actualizado.');
         } catch (error: any) {
             console.error('Error updating route item:', error);
-            alert(`No se pudo actualizar el pedido de la ruta: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo actualizar el pedido de la ruta: ${error?.message || 'desconocido'}`);
         } finally {
             setSavingRouteItemId(null);
         }
@@ -1076,10 +1077,10 @@ const Dispatch: React.FC = () => {
                 ...selectedRoute,
                 status: 'completed'
             });
-            alert('Ruta terminada correctamente.');
+            notify.success('Ruta terminada correctamente.');
         } catch (error: any) {
             console.error('Error finishing selected route:', error);
-            alert(`No se pudo terminar la ruta: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo terminar la ruta: ${error?.message || 'desconocido'}`);
         } finally {
             setFinishingRouteId(null);
         }
@@ -1088,7 +1089,7 @@ const Dispatch: React.FC = () => {
     const handleDeleteSelectedRoute = async () => {
         if (!selectedRoute) return;
 
-        const confirmed = window.confirm(
+        const confirmed = await confirmAction(
             `¿Eliminar la ruta "${selectedRoute.name}"?\n\nLos pedidos volverán a la cola de despacho para rearmar una nueva ruta. Esta acción no se permite si la ruta ya tiene entregas registradas.`
         );
         if (!confirmed) return;
@@ -1104,10 +1105,10 @@ const Dispatch: React.FC = () => {
             await refreshAll();
             setSelectedRoute(null);
             setRouteDetails(null);
-            alert('Ruta eliminada y pedidos devueltos a la cola de despacho.');
+            notify.success('Ruta eliminada y pedidos devueltos a la cola de despacho.');
         } catch (error: any) {
             console.error('Error deleting route:', error);
-            alert(`No se pudo eliminar la ruta: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo eliminar la ruta: ${error?.message || 'desconocido'}`);
         } finally {
             setDeletingRouteId(null);
         }
@@ -1116,7 +1117,7 @@ const Dispatch: React.FC = () => {
     const handleAdminProofUpload = async (item: RouteDetailItem, markDelivered: boolean) => {
         const file = proofDrafts[item.id];
         if (!file) {
-            alert('Debes seleccionar una imagen primero.');
+            notify.warning('Debes seleccionar una imagen primero.');
             return;
         }
 
@@ -1169,10 +1170,10 @@ const Dispatch: React.FC = () => {
             setProofDrafts((prev) => ({ ...prev, [item.id]: null }));
             await fetchRoutes();
             await refreshSelectedRoute();
-            alert(markDelivered ? 'Entrega registrada manualmente con imagen.' : 'Imagen de entrega adjuntada correctamente.');
+            notify.success(markDelivered ? 'Entrega registrada manualmente con imagen.' : 'Imagen de entrega adjuntada correctamente.');
         } catch (error: any) {
             console.error('Error uploading admin delivery proof:', error);
-            alert(`No se pudo adjuntar la imagen de entrega: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo adjuntar la imagen de entrega: ${error?.message || 'desconocido'}`);
         } finally {
             setUploadingProofItemId(null);
         }
@@ -1181,7 +1182,7 @@ const Dispatch: React.FC = () => {
     const handleAdminMarkClosed = async (item: RouteDetailItem) => {
         const file = proofDrafts[item.id];
         if (!file) {
-            alert('Debes seleccionar una imagen primero.');
+            notify.warning('Debes seleccionar una imagen primero.');
             return;
         }
 
@@ -1200,10 +1201,10 @@ const Dispatch: React.FC = () => {
             setProofDrafts((prev) => ({ ...prev, [item.id]: null }));
             await fetchRoutes();
             await refreshSelectedRoute();
-            alert('Cliente marcado como cerrado y pedido devuelto a la cola de despacho.');
+            notify.success('Cliente marcado como cerrado y pedido devuelto a la cola de despacho.');
         } catch (error: any) {
             console.error('Error marking admin delivery as closed:', error);
-            alert(`No se pudo registrar cliente cerrado: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo registrar cliente cerrado: ${error?.message || 'desconocido'}`);
         } finally {
             setUploadingProofItemId(null);
         }
@@ -1211,11 +1212,11 @@ const Dispatch: React.FC = () => {
 
     const handleDeleteProofPhoto = async (item: RouteDetailItem) => {
         if (!item.proof_photo_url && !item.delivery_photo_url) {
-            alert('Este pedido no tiene una foto de entrega guardada.');
+            notify.warning('Este pedido no tiene una foto de entrega guardada.');
             return;
         }
 
-        const confirmed = window.confirm('¿Eliminar la foto de prueba de entrega? Luego podrás subir una nueva imagen.');
+        const confirmed = await confirmAction('¿Eliminar la foto de prueba de entrega? Luego podrás subir una nueva imagen.');
         if (!confirmed) return;
 
         setDeletingProofItemId(item.id);
@@ -1251,10 +1252,10 @@ const Dispatch: React.FC = () => {
             }
             await fetchRoutes();
             await refreshSelectedRoute();
-            alert('Foto de prueba eliminada. Ya puedes subir una nueva.');
+            notify.success('Foto de prueba eliminada. Ya puedes subir una nueva.');
         } catch (error: any) {
             console.error('Error deleting delivery proof photo:', error);
-            alert(`No se pudo eliminar la foto de entrega: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo eliminar la foto de entrega: ${error?.message || 'desconocido'}`);
         } finally {
             setDeletingProofItemId(null);
         }

@@ -4,6 +4,7 @@ import { useUser } from '../../contexts/UserContext';
 import { googleService } from '../../services/googleService';
 import { CalendarEvent, GoogleCalendarAttendee } from '../../types/calendar';
 
+import { notify } from '../../utils/feedback';
 type ScheduleEventDetailsModalProps = {
     event: CalendarEvent | null;
     isOpen: boolean;
@@ -141,7 +142,7 @@ const ScheduleEventDetailsModal = ({
             onRefresh();
             setDetails((current) => current ? { ...current, selfResponseStatus: responseStatus } : current);
         } catch (error: any) {
-            alert(`No se pudo actualizar tu respuesta: ${error.message}`);
+            notify.error(`No se pudo actualizar tu respuesta: ${error.message}`);
         } finally {
             setActionLoading(false);
         }

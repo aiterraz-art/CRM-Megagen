@@ -7,6 +7,7 @@ import { checkGPSConnection } from '../utils/gps';
 import { completeDeliveryProof, markDeliveryAttemptClosed } from '../utils/deliveryProof';
 import { prepareBrowserImageUpload } from '../utils/heic';
 
+import { notify } from '../utils/feedback';
 const DELIVERY_PROOF_DRAFT_KEY = 'delivery_route_proof_draft';
 const DELIVERY_PROOF_RESTORE_MESSAGE = 'La app se recargo mientras seleccionabas la foto de entrega. Vuelve a elegir la imagen y luego finaliza la entrega.';
 
@@ -276,7 +277,7 @@ const DeliveryProofCapture = () => {
 
             clearDraft();
             clearPhotoSelection();
-            alert('¡Entrega completada exitosamente! Se ha enviado un correo al cliente.');
+            notify.success('¡Entrega completada exitosamente! Se ha enviado un correo al cliente.');
             navigate('/delivery', { replace: true });
         } catch (completeError: any) {
             console.error('Error completing delivery from dedicated proof route:', completeError);
@@ -310,7 +311,7 @@ const DeliveryProofCapture = () => {
 
             clearDraft();
             clearPhotoSelection();
-            alert('Cliente marcado como cerrado. El pedido volvió a la cola para reagendar una nueva ruta.');
+            notify.success('Cliente marcado como cerrado. El pedido volvió a la cola para reagendar una nueva ruta.');
             navigate('/delivery', { replace: true });
         } catch (closedError: any) {
             console.error('Error marking delivery as closed from dedicated proof route:', closedError);

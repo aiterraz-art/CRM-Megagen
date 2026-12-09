@@ -23,6 +23,7 @@ import {
     saveClientWithDeduplication
 } from '../utils/clientDuplicates';
 
+import { notify, confirmAction, showMessage } from '../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 type ClientInsert = Database['public']['Tables']['clients']['Insert'] & { created_by?: string | null };
 type ClientUpdate = Database['public']['Tables']['clients']['Update'] & { created_by?: string | null };
@@ -804,7 +805,7 @@ const ClientsContent = () => {
         if (e.target.files && e.target.files[0]) {
             const file = e.target.files[0];
             if (file.size > 20 * 1024 * 1024) { // 20MB limit
-                alert('⚠️ El archivo es muy pesado. Máximo 20MB.');
+                notify.warning('⚠️ El archivo es muy pesado. Máximo 20MB.');
                 return;
             }
             setAttachment(file);
@@ -825,12 +826,12 @@ const ClientsContent = () => {
                 profileId: profile?.id
             });
 
-            alert('¡Correo enviado exitosamente!');
+            notify.success('¡Correo enviado exitosamente!');
             setIsEmailModalOpen(false);
 
         } catch (error: any) {
             console.error('Error sending email:', error);
-            alert(`Error: ${error.message} `);
+            notify.error(`Error: ${error.message} `);
         } finally {
             setSendingEmail(false);
         }
@@ -847,18 +848,18 @@ const ClientsContent = () => {
         let finalAddress = (inputRef.current?.value || clientForm.address || '').trim();
 
         if (!isCreditOnlyEdit && (!clientForm.name || !normalizedRut || !clientForm.email || !clientForm.phone || !finalAddress || !clientForm.giro)) {
-            alert("⚠️ Todos los campos son obligatorios (Nombre, RUT, Email, Teléfono, Dirección, Giro), excepto las Notas.");
+            notify.warning("⚠️ Todos los campos son obligatorios (Nombre, RUT, Email, Teléfono, Dirección, Giro), excepto las Notas.");
             setSubmitting(false);
             return;
         }
         if (!isCreditOnlyEdit && !clientForm.addressVerified) {
-            alert('⚠️ Selecciona la dirección desde las sugerencias de Google Maps.\n\nEscribe la calle y número, y elige una opción de la lista. Oficina, depto o edificio van en "Información adicional".');
+            notify.warning('⚠️ Selecciona la dirección desde las sugerencias de Google Maps.\n\nEscribe la calle y número, y elige una opción de la lista. Oficina, depto o edificio van en "Información adicional".');
             setSubmitting(false);
             inputRef.current?.focus();
             return;
         }
         if (!isCreditOnlyEdit && canAssignClientOwner && !clientForm.assignedSellerId) {
-            alert('Selecciona el vendedor asignado para este cliente.');
+            notify.warning('Selecciona el vendedor asignado para este cliente.');
             setSubmitting(false);
             return;
         }
@@ -910,7 +911,7 @@ const ClientsContent = () => {
                     .eq('id', isEditing);
 
                 if (error) throw error;
-                alert('¡Días de crédito actualizados exitosamente!');
+                notify.success('¡Días de crédito actualizados exitosamente!');
             } else if (isEditing) {
                 const updatePayload =
                     {
@@ -943,7 +944,7 @@ const ClientsContent = () => {
                     .eq('id', isEditing);
 
                 if (error) throw error;
-                alert('¡Cliente actualizado exitosamente!');
+                notify.success('¡Cliente actualizado exitosamente!');
             } else {
                 // VERIFICACIÓN DE SEGURIDAD (RUT ÚNICO GLOBAL)
                 const { data: rutCheck, error: rpcError } = await supabase.rpc('check_rut_exists', { queried_rut: normalizedRut });
@@ -958,7 +959,7 @@ const ClientsContent = () => {
                 }
 
                 if (result && result.exists) {
-                    alert(`⚠️ DETENIDO: Este cliente ya existe en el sistema.\n\nEstá asignado al vendedor: ${result.owner_name || 'Desconocido'}\n\nPor políticas de la empresa, no puedes duplicar clientes de otros vendedores.`);
+                    notify.warning(`⚠️ DETENIDO: Este cliente ya existe en el sistema.\n\nEstá asignado al vendedor: ${result.owner_name || 'Desconocido'}\n\nPor políticas de la empresa, no puedes duplicar clientes de otros vendedores.`);
                     setSubmitting(false);
                     return;
                 }
@@ -977,7 +978,7 @@ const ClientsContent = () => {
                 });
 
                 if (duplicateMatch) {
-                    alert(`⚠️ DETENIDO: Ya existe una ficha muy similar para este cliente.\n\nCliente detectado: ${duplicateMatch.client.name}\nCoincidencia por: ${duplicateMatch.reasons.join(', ')}\n\nAbre la ficha existente y complétala en vez de crear una nueva.`);
+                    notify.warning(`⚠️ DETENIDO: Ya existe una ficha muy similar para este cliente.\n\nCliente detectado: ${duplicateMatch.client.name}\nCoincidencia por: ${duplicateMatch.reasons.join(', ')}\n\nAbre la ficha existente y complétala en vez de crear una nueva.`);
                     setSubmitting(false);
                     return;
                 }
@@ -1010,7 +1011,7 @@ const ClientsContent = () => {
                     ...(canManageDiscountPolicy ? { requires_discount_approval: clientForm.requiresDiscountApproval } : {})
                 }, { onDuplicate: 'error' });
 
-                alert('¡Cliente creado exitosamente!');
+                notify.success('¡Cliente creado exitosamente!');
             }
 
             setIsModalOpen(false);
@@ -1019,9 +1020,9 @@ const ClientsContent = () => {
         } catch (error: any) {
             console.error('Error saving client:', error);
             if (isRutUniqueViolation(error)) {
-                alert(`⚠️ El RUT ${normalizedRut} ya pertenece a otro cliente del sistema.\n\nRevisa el RUT o busca la ficha existente en vez de duplicarla.`);
+                notify.warning(`⚠️ El RUT ${normalizedRut} ya pertenece a otro cliente del sistema.\n\nRevisa el RUT o busca la ficha existente en vez de duplicarla.`);
             } else {
-                alert(`Error: ${getErrorMessage(error)}`);
+                notify.error(`Error: ${getErrorMessage(error)}`);
             }
         } finally {
             setSubmitting(false);
@@ -1029,7 +1030,7 @@ const ClientsContent = () => {
     };
 
     const handleDelete = async (id: string, name: string) => {
-        if (!confirm(`¿Estás seguro de eliminar a ${name}?\n\nEsta acción es irreversible y borrará todo su historial.`)) return;
+        if (!await confirmAction(`¿Estás seguro de eliminar a ${name}?\n\nEsta acción es irreversible y borrará todo su historial.`)) return;
         try {
             const { data: deletedRows, error } = await supabase
                 .from('clients')
@@ -1039,7 +1040,7 @@ const ClientsContent = () => {
             if (error) throw error;
 
             if (!deletedRows || deletedRows.length === 0) {
-                alert('No se pudo eliminar el cliente. Puede que no tengas permisos o el registro ya no exista.');
+                notify.error('No se pudo eliminar el cliente. Puede que no tengas permisos o el registro ya no exista.');
                 await fetchClients();
                 return;
             }
@@ -1054,18 +1055,18 @@ const ClientsContent = () => {
             });
             fetchClients();
         } catch (error: any) {
-            alert(`Error al eliminar: ${error.message} `);
+            notify.error(`Error al eliminar: ${error.message} `);
         }
     };
 
     const handleReassignLead = async (clientId: string, clientName: string) => {
         if (!canReassignPoolLead) return;
         if (!poolAssigneeId) {
-            alert('Selecciona primero el vendedor destino para reasignar.');
+            notify.warning('Selecciona primero el vendedor destino para reasignar.');
             return;
         }
         const targetName = ownersById[poolAssigneeId] || 'vendedor seleccionado';
-        const confirmed = window.confirm(`Estás a punto de re-asignar este lead libre a la cartera de ${targetName}. ¿Confirmas?`);
+        const confirmed = await confirmAction(`Estás a punto de re-asignar este lead libre a la cartera de ${targetName}. ¿Confirmas?`);
         if (!confirmed) return;
 
         try {
@@ -1074,10 +1075,10 @@ const ClientsContent = () => {
                 .update({ created_by: poolAssigneeId, last_visit_date: null })
                 .eq('id', clientId);
             if (error) throw error;
-            alert(`Lead ${clientName} reasignado correctamente a ${targetName}.`);
+            notify.success(`Lead ${clientName} reasignado correctamente a ${targetName}.`);
             fetchClients();
         } catch (error: any) {
-            alert(`Error al reasignar lead: ${error.message}`);
+            notify.error(`Error al reasignar lead: ${error.message}`);
         }
     };
 
@@ -1103,13 +1104,13 @@ const ClientsContent = () => {
                 let swappedRutNameRows = 0;
 
                 if (rows.length === 0) {
-                    alert('El archivo está vacío.');
+                    notify.warning('El archivo está vacío.');
                     setImporting(false);
                     return;
                 }
 
                 if (!hasPermission('IMPORT_CLIENTS')) {
-                    alert("Acceso denegado: No tienes permisos para importar clientes masivos.");
+                    notify.error("Acceso denegado: No tienes permisos para importar clientes masivos.");
                     setImporting(false);
                     return;
                 }
@@ -1130,7 +1131,7 @@ const ClientsContent = () => {
                 });
 
                 if (profiles.length <= 1 && canViewAll) {
-                    alert('Advertencia: el sistema solo cargó 1 perfil de vendedor. Verifica permisos de lectura de perfiles antes de importar para evitar asignaciones incorrectas.');
+                    notify.warning('Advertencia: el sistema solo cargó 1 perfil de vendedor. Verifica permisos de lectura de perfiles antes de importar para evitar asignaciones incorrectas.');
                 }
 
                 for (let idx = 0; idx < rows.length; idx++) {
@@ -1297,7 +1298,7 @@ const ClientsContent = () => {
                     }
                 }
 
-                alert(
+                void showMessage(
                     `Importación Finalizada.\n\n` +
                     `✅ Exitosos: ${successCount}\n` +
                     `🆕 Creados: ${insertedCount}\n` +
@@ -1305,7 +1306,7 @@ const ClientsContent = () => {
                     `${errorCount > 0 ? 'Revisa la consola para detalles de errores.' : ''}`
                 );
                 if (swappedRutNameRows > 0) {
-                    alert(`Aviso: se detectaron ${swappedRutNameRows} filas con columnas Nombre/Rut invertidas y se corrigieron automáticamente.`);
+                    notify.info(`Aviso: se detectaron ${swappedRutNameRows} filas con columnas Nombre/Rut invertidas y se corrigieron automáticamente.`);
                 }
                 if (errors.length > 0) console.error("Excel Import Errors:", errors);
                 if (rejectedRows.length > 0) {
@@ -1323,7 +1324,7 @@ const ClientsContent = () => {
 
             } catch (err) {
                 console.error("Excel Parse Error:", err);
-                alert("Error al leer el archivo Excel. Asegúrate de que sea un archivo .xlsx válido.");
+                notify.error("Error al leer el archivo Excel. Asegúrate de que sea un archivo .xlsx válido.");
                 setImporting(false);
             }
         };
@@ -1353,13 +1354,13 @@ const ClientsContent = () => {
                 let swappedRutNameRows = 0;
 
                 if (rows.length === 0) {
-                    alert('El archivo está vacío.');
+                    notify.warning('El archivo está vacío.');
                     setUpdatingClients(false);
                     return;
                 }
 
                 if (!hasPermission('IMPORT_CLIENTS')) {
-                    alert("Acceso denegado: No tienes permisos para actualizar clientes masivos.");
+                    notify.error("Acceso denegado: No tienes permisos para actualizar clientes masivos.");
                     setUpdatingClients(false);
                     return;
                 }
@@ -1380,7 +1381,7 @@ const ClientsContent = () => {
                 });
 
                 if (profiles.length <= 1 && canViewAll) {
-                    alert('Advertencia: el sistema solo cargó 1 perfil de vendedor. Verifica permisos de lectura de perfiles antes de importar para evitar asignaciones incorrectas.');
+                    notify.warning('Advertencia: el sistema solo cargó 1 perfil de vendedor. Verifica permisos de lectura de perfiles antes de importar para evitar asignaciones incorrectas.');
                 }
 
                 for (let idx = 0; idx < rows.length; idx++) {
@@ -1641,7 +1642,7 @@ const ClientsContent = () => {
                     }
                 }
 
-                alert(
+                void showMessage(
                     `Actualización Finalizada.\n\n` +
                     `✅ Exitosos: ${successCount}\n` +
                     `🆕 Creados: ${insertedCount}\n` +
@@ -1651,7 +1652,7 @@ const ClientsContent = () => {
                     `${errorCount > 0 ? 'Revisa la consola para detalles de errores.' : ''}`
                 );
                 if (swappedRutNameRows > 0) {
-                    alert(`Aviso: se detectaron ${swappedRutNameRows} filas con columnas Nombre/Rut invertidas y se corrigieron automáticamente.`);
+                    notify.info(`Aviso: se detectaron ${swappedRutNameRows} filas con columnas Nombre/Rut invertidas y se corrigieron automáticamente.`);
                 }
                 if (errors.length > 0) console.error("Client Update Excel Errors:", errors);
                 if (rejectedRows.length > 0) {
@@ -1667,7 +1668,7 @@ const ClientsContent = () => {
                 fetchClients();
             } catch (err) {
                 console.error("Client Update Excel Parse Error:", err);
-                alert("Error al leer el archivo Excel de actualización. Asegúrate de que sea un archivo .xlsx válido.");
+                notify.error("Error al leer el archivo Excel de actualización. Asegúrate de que sea un archivo .xlsx válido.");
             } finally {
                 setUpdatingClients(false);
             }
@@ -1759,7 +1760,7 @@ const ClientsContent = () => {
 
     const downloadCreditDaysList = async () => {
         if (clientStats.total === 0) {
-            alert('No hay clientes cargados en esta vista para exportar.');
+            notify.warning('No hay clientes cargados en esta vista para exportar.');
             return;
         }
 
@@ -1783,7 +1784,7 @@ const ClientsContent = () => {
             XLSX.writeFile(wb, 'clientes_dias_credito.xlsx');
         } catch (error) {
             console.error('Error exporting credit days:', error);
-            alert(`No se pudo generar el listado de días de crédito: ${getErrorMessage(error)}`);
+            notify.error(`No se pudo generar el listado de días de crédito: ${getErrorMessage(error)}`);
         } finally {
             setExporting(false);
         }
@@ -1791,7 +1792,7 @@ const ClientsContent = () => {
 
     const exportClientsList = async () => {
         if (clientStats.total === 0) {
-            alert('No hay clientes visibles para exportar.');
+            notify.warning('No hay clientes visibles para exportar.');
             return;
         }
 
@@ -1846,7 +1847,7 @@ const ClientsContent = () => {
             XLSX.writeFile(workbook, `clientes_export_${timestamp}.xlsx`);
         } catch (error) {
             console.error('Error exporting clients:', error);
-            alert(`No se pudo exportar la cartera: ${getErrorMessage(error)}`);
+            notify.error(`No se pudo exportar la cartera: ${getErrorMessage(error)}`);
         } finally {
             setExporting(false);
         }
@@ -1857,7 +1858,7 @@ const ClientsContent = () => {
         if (!file) return;
 
         if (!canManageClientCredit) {
-            alert('Acceso denegado: Solo admin, jefe o facturador pueden importar días de crédito.');
+            notify.error('Acceso denegado: Solo admin, jefe o facturador pueden importar días de crédito.');
             if (creditDaysInputRef.current) creditDaysInputRef.current.value = '';
             return;
         }
@@ -1874,7 +1875,7 @@ const ClientsContent = () => {
                 const rows = XLSX.utils.sheet_to_json<Record<string, unknown>>(ws, { defval: '' });
 
                 if (rows.length === 0) {
-                    alert('El archivo está vacío.');
+                    notify.warning('El archivo está vacío.');
                     return;
                 }
 
@@ -1886,7 +1887,7 @@ const ClientsContent = () => {
                 const hasCreditDaysHeader = normalizedHeaders.has('dias de credito') || normalizedHeaders.has('credit days');
 
                 if ((!hasIdHeader && !hasRutHeader) || !hasCreditDaysHeader) {
-                    alert('Formato inválido. El archivo debe incluir las columnas "ID" o "RUT" y "Días de Crédito".');
+                    notify.warning('Formato inválido. El archivo debe incluir las columnas "ID" o "RUT" y "Días de Crédito".');
                     return;
                 }
 
@@ -1980,7 +1981,7 @@ const ClientsContent = () => {
                     }
                 }
 
-                alert(
+                void showMessage(
                     `Importación de días de crédito finalizada.\n\n` +
                     `✅ Actualizados: ${updatedCount}\n` +
                     `⏭️ Omitidos sin valor: ${skippedCount}\n` +
@@ -1999,7 +2000,7 @@ const ClientsContent = () => {
                 fetchClients();
             } catch (error) {
                 console.error('Credit days import error:', error);
-                alert('Error al leer el archivo Excel de días de crédito. Verifica que sea un .xlsx válido.');
+                notify.error('Error al leer el archivo Excel de días de crédito. Verifica que sea un .xlsx válido.');
             } finally {
                 setCreditDaysImporting(false);
                 if (creditDaysInputRef.current) creditDaysInputRef.current.value = '';
@@ -2031,7 +2032,7 @@ const ClientsContent = () => {
             })
             .join('\n');
 
-        const confirmed = window.confirm(
+        const confirmed = await confirmAction(
             `Se fusionará este grupo en la ficha principal:\n\nPrincipal: ${targetGroup.primary.name}\n\nDuplicados:\n${duplicateSummary}\n\nEsta acción moverá historial y eliminará las fichas sobrantes.`
         );
         if (!confirmed) return;
@@ -2039,11 +2040,11 @@ const ClientsContent = () => {
         setMergingDuplicateGroupId(groupId);
         try {
             await mergeClientDuplicates(targetGroup.primary, targetGroup.duplicates);
-            alert(`Grupo fusionado correctamente. Principal conservado: ${targetGroup.primary.name}.`);
+            notify.success(`Grupo fusionado correctamente. Principal conservado: ${targetGroup.primary.name}.`);
             await fetchClients();
         } catch (error) {
             console.error('Error merging duplicate client group:', error);
-            alert(`No se pudo fusionar el grupo: ${getErrorMessage(error)}`);
+            notify.error(`No se pudo fusionar el grupo: ${getErrorMessage(error)}`);
         } finally {
             setMergingDuplicateGroupId(null);
         }
@@ -2589,7 +2590,7 @@ const ClientsContent = () => {
                                         onClick={(e) => {
                                             e.preventDefault();
                                             checkGPSConnection({ showAlert: true, timeoutMs: 10000, retries: 1, minAccuracyMeters: 500 })
-                                                .then((position) => {
+                                                .then(async (position) => {
                                                     // Sin coordenadas validas no hay contra que medir: comparar con (0,0)
                                                     // daba miles de km y bloqueaba la visita con una alerta engañosa.
                                                     if (!hasClientCoordinates(client)) {
@@ -2602,7 +2603,7 @@ const ClientsContent = () => {
 
                                                     // User Request: Warn if > 2km, but allow if confirmed.
                                                     if (dist > 2.0) {
-                                                        const proceed = confirm(`⚠️ Estás fuera del rango permitido.\n\nDistancia: ${dist.toFixed(2)} km\nLímite: 2.0 km\n\n¿Deseas registrar la visita de todos modos?`);
+                                                        const proceed = await confirmAction(`⚠️ Estás fuera del rango permitido.\n\nDistancia: ${dist.toFixed(2)} km\nLímite: 2.0 km\n\n¿Deseas registrar la visita de todos modos?`);
                                                         if (proceed) {
                                                             navigate(`/visit/${client.id}`);
                                                         }

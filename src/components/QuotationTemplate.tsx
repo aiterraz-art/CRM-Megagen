@@ -6,6 +6,7 @@ import { sendQuotationEmail } from '../utils/quotationEmail';
 import { generateQuotationPdfFile } from '../utils/quotationPdf';
 import QuotationDocumentContent, { buildQuotationDocumentViewModel } from './QuotationDocumentContent';
 
+import { notify } from '../utils/feedback';
 interface Props {
     data: QuotationPreviewData;
     onClose: () => void;
@@ -53,12 +54,12 @@ const QuotationTemplate: React.FC<Props> = ({ data, onClose, canShareAndDownload
 
     const handleSendWhatsApp = async () => {
         if (!canShareAndDownload) {
-            alert('Esta cotización debe estar aprobada para poder enviarse.');
+            notify.warning('Esta cotización debe estar aprobada para poder enviarse.');
             return;
         }
         const normalizedPhone = normalizePhoneForWhatsapp(data.clientPhone || '');
         if (!normalizedPhone) {
-            alert('El cliente no tiene un celular válido para WhatsApp.');
+            notify.warning('El cliente no tiene un celular válido para WhatsApp.');
             return;
         }
         const url = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(buildQuoteMessage())}`;
@@ -68,7 +69,7 @@ const QuotationTemplate: React.FC<Props> = ({ data, onClose, canShareAndDownload
 
     const handleSendEmail = async () => {
         if (!canShareAndDownload) {
-            alert('Esta cotización debe estar aprobada para poder enviarse.');
+            notify.warning('Esta cotización debe estar aprobada para poder enviarse.');
             return;
         }
         if (onSendEmail) {
@@ -83,7 +84,7 @@ const QuotationTemplate: React.FC<Props> = ({ data, onClose, canShareAndDownload
         }
         const recipient = String(data.clientEmail || '').trim();
         if (!recipient) {
-            alert('El cliente no tiene email registrado.');
+            notify.warning('El cliente no tiene email registrado.');
             return;
         }
         try {
@@ -92,15 +93,15 @@ const QuotationTemplate: React.FC<Props> = ({ data, onClose, canShareAndDownload
                 recipient
             });
             await markAsSentSafely('share');
-            alert('Correo enviado correctamente con el PDF adjunto.');
+            notify.success('Correo enviado correctamente con el PDF adjunto.');
         } catch (error: any) {
-            alert(error?.message || 'No se pudo enviar el correo con la cotización adjunta.');
+            notify.error(error?.message || 'No se pudo enviar el correo con la cotización adjunta.');
         }
     };
 
     const handleShare = async () => {
         if (!canShareAndDownload) {
-            alert('Esta cotización debe estar aprobada para poder enviarse.');
+            notify.warning('Esta cotización debe estar aprobada para poder enviarse.');
             return;
         }
         setGeneratingPdf(true);
@@ -133,7 +134,7 @@ const QuotationTemplate: React.FC<Props> = ({ data, onClose, canShareAndDownload
 
     const handleDownloadPDF = async () => {
         if (!canShareAndDownload) {
-            alert('Esta cotización debe estar aprobada para poder descargarse.');
+            notify.warning('Esta cotización debe estar aprobada para poder descargarse.');
             return;
         }
         setGeneratingPdf(true);
@@ -151,7 +152,7 @@ const QuotationTemplate: React.FC<Props> = ({ data, onClose, canShareAndDownload
             await markAsSentSafely('download');
         } catch (error) {
             console.error("Error downloading PDF:", error);
-            alert("Error generando PDF. Intente imprimir como PDF.");
+            notify.error("Error generando PDF. Intente imprimir como PDF.");
         } finally {
             setGeneratingPdf(false);
         }

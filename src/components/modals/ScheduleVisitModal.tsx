@@ -5,6 +5,7 @@ import { googleService } from '../../services/googleService';
 import { Database } from '../../types/supabase';
 import { clearPersistedModalDraft, loadPersistedModalDraft, savePersistedModalDraft } from '../../utils/modalDrafts';
 
+import { notify } from '../../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 type VisitMode = 'existing' | 'cold';
 
@@ -232,22 +233,22 @@ const ScheduleVisitModal = ({
         const endDateTime = buildIsoFromDateTime(formData.date, formData.endTime);
 
         if (Number.isNaN(startDateTime.getTime()) || Number.isNaN(endDateTime.getTime())) {
-            alert('Debes indicar una fecha y hora válidas.');
+            notify.warning('Debes indicar una fecha y hora válidas.');
             return;
         }
 
         if (endDateTime <= startDateTime) {
-            alert('La hora de término debe ser mayor a la hora de inicio.');
+            notify.warning('La hora de término debe ser mayor a la hora de inicio.');
             return;
         }
 
         if (visitMode === 'existing' && !selectedClient) {
-            alert('Debes seleccionar un cliente para agendar la visita.');
+            notify.warning('Debes seleccionar un cliente para agendar la visita.');
             return;
         }
 
         if (visitMode === 'cold' && (!formData.clinicName.trim() || !formData.doctorName.trim())) {
-            alert('Para una visita en frío debes completar el lugar y el nombre del doctor.');
+            notify.warning('Para una visita en frío debes completar el lugar y el nombre del doctor.');
             return;
         }
 
@@ -256,7 +257,7 @@ const ScheduleVisitModal = ({
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (!session?.user) {
-                alert('Sesión de usuario no encontrada.');
+                notify.warning('Sesión de usuario no encontrada.');
                 return;
             }
 
@@ -342,7 +343,7 @@ const ScheduleVisitModal = ({
             hasInitializedRef.current = false;
             setRestoredOpen(false);
             onClose();
-            alert('Visita agendada correctamente.');
+            notify.success('Visita agendada correctamente.');
 
             if (insertedVisit?.id) {
                 void syncToGoogleCalendar(
@@ -357,7 +358,7 @@ const ScheduleVisitModal = ({
             }
         } catch (error: any) {
             console.error('Error scheduling visit:', error);
-            alert(`Error al agendar: ${error.message}`);
+            notify.error(`Error al agendar: ${error.message}`);
         } finally {
             setLoading(false);
         }

@@ -5,6 +5,7 @@ import { Calendar, User, Clock, Navigation, Search, Route as RouteIcon } from 'l
 import { Navigate } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 
+import { notify } from '../utils/feedback';
 type RoutePoint = {
     id: string;
     lat: number;
@@ -194,7 +195,7 @@ const SellerRoutes = () => {
             setPoints(merged);
         } catch (error: any) {
             console.error('Error fetching seller route points:', error);
-            alert(`No se pudo cargar la ruta: ${error?.message || 'desconocido'}`);
+            notify.error(`No se pudo cargar la ruta: ${error?.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }

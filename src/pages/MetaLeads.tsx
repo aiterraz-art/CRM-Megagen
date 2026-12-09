@@ -5,6 +5,7 @@ import { useUser } from '../contexts/UserContext';
 import Papa from 'papaparse';
 import { saveClientWithDeduplication } from '../utils/clientDuplicates';
 
+import { notify, confirmAction, showMessage } from '../utils/feedback';
 type MetaLead = {
     id: string;
     name: string;
@@ -118,7 +119,7 @@ const MetaLeads = () => {
             if (error) throw error;
             setLeads((data || []) as MetaLead[]);
         } catch (error: any) {
-            alert(`Error cargando Meta Leads: ${error.message || 'desconocido'}`);
+            notify.error(`Error cargando Meta Leads: ${error.message || 'desconocido'}`);
         } finally {
             setLoading(false);
         }
@@ -135,7 +136,7 @@ const MetaLeads = () => {
                 .select('id, full_name, email, role, status')
                 .order('full_name', { ascending: true });
             if (error) {
-                alert(`No se pudo cargar vendedores: ${error.message}`);
+                notify.error(`No se pudo cargar vendedores: ${error.message}`);
                 return;
             }
             const assignable = (data || []).filter((p: any) => canReceiveAssignedLeads(p.role) && isEnabledUser(p.status));
@@ -160,12 +161,12 @@ const MetaLeads = () => {
         if (!profile?.id) return;
         const selectedSellerId = selectedSellerByLead[leadId];
         if (!selectedSellerId) {
-            alert('Selecciona un vendedor para asignar este lead.');
+            notify.warning('Selecciona un vendedor para asignar este lead.');
             return;
         }
 
         const sellerName = sellers.find((s) => s.id === selectedSellerId)?.full_name || 'vendedor';
-        const confirmed = window.confirm(`Este lead quedará asignado a ${sellerName}. ¿Confirmas?`);
+        const confirmed = await confirmAction(`Este lead quedará asignado a ${sellerName}. ¿Confirmas?`);
         if (!confirmed) return;
 
         setAssigningId(leadId);
@@ -180,15 +181,15 @@ const MetaLeads = () => {
 
             if (error) throw error;
             if (!data?.id) {
-                alert('Este lead ya fue reclamado por otro vendedor.');
+                notify.warning('Este lead ya fue reclamado por otro vendedor.');
                 await fetchMetaLeads();
                 return;
             }
 
             setLeads((prev) => prev.filter((lead) => lead.id !== leadId));
-            alert('Lead asignado correctamente.');
+            notify.success('Lead asignado correctamente.');
         } catch (error: any) {
-            alert(`No se pudo asignar lead: ${error.message || 'desconocido'}`);
+            notify.error(`No se pudo asignar lead: ${error.message || 'desconocido'}`);
         } finally {
             setAssigningId(null);
         }
@@ -212,11 +213,11 @@ const MetaLeads = () => {
     const handleCsvPicked = (file?: File | null) => {
         if (!file || importing) return;
         if (!canImport) {
-            alert('No tienes permisos para importar Meta Leads.');
+            notify.warning('No tienes permisos para importar Meta Leads.');
             return;
         }
         if (!file.name.toLowerCase().endsWith('.csv')) {
-            alert('Solo se permiten archivos CSV.');
+            notify.warning('Solo se permiten archivos CSV.');
             return;
         }
 
@@ -228,7 +229,7 @@ const MetaLeads = () => {
                 try {
                     const rows = (result.data || []) as Record<string, any>[];
                     if (!rows.length) {
-                        alert('El archivo CSV está vacío o no tiene filas válidas.');
+                        notify.warning('El archivo CSV está vacío o no tiene filas válidas.');
                         return;
                     }
 
@@ -282,7 +283,7 @@ const MetaLeads = () => {
                     });
 
                     if (!payload.length) {
-                        alert(`No se pudo importar ninguna fila.\n\nErrores: ${errors.slice(0, 8).join('\n')}`);
+                        notify.error(`No se pudo importar ninguna fila.\n\nErrores: ${errors.slice(0, 8).join('\n')}`);
                         return;
                     }
 
@@ -298,9 +299,9 @@ const MetaLeads = () => {
 
                     await fetchMetaLeads();
                     const rejected = rows.length - inserted - merged;
-                    alert(`Importación Meta completada.\n\n✅ Importados: ${inserted}\n🔁 Unificados con existentes: ${merged}\n❌ Omitidos: ${rejected}\n${errors.length ? `\nDetalle (primeros):\n${errors.slice(0, 8).join('\n')}` : ''}`);
+                    void showMessage(`Importación Meta completada.\n\n✅ Importados: ${inserted}\n🔁 Unificados con existentes: ${merged}\n❌ Omitidos: ${rejected}\n${errors.length ? `\nDetalle (primeros):\n${errors.slice(0, 8).join('\n')}` : ''}`);
                 } catch (error: any) {
-                    alert(`Error importando Meta Leads: ${error.message || 'desconocido'}`);
+                    notify.error(`Error importando Meta Leads: ${error.message || 'desconocido'}`);
                 } finally {
                     setImporting(false);
                     if (csvInputRef.current) csvInputRef.current.value = '';
@@ -309,7 +310,7 @@ const MetaLeads = () => {
             error: (error) => {
                 setImporting(false);
                 if (csvInputRef.current) csvInputRef.current.value = '';
-                alert(`No se pudo leer CSV: ${error.message}`);
+                notify.error(`No se pudo leer CSV: ${error.message}`);
             }
         });
     };

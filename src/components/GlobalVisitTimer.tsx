@@ -11,6 +11,7 @@ import { clearVisitCheckoutDraft, loadVisitCheckoutDraft, saveVisitCheckoutDraft
 import { cleanupTransientColdVisitClient } from '../utils/coldVisitClientLifecycle';
 import { getVirtualChannelLabel, isVirtualVisit, VirtualCheckoutDetails } from '../utils/virtualVisits';
 
+import { notify } from '../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 
 const GlobalVisitTimer = () => {
@@ -140,17 +141,17 @@ const GlobalVisitTimer = () => {
                 const doctorSpecialtyClean = checkoutDoctorSpecialty.trim();
 
                 if (requiresProspectCompletion && !validEmail) {
-                    alert('Debes ingresar un correo válido del cliente para finalizar la visita en frío.');
+                    notify.warning('Debes ingresar un correo válido del cliente para finalizar la visita en frío.');
                     setFinishing(false);
                     return;
                 }
                 if (requiresProspectCompletion && leadScore === null) {
-                    alert('Debes calificar el nivel de interés del prospecto para finalizar.');
+                    notify.warning('Debes calificar el nivel de interés del prospecto para finalizar.');
                     setFinishing(false);
                     return;
                 }
                 if (isColdVisitFlow && (!doctorNameClean || !doctorSpecialtyClean)) {
-                    alert('Debes ingresar nombre del doctor y su especialidad para finalizar la visita en frío.');
+                    notify.warning('Debes ingresar nombre del doctor y su especialidad para finalizar la visita en frío.');
                     setFinishing(false);
                     return;
                 }
@@ -196,9 +197,9 @@ const GlobalVisitTimer = () => {
                     });
 
                     if (cleanupResult.removed) {
-                        alert('La visita en frío quedó registrada, pero la ficha no se guardó como cliente porque sigue sin RUT.');
+                        notify.warning('La visita en frío quedó registrada, pero la ficha no se guardó como cliente porque sigue sin RUT.');
                     } else if (cleanupResult.reason === 'linked_records') {
-                        alert('La visita quedó registrada, pero la ficha temporal se mantuvo porque ya tiene cotizaciones o ventas asociadas.');
+                        notify.warning('La visita quedó registrada, pero la ficha temporal se mantuvo porque ya tiene cotizaciones o ventas asociadas.');
                     }
                 }
 

@@ -1,6 +1,7 @@
 import { Session } from '@supabase/supabase-js';
 import { supabase } from './supabase';
 
+import { notify } from '../utils/feedback';
 export const GOOGLE_SCOPES = [
     'https://www.googleapis.com/auth/calendar',
     'https://www.googleapis.com/auth/userinfo.email',
@@ -220,7 +221,7 @@ export const googleService = {
     async ensureSession(): Promise<string | null> {
         const token = await this.getValidToken();
         if (!token) {
-            alert("Google necesita reconectarse.\n\nVe a Configuración > Integraciones y usa 'Reconectar Google'.");
+            notify.warning("Google necesita reconectarse.\n\nVe a Configuración > Integraciones y usa 'Reconectar Google'.");
             return null;
         }
         return token;
@@ -272,7 +273,7 @@ export const googleService = {
 
     async startReconnect(returnTo = window.location.href) {
         const result = await startGoogleSignIn(returnTo);
-        if (!result.ok) window.alert(GOOGLE_SIGN_IN_UNAVAILABLE_MESSAGE);
+        if (!result.ok) notify.error(GOOGLE_SIGN_IN_UNAVAILABLE_MESSAGE);
         return result;
     },
 

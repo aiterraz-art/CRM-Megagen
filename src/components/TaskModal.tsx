@@ -4,6 +4,7 @@ import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import { clearPersistedModalDraft, loadPersistedModalDraft, savePersistedModalDraft } from '../utils/modalDrafts';
 
+import { notify } from '../utils/feedback';
 interface TaskModalProps {
     isOpen: boolean;
     onClose: () => void;
@@ -106,7 +107,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onTaskAdded, pre
         // Validation: Mandatory Client
         const finalClientId = prefilledClientId || selectedClient?.id;
         if (!finalClientId) {
-            alert('Por favor selecciona un cliente para la tarea.');
+            notify.warning('Por favor selecciona un cliente para la tarea.');
             return;
         }
 
@@ -149,7 +150,7 @@ const TaskModal: React.FC<TaskModalProps> = ({ isOpen, onClose, onTaskAdded, pre
             onClose();
         } catch (error: any) {
             console.error('Error creating task:', error);
-            alert(`Error al guardar la tarea: ${error.message || JSON.stringify(error)}`);
+            notify.error(`Error al guardar la tarea: ${error.message || JSON.stringify(error)}`);
         } finally {
             setLoading(false);
         }

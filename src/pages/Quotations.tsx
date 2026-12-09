@@ -40,6 +40,7 @@ import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 import QuotationOrderConversionHistoryModal from '../components/modals/QuotationOrderConversionHistoryModal';
 import { Database } from '../types/supabase';
 
+import { notify, confirmAction } from '../utils/feedback';
 const QuotationTemplate = lazy(() => import('../components/QuotationTemplate'));
 
 type QuotationSellerDirectoryRow = Database['public']['Tables']['quotation_sellers']['Row'];
@@ -496,7 +497,7 @@ const Quotations: React.FC = () => {
     const openQuoteViaWhatsApp = useCallback(async (quote: any) => {
         const normalizedPhone = normalizePhoneForWhatsapp(quote?.client_phone || quote?.client?.phone);
         if (!normalizedPhone) {
-            alert('El cliente no tiene un celular válido para WhatsApp.');
+            notify.warning('El cliente no tiene un celular válido para WhatsApp.');
             return;
         }
 
@@ -509,7 +510,7 @@ const Quotations: React.FC = () => {
     const openQuoteViaEmail = useCallback(async (quote: any, pdfAttachment?: File | null) => {
         const recipient = String(quote?.client_email || quote?.client?.email || '').trim();
         if (!recipient) {
-            alert('El cliente no tiene correo registrado.');
+            notify.warning('El cliente no tiene correo registrado.');
             return;
         }
 
@@ -557,9 +558,9 @@ const Quotations: React.FC = () => {
                 pdfAttachment: quotationPdf
             });
             await markQuotationAsSent(quote.id);
-            alert('Correo enviado correctamente con el PDF adjunto.');
+            notify.success('Correo enviado correctamente con el PDF adjunto.');
         } catch (error: any) {
-            alert(error?.message || 'No se pudo enviar el correo con la cotización adjunta.');
+            notify.error(error?.message || 'No se pudo enviar el correo con la cotización adjunta.');
         }
     }, [markQuotationAsSent, profile?.id]);
 
@@ -987,7 +988,7 @@ const Quotations: React.FC = () => {
         const normalizedEmail = newSellerEmail.trim().toLowerCase();
 
         if (!normalizedName) {
-            alert('Debes ingresar el nombre del vendedor.');
+            notify.warning('Debes ingresar el nombre del vendedor.');
             return;
         }
 
@@ -1013,7 +1014,7 @@ const Quotations: React.FC = () => {
             setNewSellerEmail('');
             setIsSellerDirectoryModalOpen(false);
         } catch (error: any) {
-            alert(error?.message || 'No se pudo crear el vendedor externo.');
+            notify.error(error?.message || 'No se pudo crear el vendedor externo.');
         } finally {
             setCreatingSeller(false);
         }
@@ -1244,25 +1245,25 @@ const Quotations: React.FC = () => {
         setSelectedSellerId((prev) => canAssignQuotationSeller ? prev : (profile?.id ? `profile:${profile.id}` : null));
     };
 
-    const handleEditQuotation = (q: any) => {
+    const handleEditQuotation = async (q: any) => {
         if (!canEditQuotationRecord(q)) {
-            alert('Solo el vendedor dueño, jefatura, admin o facturación pueden editar esta cotización.');
+            notify.warning('Solo el vendedor dueño, jefatura, admin o facturación pueden editar esta cotización.');
             return;
         }
         if (q?.has_order || q?.linked_order_id || q?.status === 'approved') {
             const orderRef = q?.linked_order_folio ? `#${q.linked_order_folio}` : 'existente';
-            alert(`Esta cotización ya fue convertida a pedido ${orderRef} y ya no se puede editar.`);
+            notify.warning(`Esta cotización ya fue convertida a pedido ${orderRef} y ya no se puede editar.`);
             return;
         }
         // Una autorizacion de descuento cubre solo los items que se enviaron a revisar.
         const discountApproval = q?.discount_approval;
         if (discountApproval && isDiscountApprovalCurrent(discountApproval, q)) {
             if (discountApproval.status === 'pending') {
-                alert('Esta cotización tiene una autorización de descuento pendiente. Espera la resolución antes de editarla, para que quien aprueba revise los mismos ítems que se van a vender.');
+                notify.warning('Esta cotización tiene una autorización de descuento pendiente. Espera la resolución antes de editarla, para que quien aprueba revise los mismos ítems que se van a vender.');
                 return;
             }
             if (discountApproval.status === 'approved'
-                && !confirm('Esta cotización ya tiene el descuento autorizado. Si cambias los ítems, la autorización dejará de valer y tendrás que solicitarla de nuevo para generar el pedido. ¿Continuar?')) {
+                && !await confirmAction('Esta cotización ya tiene el descuento autorizado. Si cambias los ítems, la autorización dejará de valer y tendrás que solicitarla de nuevo para generar el pedido. ¿Continuar?')) {
                 return;
             }
         }
@@ -1563,7 +1564,7 @@ const Quotations: React.FC = () => {
     }, [clearPaymentProofModalDraft]);
 
     const handleDeleteQuotation = async (id: string) => {
-        if (!confirm('¿Está seguro de que desea eliminar esta cotización?')) return;
+        if (!await confirmAction('¿Está seguro de que desea eliminar esta cotización?')) return;
 
         setIsDeleting(id);
         try {
@@ -1576,7 +1577,7 @@ const Quotations: React.FC = () => {
             fetchQuotations();
         } catch (err: any) {
             console.error('Delete error:', err);
-            alert('Error al eliminar: ' + err.message);
+            notify.error('Error al eliminar: ' + err.message);
         } finally {
             setIsDeleting(null);
         }
@@ -1845,7 +1846,7 @@ const Quotations: React.FC = () => {
 
                     if (clientStatusError) throw clientStatusError;
                 }
-                alert('Cotización actualizada correctamente');
+                notify.success('Cotización actualizada correctamente');
             } else {
                 const { data: insertData, error: insertError } = await supabase
                     .from('quotations')
@@ -1899,7 +1900,7 @@ const Quotations: React.FC = () => {
                 }
 
                 const folioLabel = insertData?.folio ? `#${insertData.folio}` : `ID ${insertData.id.slice(0, 8)}`;
-                alert(`Cotización ${folioLabel} creada con éxito.${locationNotice}`);
+                notify.success(`Cotización ${folioLabel} creada con éxito.${locationNotice}`);
             }
 
             // Reset and refresh
@@ -1919,7 +1920,7 @@ const Quotations: React.FC = () => {
             console.error('Error creating quotation:', error);
             const errorMsg = `Error: ${error.message} (${error.code || ''})`;
             setCreateError(errorMsg);
-            alert(errorMsg);
+            notify.error(errorMsg);
         } finally {
             setSubmitting(false);
             setIsInteractionModalOpen(false);
@@ -1931,11 +1932,11 @@ const Quotations: React.FC = () => {
     }, [isClientModalOpen]);
     const executeConvertToOrder = useCallback(async (quotation: any, proofFile: File | null) => {
         if (!profile?.id) {
-            alert('No se pudo identificar el usuario actual. Cierra y vuelve a iniciar sesión.');
+            notify.error('No se pudo identificar el usuario actual. Cierra y vuelve a iniciar sesión.');
             return;
         }
         if (!canCloseQuotationSale(canConvertAnyQuotation, profile.id, quotation?.seller_id)) {
-            alert('Solo el vendedor dueño, un admin o facturación pueden convertir esta cotización a pedido.');
+            notify.warning('Solo el vendedor dueño, un admin o facturación pueden convertir esta cotización a pedido.');
             return;
         }
 
@@ -2040,7 +2041,7 @@ const Quotations: React.FC = () => {
         } catch (approvalRequestError: any) {
             const message = approvalRequestError?.message || 'No se pudo enviar la solicitud de autorización de descuento.';
             setPaymentProofError(message);
-            alert(message);
+            notify.error(message);
             return;
         }
 
@@ -2053,7 +2054,7 @@ const Quotations: React.FC = () => {
                 )));
             }
             if (approvalGate.message) {
-                alert(approvalGate.message);
+                notify.error(approvalGate.message);
             }
             if (approvalGate.action === 'requested') {
                 closePaymentProofModal();
@@ -2189,7 +2190,7 @@ const Quotations: React.FC = () => {
                     },
                 });
                 closePaymentProofModal();
-                alert('Esta cotización ya tenía un pedido asociado. Revisa el módulo de Pedidos para su estado de correo.');
+                notify.info('Esta cotización ya tenía un pedido asociado. Revisa el módulo de Pedidos para su estado de correo.');
                 void fetchQuotations();
                 return;
             }
@@ -2223,7 +2224,7 @@ const Quotations: React.FC = () => {
                         orderFolio,
                     },
                 });
-                alert('Pedido generado y correo enviado a facturación correctamente.');
+                notify.success('Pedido generado y correo enviado a facturación correctamente.');
             } catch (emailError: any) {
                 console.warn('Order notification failed:', emailError);
                 await logQuotationOrderConversionSafe({
@@ -2238,7 +2239,7 @@ const Quotations: React.FC = () => {
                         orderFolio,
                     },
                 });
-                alert(`Pedido generado, pero el correo a facturación falló. ${emailError?.message || 'Puedes reenviarlo desde el módulo de Pedidos.'}`);
+                notify.error(`Pedido generado, pero el correo a facturación falló. ${emailError?.message || 'Puedes reenviarlo desde el módulo de Pedidos.'}`);
             }
 
             await logQuotationOrderConversionSafe({
@@ -2321,7 +2322,7 @@ const Quotations: React.FC = () => {
                 },
             });
             setPaymentProofError(errorMessage);
-            alert(`Error al generar la venta: ${errorMessage}`);
+            notify.error(`Error al generar la venta: ${errorMessage}`);
         } finally {
             setSubmitting(false);
             setOrderConversionStage(null);
@@ -2342,18 +2343,18 @@ const Quotations: React.FC = () => {
     ]);
 
     const handleConvertToOrder = async (quotation: any) => {
-        if (!confirm('¿Confirmar que el cliente aceptó esta cotización? Se generará un pedido y se enviará a facturación desde el buzón corporativo.')) return;
+        if (!await confirmAction('¿Confirmar que el cliente aceptó esta cotización? Se generará un pedido y se enviará a facturación desde el buzón corporativo.')) return;
         if (!profile?.id) {
-            alert('No se pudo identificar el usuario actual. Cierra y vuelve a iniciar sesión.');
+            notify.error('No se pudo identificar el usuario actual. Cierra y vuelve a iniciar sesión.');
             return;
         }
         if (quotation?.has_order || quotation?.linked_order_id || quotation?.status === 'approved') {
             const orderRef = quotation?.linked_order_folio ? `#${quotation.linked_order_folio}` : 'existente';
-            alert(`Esta cotización ya fue convertida a pedido ${orderRef}. Revisa el módulo de Pedidos para su seguimiento.`);
+            notify.warning(`Esta cotización ya fue convertida a pedido ${orderRef}. Revisa el módulo de Pedidos para su seguimiento.`);
             return;
         }
         if (!canCloseQuotationSale(canConvertAnyQuotation, profile.id, quotation?.seller_id)) {
-            alert('Solo el vendedor dueño, un admin o facturación pueden convertir esta cotización a pedido.');
+            notify.warning('Solo el vendedor dueño, un admin o facturación pueden convertir esta cotización a pedido.');
             return;
         }
 
@@ -2728,7 +2729,7 @@ const Quotations: React.FC = () => {
                                             {canEditQuotationRecord(q) && (
                                                 <>
                                                 <button
-                                                    onClick={() => handleEditQuotation(q)}
+                                                    onClick={() => void handleEditQuotation(q)}
                                                     disabled={isConvertedQuotation}
                                                     className={`p-2.5 md:p-2 bg-white rounded-lg border border-gray-100 transition-all ${isConvertedQuotation
                                                         ? 'text-gray-300 cursor-not-allowed'

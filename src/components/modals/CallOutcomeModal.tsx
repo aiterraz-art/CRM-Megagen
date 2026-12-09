@@ -5,6 +5,7 @@ import { Database } from '../../types/supabase';
 import { useUser } from '../../contexts/UserContext';
 import { clearPersistedModalDraft, loadPersistedModalDraft, savePersistedModalDraft } from '../../utils/modalDrafts';
 
+import { notify } from '../../utils/feedback';
 type CallStatus = 'contestada' | 'no_contesto' | 'ocupado' | 'equivocado' | 'buzon';
 
 interface CallOutcomeModalProps {
@@ -52,7 +53,7 @@ const CallOutcomeModal = ({ client, isOpen, onClose, onSaved }: CallOutcomeModal
         if (!status) return;
 
         if (!profile?.id) {
-            alert("No se pudo identificar al usuario. Recarga la página.");
+            notify.error("No se pudo identificar al usuario. Recarga la página.");
             return;
         }
 
@@ -72,7 +73,7 @@ const CallOutcomeModal = ({ client, isOpen, onClose, onSaved }: CallOutcomeModal
             onClose();
         } catch (error: any) {
             console.error('Error saving call log:', error);
-            alert(`Error al guardar: ${error.message || JSON.stringify(error)}`);
+            notify.error(`Error al guardar: ${error.message || JSON.stringify(error)}`);
         } finally {
             setLoading(false);
         }

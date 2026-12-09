@@ -3,6 +3,7 @@ import { supabase } from '../services/supabase';
 import { Search, ShoppingCart, Plus, Minus, Check, Filter, Package } from 'lucide-react';
 import { Database } from '../types/supabase';
 
+import { notify } from '../utils/feedback';
 type InventoryItem = Database['public']['Tables']['inventory']['Row'];
 
 interface OrderItem extends InventoryItem {
@@ -57,7 +58,7 @@ const OrderManagement = ({ visitId, onComplete }: { visitId: string, onComplete:
             const mailto = `mailto:sales@dentaltech.com?subject=New Order - ${visitId}&body=${encodeURIComponent(body)}`;
 
             if (status === 'pending') {
-                alert("Order requires supervisor approval due to >10% discount.");
+                notify.warning("Order requires supervisor approval due to >10% discount.");
             }
             window.location.href = mailto;
             onComplete();

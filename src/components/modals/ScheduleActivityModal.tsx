@@ -4,6 +4,7 @@ import { supabase } from '../../services/supabase';
 import { googleService } from '../../services/googleService';
 import { clearPersistedModalDraft, loadPersistedModalDraft, savePersistedModalDraft } from '../../utils/modalDrafts';
 
+import { notify } from '../../utils/feedback';
 interface Profile {
     id: string;
     full_name: string;
@@ -179,15 +180,15 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
 
     const handleSave = async () => {
         if (!isEditMode && !inviteAll && formData.assigneeIds.length === 0) {
-            alert("Debes seleccionar al menos un responsable o usar 'Todos'.");
+            notify.warning("Debes seleccionar al menos un responsable o usar 'Todos'.");
             return;
         }
         if (!isEditMode && selectedRecipients.length === 0) {
-            alert("No hay participantes seleccionados para esta reunión.");
+            notify.warning("No hay participantes seleccionados para esta reunión.");
             return;
         }
         if (!formData.title) {
-            alert("Debes ingresar un título o motivo.");
+            notify.warning("Debes ingresar un título o motivo.");
             return;
         }
 
@@ -200,7 +201,7 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
             const isoEnd = endDateTime.toISOString();
 
             if (!(endDateTime.getTime() > dueDateTime.getTime())) {
-                alert("La hora de finalización debe ser posterior a la hora de inicio.");
+                notify.warning("La hora de finalización debe ser posterior a la hora de inicio.");
                 setLoading(false);
                 return;
             }
@@ -208,7 +209,7 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
             const { data: { session } } = await supabase.auth.getSession();
             if (!session) {
                 setLoading(false);
-                alert("Sesión de usuario no encontrada.");
+                notify.warning("Sesión de usuario no encontrada.");
                 return;
             }
 
@@ -376,13 +377,13 @@ const ScheduleActivityModal = ({ isOpen, onClose, onSaved, preSelectedAssigneeId
             // Reset crucial fields
             setInviteAll(false);
             setFormData(p => ({ ...p, assigneeIds: preSelectedAssigneeId ? [preSelectedAssigneeId] : [], time: '09:00', endTime: '10:00', title: '', notes: '' }));
-            alert(isEditMode
+            notify.success(isEditMode
                 ? `Reunión actualizada correctamente.${googleSyncNote}`
                 : `Actividad asignada correctamente.${googleSyncNote}${pushSyncNote}`);
 
         } catch (error: any) {
             console.error("Error saving activity:", error);
-            alert(`Error al ${isEditMode ? 'actualizar' : 'crear'} actividad: ${error.message}`);
+            notify.error(`Error al ${isEditMode ? 'actualizar' : 'crear'} actividad: ${error.message}`);
         } finally {
             setLoading(false);
         }

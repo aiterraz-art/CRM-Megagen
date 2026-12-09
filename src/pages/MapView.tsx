@@ -257,7 +257,7 @@ const MapContent = () => {
             setSelectedClient(createdClient);
         } catch (error) {
             console.error("Failed to add lead:", error);
-            alert("Failed to add client. Check console.");
+            notify.error("Failed to add client. Check console.");
         }
     };
 
@@ -571,6 +571,7 @@ const MapContent = () => {
 
 import ErrorBoundary from '../components/ErrorBoundary';
 
+import { notify } from '../utils/feedback';
 const MapView = () => {
     const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
 

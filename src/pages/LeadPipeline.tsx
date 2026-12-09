@@ -8,6 +8,7 @@ import { isProspectStatus, normalizeProspectStatus } from '../utils/prospect';
 import LeadHeatmap, { LeadMapItem } from '../components/LeadHeatmap';
 import { normalizeChileanPhone, renderSubject, renderTemplate } from '../utils/messageTemplates';
 
+import { notify, confirmAction } from '../utils/feedback';
 type LeadClient = {
     id: string;
     name: string;
@@ -192,7 +193,7 @@ const LeadPipeline = () => {
             });
         } catch (error: any) {
             console.error('Error loading lead pipeline:', error);
-            alert(`Error cargando pipeline de leads: ${error.message}`);
+            notify.error(`Error cargando pipeline de leads: ${error.message}`);
         } finally {
             setLoading(false);
         }
@@ -200,7 +201,7 @@ const LeadPipeline = () => {
 
     useEffect(() => {
         fetchTemplates().catch((error) => {
-            alert(`No se pudieron cargar plantillas de mensajes: ${error.message}`);
+            notify.error(`No se pudieron cargar plantillas de mensajes: ${error.message}`);
         });
     }, []);
 
@@ -252,7 +253,7 @@ const LeadPipeline = () => {
 
         if (error) {
             setLeads(previous);
-            alert(`No se pudo mover el lead: ${error.message}`);
+            notify.error(`No se pudo mover el lead: ${error.message}`);
         }
     };
 
@@ -271,7 +272,7 @@ const LeadPipeline = () => {
         const normalizedEmail = draftEmail.trim().toLowerCase();
         const isValid = /\S+@\S+\.\S+/.test(normalizedEmail);
         if (!isValid) {
-            alert('Ingresa un correo válido para habilitar el envío del kit.');
+            notify.warning('Ingresa un correo válido para habilitar el envío del kit.');
             return;
         }
 
@@ -286,9 +287,9 @@ const LeadPipeline = () => {
             setLeads((prev) => prev.map((item) => item.id === leadId ? { ...item, email: normalizedEmail } : item));
             setEditingEmailLeadId(null);
             setDraftEmail('');
-            alert('Correo del lead actualizado.');
+            notify.success('Correo del lead actualizado.');
         } catch (error: any) {
-            alert(`No se pudo guardar el correo: ${error.message}`);
+            notify.error(`No se pudo guardar el correo: ${error.message}`);
         } finally {
             setSavingEmailLeadId(null);
         }
@@ -301,7 +302,7 @@ const LeadPipeline = () => {
 
     const handleClaimLead = async (leadId: string) => {
         if (!profile?.id) return;
-        const confirmed = window.confirm('Este lead quedará asignado a tu cartera. ¿Confirmas?');
+        const confirmed = await confirmAction('Este lead quedará asignado a tu cartera. ¿Confirmas?');
         if (!confirmed) return;
 
         const { error } = await supabase
@@ -311,18 +312,18 @@ const LeadPipeline = () => {
             .is('created_by', null);
 
         if (error) {
-            alert(`No se pudo reclamar el lead: ${error.message}`);
+            notify.error(`No se pudo reclamar el lead: ${error.message}`);
             return;
         }
 
         setLeads((prev) => prev.map((lead) => lead.id === leadId ? { ...lead, created_by: profile.id } : lead));
-        alert('Lead reclamado correctamente.');
+        notify.success('Lead reclamado correctamente.');
     };
 
     const handleSaveLeadPhone = async (leadId: string) => {
         const normalizedPhone = normalizeChileanPhone(draftPhone.trim());
         if (!normalizedPhone) {
-            alert('Ingresa un celular válido de Chile para habilitar WhatsApp.');
+            notify.warning('Ingresa un celular válido de Chile para habilitar WhatsApp.');
             return;
         }
 
@@ -337,9 +338,9 @@ const LeadPipeline = () => {
             setLeads((prev) => prev.map((item) => item.id === leadId ? { ...item, phone: normalizedPhone } : item));
             setEditingPhoneLeadId(null);
             setDraftPhone('');
-            alert('Celular del lead actualizado.');
+            notify.success('Celular del lead actualizado.');
         } catch (error: any) {
-            alert(`No se pudo guardar el celular: ${error.message}`);
+            notify.error(`No se pudo guardar el celular: ${error.message}`);
         } finally {
             setSavingPhoneLeadId(null);
         }
@@ -423,7 +424,7 @@ const LeadPipeline = () => {
 
         const template = getSelectedTemplate(lead.id, 'email');
         if (!template) {
-            alert('No hay plantilla activa compatible con email.');
+            notify.warning('No hay plantilla activa compatible con email.');
             return;
         }
 
@@ -459,9 +460,9 @@ const LeadPipeline = () => {
 
             try {
                 await moveLeadToContacted(lead);
-                alert('Correo enviado correctamente al lead.');
+                notify.success('Correo enviado correctamente al lead.');
             } catch (moveError: any) {
-                alert(`Correo enviado, pero no se pudo actualizar etapa del lead: ${moveError.message}`);
+                notify.error(`Correo enviado, pero no se pudo actualizar etapa del lead: ${moveError.message}`);
             }
         } catch (error: any) {
             try {
@@ -476,7 +477,7 @@ const LeadPipeline = () => {
             } catch (logError) {
                 console.error('No se pudo guardar log de error email:', logError);
             }
-            alert(`No se pudo enviar el correo: ${error.message}`);
+            notify.error(`No se pudo enviar el correo: ${error.message}`);
         } finally {
             setSendingLeadId(null);
         }
@@ -488,7 +489,7 @@ const LeadPipeline = () => {
 
         const template = getSelectedTemplate(lead.id, 'whatsapp');
         if (!template) {
-            alert('No hay plantilla activa compatible con WhatsApp.');
+            notify.warning('No hay plantilla activa compatible con WhatsApp.');
             return;
         }
 
@@ -529,13 +530,13 @@ const LeadPipeline = () => {
             } catch (logError) {
                 console.error('No se pudo guardar log de error whatsapp:', logError);
             }
-            alert(`No se pudo abrir WhatsApp: ${error.message}`);
+            notify.error(`No se pudo abrir WhatsApp: ${error.message}`);
         }
     };
 
     const handleCall = (lead: LeadClient) => {
         if (!lead.phone) {
-            alert('Este lead no tiene teléfono registrado.');
+            notify.warning('Este lead no tiene teléfono registrado.');
             return;
         }
         window.open(`tel:${lead.phone}`, '_self');

@@ -19,6 +19,7 @@ import { useUser } from '../contexts/UserContext';
 import { usePersistentFormState } from '../hooks/usePersistentFormState';
 import { Database } from '../types/supabase';
 
+import { notify, confirmAction } from '../utils/feedback';
 type InventoryItem = Database['public']['Tables']['inventory']['Row'];
 type ProductRequestRow = Database['public']['Tables']['product_requests']['Row'];
 type ShipmentRow = Database['public']['Tables']['inbound_shipments']['Row'];
@@ -367,7 +368,7 @@ const Procurement: React.FC = () => {
             setProfiles((profilesRes.data || []) as ProfileRow[]);
         } catch (error: any) {
             console.error('Error loading procurement module:', error);
-            alert(`Error cargando módulo de compras: ${error.message}`);
+            notify.error(`Error cargando módulo de compras: ${error.message}`);
         } finally {
             setLoading(false);
         }
@@ -388,7 +389,7 @@ const Procurement: React.FC = () => {
         } catch (error: any) {
             if (!isMissingInventoryAnalyticsFeatureError(error)) {
                 console.error('Error loading procurement replenishment alerts:', error);
-                alert(`Error cargando alertas de reposición: ${error.message}`);
+                notify.error(`Error cargando alertas de reposición: ${error.message}`);
             }
             setRotationMetrics([]);
         } finally {
@@ -668,7 +669,7 @@ const Procurement: React.FC = () => {
         event.preventDefault();
 
         if (!profile?.id || !canRequestProducts) {
-            alert('No tienes permisos para crear solicitudes.');
+            notify.warning('No tienes permisos para crear solicitudes.');
             return;
         }
 
@@ -677,12 +678,12 @@ const Procurement: React.FC = () => {
         const manualSku = requestForm.manualSku.trim();
 
         if (!product && !manualProductName) {
-            alert('Debes seleccionar un producto sugerido o escribir un producto fuera de inventario.');
+            notify.warning('Debes seleccionar un producto sugerido o escribir un producto fuera de inventario.');
             return;
         }
 
         if (!requestForm.requestedQty || requestForm.requestedQty <= 0) {
-            alert('La cantidad solicitada debe ser mayor a 0.');
+            notify.warning('La cantidad solicitada debe ser mayor a 0.');
             return;
         }
 
@@ -725,14 +726,14 @@ const Procurement: React.FC = () => {
             }
         } catch (error: any) {
             console.error('Error saving product request:', error);
-            alert(`Error guardando solicitud: ${error.message}`);
+            notify.error(`Error guardando solicitud: ${error.message}`);
         } finally {
             setSavingRequest(false);
         }
     };
 
     const handleCloseRequest = async (request: ProductRequestRow) => {
-        const confirmClose = window.confirm(`¿Cerrar la solicitud de ${request.product_name_snapshot}?`);
+        const confirmClose = await confirmAction(`¿Cerrar la solicitud de ${request.product_name_snapshot}?`);
         if (!confirmClose) return;
 
         try {
@@ -748,7 +749,7 @@ const Procurement: React.FC = () => {
             }
         } catch (error: any) {
             console.error('Error closing request:', error);
-            alert(`Error cerrando solicitud: ${error.message}`);
+            notify.error(`Error cerrando solicitud: ${error.message}`);
         }
     };
 
@@ -759,7 +760,7 @@ const Procurement: React.FC = () => {
             .filter(Boolean);
 
         if (lines.length === 0) {
-            alert('Pega al menos una línea con productos.');
+            notify.warning('Pega al menos una línea con productos.');
             return;
         }
 
@@ -809,7 +810,7 @@ const Procurement: React.FC = () => {
         }
 
         if (parsedRows.length === 0) {
-            alert('No se pudieron interpretar las líneas pegadas. Usa formato SKU, Producto, Cantidad o Producto, Cantidad.');
+            notify.error('No se pudieron interpretar las líneas pegadas. Usa formato SKU, Producto, Cantidad o Producto, Cantidad.');
             return;
         }
 
@@ -824,7 +825,7 @@ const Procurement: React.FC = () => {
         event.preventDefault();
 
         if (!profile?.id || !canManageProcurement) {
-            alert('No tienes permisos para gestionar importaciones.');
+            notify.warning('No tienes permisos para gestionar importaciones.');
             return;
         }
 
@@ -833,7 +834,7 @@ const Procurement: React.FC = () => {
             return hasReference && item.qty > 0;
         });
         if (!shipmentForm.supplierName.trim() || !shipmentForm.originCountry.trim() || !shipmentForm.originCity.trim()) {
-            alert('Proveedor, país y ciudad de origen son obligatorios.');
+            notify.warning('Proveedor, país y ciudad de origen son obligatorios.');
             return;
         }
 
@@ -902,7 +903,7 @@ const Procurement: React.FC = () => {
             await fetchProcurementData();
         } catch (error: any) {
             console.error('Error saving inbound shipment:', error);
-            alert(`Error guardando importación: ${error.message}`);
+            notify.error(`Error guardando importación: ${error.message}`);
         } finally {
             setSavingShipment(false);
         }
@@ -931,7 +932,7 @@ const Procurement: React.FC = () => {
                 : requestManagementForm.status;
 
         if (requestManagementForm.status === 'included' && !nextShipmentId) {
-            alert('Para marcar una solicitud como incluida debes vincularla a una importación.');
+            notify.warning('Para marcar una solicitud como incluida debes vincularla a una importación.');
             return;
         }
 
@@ -955,7 +956,7 @@ const Procurement: React.FC = () => {
             }
         } catch (error: any) {
             console.error('Error managing request:', error);
-            alert(`Error actualizando solicitud: ${error.message}`);
+            notify.error(`Error actualizando solicitud: ${error.message}`);
         } finally {
             setManagingRequest(false);
         }
@@ -964,7 +965,7 @@ const Procurement: React.FC = () => {
     const handleMarkShipmentInWarehouse = async (shipment: ShipmentRow) => {
         if (!canManageProcurement) return;
 
-        const confirmed = window.confirm(`¿Marcar ${shipment.supplier_name} como importación en bodega y cerrar el flujo?`);
+        const confirmed = await confirmAction(`¿Marcar ${shipment.supplier_name} como importación en bodega y cerrar el flujo?`);
         if (!confirmed) return;
 
         try {
@@ -982,14 +983,14 @@ const Procurement: React.FC = () => {
             await fetchProcurementData();
         } catch (error: any) {
             console.error('Error marking shipment in warehouse:', error);
-            alert(`Error marcando importación en bodega: ${error.message}`);
+            notify.error(`Error marcando importación en bodega: ${error.message}`);
         }
     };
 
     const handleMarkShipmentReceived = async (shipment: ShipmentRow) => {
         if (!canReceiveImports) return;
 
-        const confirmed = window.confirm(`¿Marcar ${shipment.supplier_name} como importación recibida?`);
+        const confirmed = await confirmAction(`¿Marcar ${shipment.supplier_name} como importación recibida?`);
         if (!confirmed) return;
 
         try {
@@ -1007,7 +1008,7 @@ const Procurement: React.FC = () => {
             await fetchProcurementData();
         } catch (error: any) {
             console.error('Error marking shipment received:', error);
-            alert(`Error marcando importación recibida: ${error.message}`);
+            notify.error(`Error marcando importación recibida: ${error.message}`);
         }
     };
 
@@ -1027,7 +1028,7 @@ const Procurement: React.FC = () => {
             }));
 
         if (includedLines.length === 0) {
-            alert('Debes incluir al menos una línea válida para ingresar a stock.');
+            notify.warning('Debes incluir al menos una línea válida para ingresar a stock.');
             return;
         }
 
@@ -1041,7 +1042,7 @@ const Procurement: React.FC = () => {
 
             if (error) throw error;
 
-            alert('Ingreso a stock registrado correctamente.');
+            notify.success('Ingreso a stock registrado correctamente.');
             closeShipmentReceiptModal();
             await Promise.all([
                 fetchProcurementData(),
@@ -1049,7 +1050,7 @@ const Procurement: React.FC = () => {
             ]);
         } catch (error: any) {
             console.error('Error applying shipment receipt:', error);
-            alert(`Error registrando ingreso a stock: ${error.message}`);
+            notify.error(`Error registrando ingreso a stock: ${error.message}`);
             setSavingShipmentReceipt(false);
         }
     };

@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Camera, X, Image as ImageIcon, Save, Trash2, MapPin } from 'lucide-react';
 import { supabase } from '../services/supabase';
 
+import { notify, confirmAction } from '../utils/feedback';
 interface VisualEvidenceProps {
     visitId: string;
     clientName?: string;
@@ -94,7 +95,7 @@ const VisualEvidence: React.FC<VisualEvidenceProps> = ({ visitId, clientName, on
         if (error) {
             const errorMessage = getErrorMessage(error);
             const relationMissing = errorMessage.toLowerCase().includes('visit_photos') || errorMessage.toLowerCase().includes('schema cache');
-            alert(
+            notify.error(
                 'Error al guardar foto: ' + errorMessage +
                 (relationMissing ? '\n\nNOTA: La tabla "visit_photos" no estaba disponible en la base o en el schema cache.' : '')
             );
@@ -109,7 +110,7 @@ const VisualEvidence: React.FC<VisualEvidenceProps> = ({ visitId, clientName, on
     };
 
     const handleDelete = async (id: string) => {
-        if (!confirm('¿Borrar esta foto?')) return;
+        if (!await confirmAction('¿Borrar esta foto?')) return;
         const { error } = await supabase.from('visit_photos').delete().eq('id', id);
         if (!error) {
             setPhotos(photos.filter(p => p.id !== id));

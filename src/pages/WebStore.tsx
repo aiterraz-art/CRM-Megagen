@@ -6,6 +6,7 @@ import { useUser } from '../contexts/UserContext';
 import WooStockReview from '../components/WooStockReview';
 import { WooHealth, fetchWooHealth, invokeWooFunction, isWooConfigured, setWooCredential } from '../utils/wooStockSync';
 
+import { confirmAction } from '../utils/feedback';
 // Gestión del stock que viaja a la tienda WooCommerce. La conexión con la
 // tienda se configura en Configuración → Integraciones; aquí se decide qué
 // productos reciben stock y se controla el envío. Vive en abastecimiento
@@ -67,9 +68,9 @@ const WebStore: React.FC = () => {
         return `Catálogo leído: ${result.productos ?? 0} productos y ${result.variaciones ?? 0} variaciones. No se modificó nada en la tienda.`;
     });
 
-    const handleToggle = () => {
+    const handleToggle = async () => {
         const enabling = !health?.enabled;
-        if (enabling && !window.confirm(`Al encender el envío, los ${health?.approved ?? 0} SKU aprobados recibirán el stock del CRM en la tienda. ¿Continuar?`)) return;
+        if (enabling && !await confirmAction(`Al encender el envío, los ${health?.approved ?? 0} SKU aprobados recibirán el stock del CRM en la tienda. ¿Continuar?`)) return;
 
         void run('toggle', async () => {
             await setWooCredential('enabled', enabling ? 'true' : '');
@@ -84,8 +85,8 @@ const WebStore: React.FC = () => {
         return `Enviados: ${result.synced ?? 0} · Con error: ${result.failed ?? 0}`;
     });
 
-    const handleResync = () => {
-        if (!window.confirm(`¿Reenviar el stock de los ${health?.approved ?? 0} SKU aprobados?`)) return;
+    const handleResync = async () => {
+        if (!await confirmAction(`¿Reenviar el stock de los ${health?.approved ?? 0} SKU aprobados?`)) return;
         void run('resync', async () => {
             const { error } = await supabase.rpc('enqueue_all_woo_stock_sync');
             if (error) throw new Error(error.message);

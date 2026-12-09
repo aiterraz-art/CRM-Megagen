@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../services/supabase';
 
+import { confirmAction } from '../utils/feedback';
 // Revisión del cruce por SKU entre el inventario del CRM y el catálogo de la
 // tienda. Nada se envía a la tienda sin pasar por aquí: cada SKU se aprueba
 // uno a uno o en bloque, y solo lo aprobado recibe stock.
@@ -155,12 +156,12 @@ const WooStockReview: React.FC<Props> = ({ sendingEnabled, onChanged, runQueue }
         return data?.rechazados ? `${text} ${data.rechazados} no se aprobaron porque ya no coinciden.` : text;
     });
 
-    const approveAll = () => {
+    const approveAll = async () => {
         const count = summary.match ?? 0;
         const warning = sendingEnabled
             ? `Se aprobarán ${count} SKU y la tienda recibirá de inmediato el stock del CRM para todos ellos. ¿Continuar?`
             : `Se aprobarán ${count} SKU. Recibirán stock cuando enciendas el envío. ¿Continuar?`;
-        if (!window.confirm(warning)) return;
+        if (!await confirmAction(warning)) return;
 
         void act(async () => {
             const { data, error } = await supabase.rpc('approve_woo_stock_links', { p_skus: null, p_all: true });
@@ -169,8 +170,8 @@ const WooStockReview: React.FC<Props> = ({ sendingEnabled, onChanged, runQueue }
         });
     };
 
-    const revokeSelected = () => {
-        if (!window.confirm(`¿Quitar la aprobación de ${selected.size} SKU? Dejarán de recibir stock; la tienda conserva el valor que tenga.`)) return;
+    const revokeSelected = async () => {
+        if (!await confirmAction(`¿Quitar la aprobación de ${selected.size} SKU? Dejarán de recibir stock; la tienda conserva el valor que tenga.`)) return;
         void act(async () => {
             const { data, error } = await supabase.rpc('revoke_woo_stock_links', { p_skus: Array.from(selected) });
             if (error) throw new Error(error.message);

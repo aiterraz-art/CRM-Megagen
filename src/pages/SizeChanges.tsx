@@ -8,6 +8,7 @@ import SizeChangeRequestDetailModal from '../components/modals/SizeChangeRequest
 import { sendSizeChangeNotificationEmail } from '../utils/sizeChangeEmail';
 import { clearSizeChangeModalDraft, loadSizeChangeModalDraft, saveSizeChangeModalDraft, SizeChangeFormDraft } from '../utils/sizeChangeModalDraft';
 
+import { notify } from '../utils/feedback';
 type SizeChangeRequestRow = Database['public']['Tables']['size_change_requests']['Row'];
 type SizeChangeRequestItemRow = Database['public']['Tables']['size_change_request_items']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
@@ -177,7 +178,7 @@ const SizeChanges: React.FC = () => {
             setProfiles((profilesRes.data || []) as ProfileRow[]);
         } catch (error: any) {
             console.error('Error loading size change requests:', error);
-            alert(`Error cargando cambios de medida: ${error.message}`);
+            notify.error(`Error cargando cambios de medida: ${error.message}`);
         } finally {
             setLoading(false);
         }
@@ -387,15 +388,15 @@ const SizeChanges: React.FC = () => {
             closeFormModal();
             await fetchData();
             if (editingRequest) {
-                alert('Solicitud actualizada correctamente.');
+                notify.success('Solicitud actualizada correctamente.');
             } else if (notificationError) {
-                alert(`Solicitud creada correctamente, pero no se pudo enviar el aviso a facturación: ${notificationError}`);
+                notify.error(`Solicitud creada correctamente, pero no se pudo enviar el aviso a facturación: ${notificationError}`);
             } else {
-                alert('Solicitud creada correctamente y correo enviado a facturación.');
+                notify.success('Solicitud creada correctamente y correo enviado a facturación.');
             }
         } catch (error: any) {
             console.error('Error saving size change request:', error);
-            alert(error?.message || 'No se pudo guardar la solicitud de cambio.');
+            notify.error(error?.message || 'No se pudo guardar la solicitud de cambio.');
         } finally {
             setSubmitting(false);
         }
@@ -430,15 +431,15 @@ const SizeChanges: React.FC = () => {
             await fetchData();
 
             if (actionModal.type === 'send') {
-                alert('Cambio marcado como enviado correctamente.');
+                notify.success('Cambio marcado como enviado correctamente.');
             } else if (actionModal.type === 'close') {
-                alert('Cambio cerrado correctamente y stock descontado.');
+                notify.success('Cambio cerrado correctamente y stock descontado.');
             } else {
-                alert('Solicitud cancelada correctamente.');
+                notify.success('Solicitud cancelada correctamente.');
             }
         } catch (error: any) {
             console.error('Error processing size change action:', error);
-            alert(error?.message || 'No se pudo completar la acción.');
+            notify.error(error?.message || 'No se pudo completar la acción.');
         } finally {
             setProcessingAction(false);
         }

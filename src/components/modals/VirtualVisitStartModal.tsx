@@ -10,6 +10,7 @@ import {
     VirtualChannel
 } from '../../utils/virtualVisits';
 
+import { notify } from '../../utils/feedback';
 interface VirtualVisitStartModalProps {
     client: {
         id: string;
@@ -43,7 +44,7 @@ const VirtualVisitStartModal = ({ client, isOpen, onClose }: VirtualVisitStartMo
 
     const handleStart = async () => {
         if (activeVisit) {
-            alert('Ya tienes una visita o gestión en curso. Termínala antes de iniciar otra.');
+            notify.warning('Ya tienes una visita o gestión en curso. Termínala antes de iniciar otra.');
             navigate(`/visit/${activeVisit.client_id}`);
             onClose();
             return;
@@ -56,7 +57,7 @@ const VirtualVisitStartModal = ({ client, isOpen, onClose }: VirtualVisitStartMo
 
             if (visit.client_id !== client.id || visit.type !== VIRTUAL_VISIT_TYPE) {
                 // startVisit resumes a visit left open in the database.
-                alert('Tenías una visita en curso sin cerrar. Termínala antes de iniciar la gestión virtual.');
+                notify.warning('Tenías una visita en curso sin cerrar. Termínala antes de iniciar la gestión virtual.');
                 navigate(`/visit/${visit.client_id}`);
                 onClose();
                 return;

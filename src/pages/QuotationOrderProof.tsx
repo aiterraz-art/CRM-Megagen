@@ -11,6 +11,7 @@ import { formatOrderConversionErrorMessage } from '../utils/orderConversionError
 import { uploadFileToStorage } from '../utils/storageUpload';
 import { ensureDiscountApprovalBeforeOrderConversion, type DiscountApprovalRequestStatus } from '../utils/quotationDiscountApprovalFlow';
 
+import { notify } from '../utils/feedback';
 const PAYMENT_PROOFS_BUCKET = 'payment-proofs';
 const PAYMENT_PROOF_MAX_BYTES = 20 * 1024 * 1024;
 const ORDER_CONVERSION_TIMEOUT_MS = 60_000;
@@ -388,7 +389,7 @@ const QuotationOrderProof = () => {
         try {
             if (!quotation || !profile?.id) return;
             if (!canCloseQuotationSale(canConvertAnyQuotation, profile.id, quotation?.seller_id)) {
-                alert('Solo el vendedor dueño, un admin o facturación pueden convertir esta cotización a pedido.');
+                notify.warning('Solo el vendedor dueño, un admin o facturación pueden convertir esta cotización a pedido.');
                 return;
             }
 
@@ -494,7 +495,7 @@ const QuotationOrderProof = () => {
                     setQuotation((current: any) => current ? { ...current, discount_approval: approvalGate.approval } : current);
                 }
                 if (approvalGate.message) {
-                    alert(approvalGate.message);
+                    notify.error(approvalGate.message);
                 }
                 if (approvalGate.action === 'requested') {
                     clearDraft();
@@ -617,7 +618,7 @@ const QuotationOrderProof = () => {
             if (response?.already_exists) {
                 await syncQuotationAsApproved(quotation.id);
                 clearDraft();
-                alert('Esta cotizacion ya tenia un pedido asociado. Revisa el modulo de Pedidos para su estado de correo.');
+                notify.info('Esta cotizacion ya tenia un pedido asociado. Revisa el modulo de Pedidos para su estado de correo.');
                 navigate('/orders', { replace: true });
                 return;
             }
@@ -644,7 +645,7 @@ const QuotationOrderProof = () => {
                         source: 'android_dedicated_screen',
                     },
                 });
-                alert('Pedido generado y correo enviado a facturacion correctamente.');
+                notify.success('Pedido generado y correo enviado a facturacion correctamente.');
             } catch (emailError: any) {
                 await logQuotationOrderConversionSafe({
                     attemptId,
@@ -659,7 +660,7 @@ const QuotationOrderProof = () => {
                         source: 'android_dedicated_screen',
                     },
                 });
-                alert(`Pedido generado, pero el correo a facturacion fallo. ${emailError?.message || 'Puedes reenviarlo desde Pedidos.'}`);
+                notify.error(`Pedido generado, pero el correo a facturacion fallo. ${emailError?.message || 'Puedes reenviarlo desde Pedidos.'}`);
             }
 
             await logQuotationOrderConversionSafe({
@@ -687,7 +688,7 @@ const QuotationOrderProof = () => {
                 quotation?.items || []
             );
             setPaymentProofError(normalizedErrorMessage);
-            alert(normalizedErrorMessage);
+            notify.error(normalizedErrorMessage);
         } finally {
             setSubmitting(false);
             setOrderConversionStage(null);

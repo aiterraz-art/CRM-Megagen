@@ -3,6 +3,7 @@ import { supabase } from '../services/supabase';
 import { Truck, Route, Clock3, Camera, RefreshCw, ExternalLink } from 'lucide-react';
 import KPICard from '../components/KPICard';
 
+import { notify } from '../utils/feedback';
 type ActiveRoute = {
     id: string;
     name: string;
@@ -166,7 +167,7 @@ const AdministrativeDashboard = () => {
             setProofsTodayCount(proofsCountToday || 0);
         } catch (error: any) {
             console.error('AdministrativeDashboard error:', error);
-            alert(`Error cargando dashboard backoffice: ${error?.message || 'desconocido'}`);
+            notify.error(`Error cargando dashboard backoffice: ${error?.message || 'desconocido'}`);
         }
     }, []);
 

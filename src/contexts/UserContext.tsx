@@ -11,6 +11,7 @@ import {
     resolveRolePermissions
 } from '../utils/permissions';
 
+import { showMessage } from '../utils/feedback';
 export type Profile = Database['public']['Tables']['profiles']['Row'] & {
     supervisor_id?: string | null;
     status?: string | null;
@@ -78,7 +79,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
                 if (!isOwner && !isAllowedDomain && !isInvitedEmail) {
                     await supabase.auth.signOut();
-                    alert(`ACCESO DENEGADO\n\nEsta es una plataforma privada.\nSolo se permiten cuentas corporativas ${allowedDomain} o correos previamente invitados.`);
+                    await showMessage(`ACCESO DENEGADO\n\nEsta es una plataforma privada.\nSolo se permiten cuentas corporativas ${allowedDomain} o correos previamente invitados.`);
                     window.location.href = '/';
                     return;
                 }

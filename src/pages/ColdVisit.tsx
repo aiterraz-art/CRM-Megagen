@@ -10,6 +10,7 @@ import { saveClientWithDeduplication } from '../utils/clientDuplicates';
 import { format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 
+import { notify } from '../utils/feedback';
 const formatGpsAddress = (lat: number, lng: number) => `Ubicación GPS (${lat.toFixed(6)}, ${lng.toFixed(6)})`;
 const COLD_VISIT_DRAFT_KEY = 'cold_visit_draft';
 
@@ -231,7 +232,7 @@ const ColdVisit = () => {
     const handleVisitExistingClient = (client: ExistingClientMatch) => {
         if (!client.isMine) return;
         if (activeVisit) {
-            alert('Ya tienes una visita en curso. Debes finalizarla antes de iniciar una nueva.');
+            notify.warning('Ya tienes una visita en curso. Debes finalizarla antes de iniciar una nueva.');
             if (activeVisit.client_id) navigate(`/visit/${activeVisit.client_id}`);
             return;
         }
@@ -375,17 +376,17 @@ const ColdVisit = () => {
         const addressClean = address.trim();
 
         if (!clinicNameClean) {
-            alert('Por favor completa el nombre de la clínica.');
+            notify.warning('Por favor completa el nombre de la clínica.');
             return;
         }
         if (clinicNameClean.length < 3) {
-            alert('El nombre de la clínica debe tener al menos 3 caracteres.');
+            notify.warning('El nombre de la clínica debe tener al menos 3 caracteres.');
             return;
         }
 
         if (!profile) return;
         if (activeVisit) {
-            alert('Ya tienes una visita en curso. Debes finalizarla antes de iniciar una nueva.');
+            notify.warning('Ya tienes una visita en curso. Debes finalizarla antes de iniciar una nueva.');
             if (activeVisit.client_id) {
                 navigate(`/visit/${activeVisit.client_id}`);
             }
@@ -416,7 +417,7 @@ const ColdVisit = () => {
             }
 
             if (!currentLocation) {
-                alert('No fue posible obtener GPS confiable para registrar la visita en frío. Activa la ubicación y vuelve a intentar.');
+                notify.error('No fue posible obtener GPS confiable para registrar la visita en frío. Activa la ubicación y vuelve a intentar.');
                 return;
             }
 
@@ -462,7 +463,7 @@ const ColdVisit = () => {
 
         } catch (error: any) {
             console.error("Error in Cold Visit:", error);
-            alert(`Error al iniciar: ${error.message}`);
+            notify.error(`Error al iniciar: ${error.message}`);
         } finally {
             setLoading(false);
         }

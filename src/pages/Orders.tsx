@@ -18,6 +18,7 @@ import type { OrderNotificationLog } from '../utils/orderNotification';
 import OrderItemsPreviewModal, { type OrderItemsPreviewItem } from '../components/modals/OrderItemsPreviewModal';
 import OrderPdfPreviewModal from '../components/modals/OrderPdfPreviewModal';
 
+import { notify, confirmAction } from '../utils/feedback';
 type OrderStatusFilter = 'active' | 'completed' | 'cancelled';
 type DeliveryStatusFilter = 'all' | 'pending' | 'assigned' | 'out_for_delivery' | 'delivered' | 'courier_shipped';
 type ViewMode = 'all' | 'mine';
@@ -767,12 +768,12 @@ const Orders = () => {
 
     const handleResendOrderEmail = useCallback(async (order: EnrichedOrder) => {
         if (!profile?.id) {
-            alert('No se pudo identificar al usuario actual.');
+            notify.error('No se pudo identificar al usuario actual.');
             return;
         }
         const canResend = canResendOrderEmail(canResendAnyOrder, profile.id, order);
         if (!canResend) {
-            alert('No tienes permisos para reenviar este correo.');
+            notify.warning('No tienes permisos para reenviar este correo.');
             return;
         }
 
@@ -797,11 +798,11 @@ const Orders = () => {
             });
 
             await fetchOrders();
-            alert('Correo reenviado a facturación correctamente.');
+            notify.success('Correo reenviado a facturación correctamente.');
         } catch (error: any) {
             const message = error?.message || 'No se pudo reenviar el correo';
             await fetchOrders();
-            alert(message);
+            notify.error(message);
         } finally {
             setResendingOrderId(null);
         }
@@ -809,28 +810,28 @@ const Orders = () => {
 
     const handleCancelOrder = useCallback(async (order: EnrichedOrder) => {
         if (!profile?.id) {
-            alert('No se pudo identificar al usuario actual.');
+            notify.error('No se pudo identificar al usuario actual.');
             return;
         }
 
         const canCancel = canCancelOrder(canCancelAnyOrder, profile.id, order);
         if (!canCancel) {
-            alert('No tienes permisos para cancelar este pedido.');
+            notify.warning('No tienes permisos para cancelar este pedido.');
             return;
         }
 
         if (String(order.status || '').toLowerCase() === 'cancelled') {
-            alert('Este pedido ya está cancelado.');
+            notify.warning('Este pedido ya está cancelado.');
             return;
         }
 
         if (['assigned', 'out_for_delivery', 'delivered'].includes(String(order.delivery_status || '').toLowerCase())) {
-            alert('Este pedido ya está en despacho o entregado y no puede reabrirse desde aquí.');
+            notify.warning('Este pedido ya está en despacho o entregado y no puede reabrirse desde aquí.');
             return;
         }
 
         if (isCourierShipment(order) || String(order.delivery_status || '').toLowerCase() === 'courier_shipped') {
-            alert('Este pedido ya se envió por encomienda y no puede cancelarse desde aquí.');
+            notify.warning('Este pedido ya se envió por encomienda y no puede cancelarse desde aquí.');
             return;
         }
 
@@ -841,7 +842,7 @@ const Orders = () => {
 
         if (reason === null) return;
 
-        if (!window.confirm(`¿Cancelar el pedido #${order.folio ?? '-'} y reabrir la cotización #${order.quotation_folio ?? '-'}?`)) {
+        if (!await confirmAction(`¿Cancelar el pedido #${order.folio ?? '-'} y reabrir la cotización #${order.quotation_folio ?? '-'}?`)) {
             return;
         }
 
@@ -866,10 +867,10 @@ const Orders = () => {
                 ? ` La cotización quedó nuevamente disponible con estado ${response.quotation_status || 'draft'}.`
                 : '';
 
-            alert(`Pedido #${order.folio ?? '-'} cancelado correctamente.${reopenedLabel}`);
+            notify.success(`Pedido #${order.folio ?? '-'} cancelado correctamente.${reopenedLabel}`);
         } catch (error: any) {
             console.error('Error cancelling order:', error);
-            alert(error?.message || 'No se pudo cancelar el pedido.');
+            notify.error(error?.message || 'No se pudo cancelar el pedido.');
         } finally {
             setCancellingOrderId(null);
         }
@@ -964,7 +965,7 @@ const Orders = () => {
             const removedFromDispatch = Number((data as { removed_queue_items?: number } | null)?.removed_queue_items || 0) > 0;
             await fetchOrders();
             closeCourierModal();
-            alert(`Pedido #${courierModalOrder.folio ?? '-'} marcado como encomienda correctamente.${removedFromDispatch ? ' Se retiró de la cola de despacho local.' : ''}`);
+            notify.success(`Pedido #${courierModalOrder.folio ?? '-'} marcado como encomienda correctamente.${removedFromDispatch ? ' Se retiró de la cola de despacho local.' : ''}`);
         } catch (error: any) {
             console.error('Error saving courier shipment:', error);
             setCourierModalError(error?.message || 'No se pudo guardar la encomienda.');

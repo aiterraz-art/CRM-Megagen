@@ -6,6 +6,7 @@ import { useMapsLibrary } from '@vis.gl/react-google-maps';
 import { is3DentalCompany } from '../../utils/companyConfig';
 import { clearPersistedModalDraft, loadPersistedModalDraft, savePersistedModalDraft } from '../../utils/modalDrafts';
 
+import { notify } from '../../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 
 interface ClientFormModalProps {
@@ -143,7 +144,7 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!formData.addressVerified) {
-            alert('⚠️ Selecciona la dirección desde las sugerencias de Google Maps.\n\nEscribe la calle y número, y elige una opción de la lista. Oficina, depto o edificio van en "Información adicional".');
+            notify.warning('⚠️ Selecciona la dirección desde las sugerencias de Google Maps.\n\nEscribe la calle y número, y elige una opción de la lista. Oficina, depto o edificio van en "Información adicional".');
             inputRef.current?.focus();
             return;
         }
@@ -157,7 +158,7 @@ const ClientFormModal: React.FC<ClientFormModalProps> = ({ isOpen, onClose, onSa
             onClose();
         } catch (error) {
             console.error("Error saving client:", error);
-            alert("Error al guardar cliente. Revisa los datos.");
+            notify.error("Error al guardar cliente. Revisa los datos.");
         } finally {
             setLoading(false);
         }

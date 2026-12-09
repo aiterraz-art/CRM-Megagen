@@ -22,6 +22,7 @@ import { useUser } from '../contexts/UserContext';
 import { usePersistentFormState } from '../hooks/usePersistentFormState';
 import { Database } from '../types/supabase';
 
+import { notify, confirmAction } from '../utils/feedback';
 type InventoryItem = Database['public']['Tables']['inventory']['Row'] & { sku?: string | null };
 type SupplierRow = Database['public']['Tables']['suppliers']['Row'];
 type InventoryMovement = Database['public']['Tables']['inventory_movements']['Row'] & {
@@ -350,7 +351,7 @@ const Inventory = () => {
         } catch (error: any) {
             if (!isMissingBackendFeatureError(error)) {
                 console.error('Error fetching inventory:', error);
-                alert(`Error cargando inventario: ${error.message}`);
+                notify.error(`Error cargando inventario: ${error.message}`);
                 setLoading(false);
                 return;
             }
@@ -374,7 +375,7 @@ const Inventory = () => {
                 })));
             } catch (legacyError: any) {
                 console.error('Error fetching legacy inventory:', legacyError);
-                alert(`Error cargando inventario: ${legacyError.message}`);
+                notify.error(`Error cargando inventario: ${legacyError.message}`);
             }
         } finally {
             setLoading(false);
@@ -397,7 +398,7 @@ const Inventory = () => {
         } catch (error: any) {
             if (!isMissingBackendFeatureError(error)) {
                 console.error('Error fetching rotation metrics:', error);
-                alert(`Error cargando rotación: ${error.message}`);
+                notify.error(`Error cargando rotación: ${error.message}`);
             }
             setRotationMetrics([]);
         } finally {
@@ -619,7 +620,7 @@ const Inventory = () => {
             }
         } catch (error: any) {
             console.error('Error fetching product history:', error);
-            alert(`Error al cargar historial: ${error.message}`);
+            notify.error(`Error al cargar historial: ${error.message}`);
         } finally {
             setLoadingHistory(false);
         }
@@ -627,7 +628,7 @@ const Inventory = () => {
 
     const handleImportClick = (type: ImportType) => {
         if (!canUploadInventory) {
-            alert('No tienes permisos para importar datos de inventario.');
+            notify.warning('No tienes permisos para importar datos de inventario.');
             return;
         }
         setImportType(type);
@@ -657,7 +658,7 @@ const Inventory = () => {
 
         if (error) {
             console.error('Error fetching price catalog:', error);
-            alert(`No se pudo descargar la lista de precios: ${error.message}`);
+            notify.error(`No se pudo descargar la lista de precios: ${error.message}`);
             return;
         }
 
@@ -668,7 +669,7 @@ const Inventory = () => {
         }));
 
         if (rows.length === 0) {
-            alert('No hay precios cargados en la lista permanente.');
+            notify.warning('No hay precios cargados en la lista permanente.');
             return;
         }
 
@@ -695,7 +696,7 @@ const Inventory = () => {
         const file = event.target.files?.[0];
         if (!file || !importType) return;
         if (!canUploadInventory) {
-            alert('No tienes permisos para importar datos de inventario.');
+            notify.warning('No tienes permisos para importar datos de inventario.');
             return;
         }
 
@@ -736,7 +737,7 @@ const Inventory = () => {
                 const { data, error } = await supabase.rpc('replace_inventory_stock_import', { p_items: newItems });
                 if (error) throw error;
 
-                alert(`Importador de stock completado. ${data?.processed_count || newItems.length} SKU procesados, ${data?.deleted_count || 0} SKU reemplazados y ${data?.preserved_historical_count || 0} SKU históricos conservados con stock 0.`);
+                notify.success(`Importador de stock completado. ${data?.processed_count || newItems.length} SKU procesados, ${data?.deleted_count || 0} SKU reemplazados y ${data?.preserved_historical_count || 0} SKU históricos conservados con stock 0.`);
             } else {
                 const expectedSkuHeaders = ['sku'];
                 const expectedPriceHeaders = ['precionetoventa', 'precionetodeventa', 'preciounitario'];
@@ -777,13 +778,13 @@ const Inventory = () => {
                     ? ` ${catalogOnlyCount} SKU quedaron guardados solo en la lista de precios porque hoy no están en stock.`
                     : '';
 
-                alert(`Importador de precios completado. ${data?.stored_count || 0} SKU guardados en la lista permanente y ${data?.synced_inventory_count || 0} SKU sincronizados con el stock actual.${catalogOnlyMessage}`);
+                notify.success(`Importador de precios completado. ${data?.stored_count || 0} SKU guardados en la lista permanente y ${data?.synced_inventory_count || 0} SKU sincronizados con el stock actual.${catalogOnlyMessage}`);
             }
 
             await refreshAll();
         } catch (error: any) {
             console.error('Import Error:', error);
-            alert(`Error al importar: ${error.message}`);
+            notify.error(`Error al importar: ${error.message}`);
         } finally {
             setIsImporting(false);
             setImportType(null);
@@ -795,12 +796,12 @@ const Inventory = () => {
         event.preventDefault();
 
         if (!canManageInventory) {
-            alert('No tienes permisos para crear productos.');
+            notify.warning('No tienes permisos para crear productos.');
             return;
         }
 
         if (!newProduct.sku || !newProduct.name) {
-            alert('SKU y Nombre son obligatorios');
+            notify.warning('SKU y Nombre son obligatorios');
             return;
         }
 
@@ -822,13 +823,13 @@ const Inventory = () => {
             const { error } = await supabase.from('inventory').insert([payload]);
             if (error) throw error;
 
-            alert('Producto creado exitosamente');
+            notify.success('Producto creado exitosamente');
             setShowNewProductModal(false);
             newProductDraft.clear();
             await refreshAll();
         } catch (error: any) {
             console.error('Error creating product:', error);
-            alert(`Error al crear producto: ${error.message}`);
+            notify.error(`Error al crear producto: ${error.message}`);
         } finally {
             setIsSaving(false);
         }
@@ -850,7 +851,7 @@ const Inventory = () => {
 
         const nextPrice = Math.max(0, Number(editingPriceValue || 0));
         if (!Number.isFinite(nextPrice)) {
-            alert('Debes ingresar un precio válido.');
+            notify.warning('Debes ingresar un precio válido.');
             return;
         }
 
@@ -877,10 +878,10 @@ const Inventory = () => {
 
             await fetchInventory();
             cancelPriceEdit();
-            alert('Precio actualizado y guardado en la lista permanente.');
+            notify.success('Precio actualizado y guardado en la lista permanente.');
         } catch (error: any) {
             console.error('Error updating inventory price:', error);
-            alert(`No se pudo actualizar el precio: ${error.message}`);
+            notify.error(`No se pudo actualizar el precio: ${error.message}`);
             setSavingPriceId(null);
         }
     };
@@ -906,7 +907,7 @@ const Inventory = () => {
         const parsedStock = Number(adjustmentStockValue || 0);
         const nextStock = Math.max(0, Math.trunc(parsedStock));
         if (!Number.isFinite(parsedStock)) {
-            alert('Debes ingresar un stock válido.');
+            notify.warning('Debes ingresar un stock válido.');
             return;
         }
 
@@ -924,16 +925,16 @@ const Inventory = () => {
             const adjustmentResult = (data || null) as { changed?: boolean } | null;
 
             if (adjustmentResult?.changed === false) {
-                alert('No hubo cambios de stock para registrar.');
+                notify.info('No hubo cambios de stock para registrar.');
             } else {
-                alert('Stock ajustado y auditado correctamente.');
+                notify.success('Stock ajustado y auditado correctamente.');
             }
 
             closeAdjustmentModal();
             await refreshAll();
         } catch (error: any) {
             console.error('Error updating inventory stock:', error);
-            alert(`No se pudo actualizar el stock: ${error.message}`);
+            notify.error(`No se pudo actualizar el stock: ${error.message}`);
             setSavingAdjustment(false);
         }
     };
@@ -983,12 +984,12 @@ const Inventory = () => {
 
             if (error) throw error;
 
-            alert('Proveedor del producto actualizado.');
+            notify.success('Proveedor del producto actualizado.');
             closeSupplierModal();
             await refreshAll();
         } catch (error: any) {
             console.error('Error updating inventory supplier:', error);
-            alert(`No se pudo actualizar el proveedor: ${error.message}`);
+            notify.error(`No se pudo actualizar el proveedor: ${error.message}`);
             setSavingSupplier(false);
         }
     };
@@ -1016,14 +1017,14 @@ const Inventory = () => {
 
             if (error) throw error;
 
-            alert(stockPolicyValue
+            notify.info(stockPolicyValue
                 ? 'El producto ya puede convertirse a pedido aunque no tenga stock.'
                 : 'El producto volverá a exigir stock disponible para convertirse a pedido.');
             closeStockPolicyModal();
             await refreshAll();
         } catch (error: any) {
             console.error('Error updating stock policy:', error);
-            alert(`No se pudo actualizar la política de stock: ${error.message}`);
+            notify.error(`No se pudo actualizar la política de stock: ${error.message}`);
             setSavingStockPolicy(false);
         }
     };
@@ -1032,7 +1033,7 @@ const Inventory = () => {
         if (!canManageInventory) return;
 
         const label = item.sku ? `${item.sku} · ${item.name}` : item.name;
-        if (!window.confirm(`¿Eliminar el producto "${label}" del inventario?\n\nEsta acción no se puede deshacer.`)) return;
+        if (!await confirmAction(`¿Eliminar el producto "${label}" del inventario?\n\nEsta acción no se puede deshacer.`)) return;
 
         try {
             const { data, error } = await supabase
@@ -1046,15 +1047,15 @@ const Inventory = () => {
                 throw new Error('No tienes permisos para eliminar este producto.');
             }
 
-            alert('Producto eliminado del inventario.');
+            notify.success('Producto eliminado del inventario.');
             await refreshAll();
         } catch (error: any) {
             console.error('Error deleting inventory item:', error);
             if (error?.code === '23503') {
-                alert('No se puede eliminar este producto porque tiene historial (pedidos, movimientos de stock o cambios de talla). Si ya no se usa, deja su stock en 0.');
+                notify.warning('No se puede eliminar este producto porque tiene historial (pedidos, movimientos de stock o cambios de talla). Si ya no se usa, deja su stock en 0.');
                 return;
             }
-            alert(`No se pudo eliminar el producto: ${error.message}`);
+            notify.error(`No se pudo eliminar el producto: ${error.message}`);
         }
     };
 
@@ -1063,7 +1064,7 @@ const Inventory = () => {
 
         const nextMinStock = Math.max(0, Math.trunc(Number(minStockValue || 0)));
         if (!Number.isFinite(nextMinStock)) {
-            alert('Debes ingresar un mínimo válido.');
+            notify.warning('Debes ingresar un mínimo válido.');
             return;
         }
 
@@ -1080,12 +1081,12 @@ const Inventory = () => {
 
             if (error) throw error;
 
-            alert('Mínimo de stock actualizado.');
+            notify.success('Mínimo de stock actualizado.');
             closeMinStockModal();
             await refreshAll();
         } catch (error: any) {
             console.error('Error updating min stock alert:', error);
-            alert(`No se pudo actualizar el mínimo: ${error.message}`);
+            notify.error(`No se pudo actualizar el mínimo: ${error.message}`);
             setSavingMinStock(false);
         }
     };
@@ -1096,7 +1097,7 @@ const Inventory = () => {
         const parsedCoverage = Number(coverageValue || 0);
         const nextCoverage = Math.max(1, Math.trunc(parsedCoverage));
         if (!Number.isFinite(parsedCoverage)) {
-            alert('Debes ingresar una cobertura válida.');
+            notify.warning('Debes ingresar una cobertura válida.');
             return;
         }
 
@@ -1113,12 +1114,12 @@ const Inventory = () => {
 
             if (error) throw error;
 
-            alert('Cobertura objetivo actualizada.');
+            notify.success('Cobertura objetivo actualizada.');
             closeCoverageModal();
             await refreshAll();
         } catch (error: any) {
             console.error('Error updating coverage target:', error);
-            alert(`No se pudo actualizar la cobertura: ${error.message}`);
+            notify.error(`No se pudo actualizar la cobertura: ${error.message}`);
             setSavingCoverage(false);
         }
     };
@@ -1144,7 +1145,7 @@ const Inventory = () => {
             setReceiptShipmentItems((itemsRes.data || []) as ImportableShipmentItem[]);
         } catch (error: any) {
             console.error('Error loading receipt sources:', error);
-            alert(`No se pudieron cargar embarques recibidos: ${error.message}`);
+            notify.error(`No se pudieron cargar embarques recibidos: ${error.message}`);
         } finally {
             setLoadingReceiptSources(false);
         }
@@ -1173,7 +1174,7 @@ const Inventory = () => {
 
         const nextQty = Math.max(1, Math.trunc(Number(receiptQty || 0)));
         if (!Number.isFinite(nextQty) || nextQty <= 0) {
-            alert('Debes ingresar una cantidad válida.');
+            notify.warning('Debes ingresar una cantidad válida.');
             return;
         }
 
@@ -1191,12 +1192,12 @@ const Inventory = () => {
 
             if (error) throw error;
 
-            alert('Ingreso de stock registrado correctamente.');
+            notify.success('Ingreso de stock registrado correctamente.');
             closeReceiptModal();
             await refreshAll();
         } catch (error: any) {
             console.error('Error applying inventory receipt:', error);
-            alert(`No se pudo registrar el ingreso: ${error.message}`);
+            notify.error(`No se pudo registrar el ingreso: ${error.message}`);
             setSavingReceipt(false);
         }
     };
@@ -1357,12 +1358,12 @@ const Inventory = () => {
 
     const downloadSupplierPurchasePlan = () => {
         if (!selectedRotationSupplier) {
-            alert('Selecciona un proveedor específico para preparar el pedido.');
+            notify.warning('Selecciona un proveedor específico para preparar el pedido.');
             return;
         }
 
         if (supplierPlanningSuggestedRows.length === 0) {
-            alert('No hay líneas sugeridas para descargar con los filtros y parámetros actuales.');
+            notify.warning('No hay líneas sugeridas para descargar con los filtros y parámetros actuales.');
             return;
         }
 
@@ -1425,7 +1426,7 @@ const Inventory = () => {
             .filter((item): item is InventoryItem => Boolean(item));
 
         if (candidateItems.length === 0) {
-            alert('No hay productos en la vista actual para revisar.');
+            notify.warning('No hay productos en la vista actual para revisar.');
             return;
         }
 
@@ -1478,12 +1479,12 @@ const Inventory = () => {
             const dormantItems = candidateItems.filter((item) => !recentSoldIds.has(item.id) && Math.max(0, Number(item.min_stock_alert || 0)) > 0);
 
             if (dormantItems.length === 0) {
-                alert('No se encontraron productos con mínimo activo y sin ventas en los últimos 3 meses en la vista actual.');
+                notify.warning('No se encontraron productos con mínimo activo y sin ventas en los últimos 3 meses en la vista actual.');
                 setClearingDormantMinimums(false);
                 return;
             }
 
-            const confirmed = window.confirm(
+            const confirmed = await confirmAction(
                 `Se quitará el stock mínimo a ${dormantItems.length} producto(s) sin ventas en los últimos 3 meses dentro de la vista actual. Esta acción pondrá el mínimo en 0.`
             );
 
@@ -1503,11 +1504,11 @@ const Inventory = () => {
 
             if (error) throw error;
 
-            alert(`Se eliminó el stock mínimo de ${dormantItems.length} producto(s) sin ventas recientes.`);
+            notify.warning(`Se eliminó el stock mínimo de ${dormantItems.length} producto(s) sin ventas recientes.`);
             await refreshAll();
         } catch (error: any) {
             console.error('Error clearing dormant minimum stock:', error);
-            alert(`No se pudieron quitar los mínimos: ${error.message}`);
+            notify.error(`No se pudieron quitar los mínimos: ${error.message}`);
             setClearingDormantMinimums(false);
         } finally {
             setClearingDormantMinimums(false);

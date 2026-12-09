@@ -19,6 +19,7 @@ import { clearVisitCheckoutDraft, loadVisitCheckoutDraft, saveVisitCheckoutDraft
 import { cleanupTransientColdVisitClient } from '../utils/coldVisitClientLifecycle';
 import { buildVirtualChannelUrl, getVirtualChannelLabel, isVirtualVisit, openVirtualChannel, VirtualChannel, VirtualCheckoutDetails } from '../utils/virtualVisits';
 
+import { notify, confirmAction } from '../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
 
 const VisitLog = () => {
@@ -72,7 +73,7 @@ const VisitLog = () => {
                 // Security Check
                 const canViewAll = hasPermission('VIEW_ALL_CLIENTS') || hasPermission('VIEW_TEAM_STATS');
                 if (!canViewAll && data.created_by !== profile?.id) {
-                    alert('Acceso denegado: Este cliente no está en tu cartera.');
+                    notify.error('Acceso denegado: Este cliente no está en tu cartera.');
                     navigate('/');
                     return;
                 }
@@ -168,12 +169,12 @@ const VisitLog = () => {
 
     const handleCheckIn = async () => {
         if (!clientId || !profile) {
-            alert("Error: No se pudo identificar al cliente o al usuario. Intenta recargar la página.");
+            notify.error("Error: No se pudo identificar al cliente o al usuario. Intenta recargar la página.");
             return;
         }
 
         if (!isNear) {
-            const confirmForce = window.confirm("⚠️ ADVERTENCIA DE DISTANCIA\n\nEstás a más de 2km del cliente.\n¿Deseas FORZAR el inicio de la visita de todos modos?\n\nEsta acción quedará registrada.");
+            const confirmForce = await confirmAction("⚠️ ADVERTENCIA DE DISTANCIA\n\nEstás a más de 2km del cliente.\n¿Deseas FORZAR el inicio de la visita de todos modos?\n\nEsta acción quedará registrada.");
             if (!confirmForce) return;
         }
 
@@ -186,11 +187,11 @@ const VisitLog = () => {
                 setVisitId(newVisit.id);
                 setVisitStartTime(newVisit.check_in_time ? new Date(newVisit.check_in_time) : new Date());
             } else if (activeVisit?.id) {
-                alert('Ya existe una visita activa en tu sesión.');
+                notify.warning('Ya existe una visita activa en tu sesión.');
             }
         } catch (error: any) {
             console.error("Catch error:", error);
-            alert(`Error inesperado: ${error.message || 'Error desconocido'}`);
+            notify.error(`Error inesperado: ${error.message || 'Error desconocido'}`);
         } finally {
             setCheckingIn(false);
         }
@@ -220,17 +221,17 @@ const VisitLog = () => {
                 const doctorNameClean = checkoutDoctorName.trim();
                 const doctorSpecialtyClean = checkoutDoctorSpecialty.trim();
                 if (requiresProspectCompletion && !validEmail) {
-                    alert('Debes ingresar un correo válido del cliente para finalizar la visita en frío.');
+                    notify.warning('Debes ingresar un correo válido del cliente para finalizar la visita en frío.');
                     setFinishing(false);
                     return;
                 }
                 if (requiresProspectCompletion && leadScore === null) {
-                    alert('Debes calificar el nivel de interés del prospecto para finalizar.');
+                    notify.warning('Debes calificar el nivel de interés del prospecto para finalizar.');
                     setFinishing(false);
                     return;
                 }
                 if (isColdVisitFlow && (!doctorNameClean || !doctorSpecialtyClean)) {
-                    alert('Debes ingresar nombre del doctor y su especialidad para finalizar la visita en frío.');
+                    notify.warning('Debes ingresar nombre del doctor y su especialidad para finalizar la visita en frío.');
                     setFinishing(false);
                     return;
                 }
@@ -273,9 +274,9 @@ const VisitLog = () => {
                     });
 
                     if (cleanupResult.removed) {
-                        alert('La visita en frío quedó registrada, pero la ficha no se guardó como cliente porque sigue sin RUT.');
+                        notify.warning('La visita en frío quedó registrada, pero la ficha no se guardó como cliente porque sigue sin RUT.');
                     } else if (cleanupResult.reason === 'linked_records') {
-                        alert('La visita quedó registrada, pero la ficha temporal se mantuvo porque ya tiene cotizaciones o ventas asociadas.');
+                        notify.warning('La visita quedó registrada, pero la ficha temporal se mantuvo porque ya tiene cotizaciones o ventas asociadas.');
                     }
                 }
 
@@ -298,7 +299,7 @@ const VisitLog = () => {
         const isMissingData = !client.rut || !client.email || !client.phone;
 
         if (isProspect || isMissingData) {
-            alert("⚠️ DATOS INCOMPLETOS\n\nPara generar una cotización formal, debes completar la ficha del cliente (RUT, Email, Teléfono, etc.).");
+            notify.warning("⚠️ DATOS INCOMPLETOS\n\nPara generar una cotización formal, debes completar la ficha del cliente (RUT, Email, Teléfono, etc.).");
             setShowClientForm(true);
         } else {
             // Virtual visits link the quotation (and the order it becomes) to the visit.
@@ -390,7 +391,7 @@ const VisitLog = () => {
                                     console.warn('Confetti failed but conversion succeeded:', confettiError);
                                 }
                             }
-                            alert("Ficha actualizada correctamente. Ahora puedes cotizar.");
+                            notify.success("Ficha actualizada correctamente. Ahora puedes cotizar.");
                             navigate('/quotations', { state: { client: { ...client, ...updatedData, status: 'active' }, sourceVisitId: isVirtualFlow ? visitId : null } });
                         }}
                     />

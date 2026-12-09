@@ -8,6 +8,7 @@ import ScheduleVisitModal from '../components/modals/ScheduleVisitModal';
 import { googleService } from '../services/googleService';
 import { CalendarEvent, GoogleCalendarAttendee } from '../types/calendar';
 
+import { notify, confirmAction } from '../utils/feedback';
 const DAY_START_HOUR = 8;
 const DAY_END_HOUR = 20;
 const SLOT_MINUTES = 30;
@@ -339,7 +340,7 @@ const Schedule = () => {
     };
 
     const deleteVisit = async (visitId: string) => {
-        if (!window.confirm('¿Estás seguro de eliminar esta visita de la agenda? Esta acción es irreversible.')) return;
+        if (!await confirmAction('¿Estás seguro de eliminar esta visita de la agenda? Esta acción es irreversible.')) return;
 
         try {
             const { data: visit, error: visitError } = await supabase
@@ -365,7 +366,7 @@ const Schedule = () => {
             await fetchAllEvents();
         } catch (error: any) {
             console.error('Error deleting visit:', error);
-            alert(`Error al eliminar la visita: ${error.message}. Verifica permisos.`);
+            notify.error(`Error al eliminar la visita: ${error.message}. Verifica permisos.`);
         }
     };
 

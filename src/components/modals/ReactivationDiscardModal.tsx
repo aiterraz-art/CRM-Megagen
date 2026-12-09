@@ -3,6 +3,7 @@ import { AlertTriangle, X } from 'lucide-react';
 import { supabase } from '../../services/supabase';
 import { DISCARD_REASONS, type DiscardReason } from '../../utils/reactivation';
 
+import { notify } from '../../utils/feedback';
 type ReactivationCase = {
     id: string;
     client_name: string;
@@ -54,7 +55,7 @@ const ReactivationDiscardModal = ({
             onDiscarded();
             onClose();
         } catch (error: any) {
-            alert(`No se pudo descartar el caso: ${error?.message || 'error desconocido'}`);
+            notify.error(`No se pudo descartar el caso: ${error?.message || 'error desconocido'}`);
         } finally {
             setSaving(false);
         }
