@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../services/supabase';
 import { ShoppingCart, Users, AlertCircle, Calendar as CalendarIcon, ChevronRight, Search, Bell, Plus, Package, MapPin, Clock, CheckCircle2, TrendingUp, User, Target, BarChart2, PieChart as PieIcon } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -285,8 +285,12 @@ const Dashboard = () => {
         return `${y}-${m}-${d}`;
     };
 
+    // La pantalla de espera solo se muestra la primera vez: al cambiar de fecha o
+    // refrescar se conserva lo visible mientras llegan los datos nuevos.
+    const hasLoadedOnceRef = useRef(false);
+
     const fetchDashboardData = async () => {
-        setLoading(true);
+        if (!hasLoadedOnceRef.current) setLoading(true);
         const start = new Date(selectedDate);
         start.setHours(0, 0, 0, 0);
         const end = new Date(selectedDate);
@@ -296,8 +300,14 @@ const Dashboard = () => {
         const isoEnd = end.toISOString();
 
         try {
-            if (profile) {
-
+            /**
+             * Las cuatro secciones del panel no dependen entre si y antes se cargaban en fila:
+             * hasta nueve viajes a la base uno tras otro (~320 ms cada uno), con la pantalla
+             * en espera hasta el ultimo. Ahora corren en paralelo, y si una falla las demas
+             * se muestran igual.
+             */
+            const loadPersonalStats = async () => {
+                if (!profile) return;
                 const now = new Date();
                 const currentMonth = now.getMonth() + 1;
                 const currentYear = now.getFullYear();
@@ -426,7 +436,10 @@ const Dashboard = () => {
                     tasksData = legacyTasks;
                 }
                 setTasks(tasksData || []);
+            };
 
+            const loadNeglectedClients = async () => {
+                if (!profile) return;
                 // C. Neglected Clients
                 // Un cliente archivado ya no es cartera: no debe aparecer como descuidado
                 // ni engrosar los indicadores de la pantalla.
@@ -434,43 +447,42 @@ const Dashboard = () => {
                 if (!hasPermission('VIEW_ALL_CLIENTS')) {
                     clientsQuery = clientsQuery.eq('created_by', profile.id);
                 }
-                const { data: allClients } = await clientsQuery;
+                /**
+                 * La cartera y su ultima actividad se piden juntas.
+                 *
+                 * La ultima actividad de cada cliente se resuelve en la base. Antes se traia el
+                 * historial completo de visitas, pedidos, cotizaciones, llamadas, correos y
+                 * WhatsApp en seis consultas que enviaban los identificadores de todos los
+                 * clientes dentro de la URL; con casi mil clientes la URL superaba los 34 KB y
+                 * el servidor la rechazaba.
+                 */
+                const [
+                    { data: allClients },
+                    { data: followupSettingsRow },
+                    { data: activityRows, error: activityError },
+                    { data: reactivationRows }
+                ] = await Promise.all([
+                    clientsQuery,
+                    supabase
+                        .from('client_followup_settings')
+                        .select('active_warning_days')
+                        .eq('id', 'default')
+                        .maybeSingle(),
+                    supabase
+                        .from('vw_client_last_activity')
+                        .select('client_id, last_visit_at, last_order_at, last_quotation_at, last_call_at, last_email_at, last_whatsapp_at, lifetime_amount'),
+                    supabase.rpc('search_reactivation_cases_paged', {
+                        p_actor_id: profile.id,
+                        p_view_all: false,
+                        p_status: 'open',
+                        p_segment: 'all',
+                        p_search: '',
+                        p_limit: 1,
+                        p_offset: 0
+                    } as any)
+                ]);
 
                 if (allClients) {
-                    /**
-                     * La ultima actividad de cada cliente se resuelve en la base.
-                     *
-                     * Antes se traia el historial completo de visitas, pedidos, cotizaciones,
-                     * llamadas, correos y WhatsApp en seis consultas que enviaban los
-                     * identificadores de todos los clientes dentro de la URL. Con casi mil
-                     * clientes esa URL supera los 34 KB y el servidor la rechaza, de modo que
-                     * el panel llevaba tiempo sin cargar y nadie lo notaba porque los errores
-                     * no se comprobaban.
-                     */
-                    const [
-                        { data: followupSettingsRow },
-                        { data: activityRows, error: activityError },
-                        { data: reactivationRows }
-                    ] = await Promise.all([
-                        supabase
-                            .from('client_followup_settings')
-                            .select('active_warning_days')
-                            .eq('id', 'default')
-                            .maybeSingle(),
-                        supabase
-                            .from('vw_client_last_activity')
-                            .select('client_id, last_visit_at, last_order_at, last_quotation_at, last_call_at, last_email_at, last_whatsapp_at, lifetime_amount'),
-                        supabase.rpc('search_reactivation_cases_paged', {
-                            p_actor_id: profile.id,
-                            p_view_all: false,
-                            p_status: 'open',
-                            p_segment: 'all',
-                            p_search: '',
-                            p_limit: 1,
-                            p_offset: 0
-                        } as any)
-                    ]);
-
                     if (activityError) throw activityError;
 
                     const resumenReactivacion = (reactivationRows || []) as any[];
@@ -542,8 +554,9 @@ const Dashboard = () => {
                         client.hasEverBeenContacted && client.daysSinceLastVisit > RECOVERABLE_WINDOW_DAYS
                     )).length);
                 }
-            }
+            };
 
+            const loadDailyVisits = async () => {
             // GLOBAL: Fetch detailed visits for the table
             let visitsQuery = supabase
                 .from('visits')
@@ -641,7 +654,9 @@ const Dashboard = () => {
             } else if (visitsError) {
                 console.error("Error fetching detail visits:", visitsError);
             }
+            };
 
+            const loadTeamOrSellerSummary = async () => {
             if (hasPermission('VIEW_TEAM_STATS')) {
                 const canViewAllTeam = hasPermission('VIEW_ALL_TEAM_STATS');
                 let sellers: any[] = [];
@@ -953,26 +968,28 @@ const Dashboard = () => {
                         new Set(((yesterdayVisitsRows || []) as any[]).map((visit: any) => visit.client_id).filter(Boolean))
                     );
 
-                    let quotesForVisitedClients: any[] = [];
-                    if (yesterdayVisitClientIds.length > 0) {
-                        const { data } = await supabase
-                            .from('quotations')
-                            .select('seller_id, client_id, created_at')
-                            .in('seller_id', sellerIds)
-                            .in('client_id', yesterdayVisitClientIds)
-                            .gte('created_at', startOfYesterday.toISOString());
-                        quotesForVisitedClients = data || [];
-                    }
-
+                    // Dos consultas independientes: se lanzan juntas.
                     const yesterdayQuoteIds = ((yesterdayQuotesRows || []) as any[]).map((quote: any) => quote.id);
-                    let convertedQuoteIds = new Set<string>();
-                    if (yesterdayQuoteIds.length > 0) {
-                        const { data } = await supabase
-                            .from('orders')
-                            .select('quotation_id')
-                            .in('quotation_id', yesterdayQuoteIds);
-                        convertedQuoteIds = new Set((data || []).map((order: any) => order.quotation_id).filter(Boolean));
-                    }
+                    const [visitedClientsQuotesRes, convertedOrdersRes] = await Promise.all([
+                        yesterdayVisitClientIds.length > 0
+                            ? supabase
+                                .from('quotations')
+                                .select('seller_id, client_id, created_at')
+                                .in('seller_id', sellerIds)
+                                .in('client_id', yesterdayVisitClientIds)
+                                .gte('created_at', startOfYesterday.toISOString())
+                            : Promise.resolve({ data: [] as any[] }),
+                        yesterdayQuoteIds.length > 0
+                            ? supabase
+                                .from('orders')
+                                .select('quotation_id')
+                                .in('quotation_id', yesterdayQuoteIds)
+                            : Promise.resolve({ data: [] as any[] }),
+                    ]);
+                    const quotesForVisitedClients: any[] = visitedClientsQuotesRes.data || [];
+                    const convertedQuoteIds = new Set<string>(
+                        ((convertedOrdersRes.data || []) as any[]).map((order: any) => order.quotation_id).filter(Boolean)
+                    );
 
                     const goalsBySeller = new Map<string, number>();
                     (teamGoalsRows || []).forEach((goal: any) => {
@@ -1065,10 +1082,17 @@ const Dashboard = () => {
                 }
             } else if (profile && !hasPermission('VIEW_TEAM_STATS')) {
                 // Seller Stats
-                const { data: visits } = await supabase.from('visits').select('*, clients(name, zone)').eq('sales_rep_id', profile.id).gte('check_in_time', isoStart).lte('check_in_time', isoEnd).order('check_in_time', { ascending: false });
-                const { data: orders } = await supabase.from('orders').select('*, clients(name, zone)').eq('user_id', profile.id).not('quotation_id', 'is', null).gte('created_at', isoStart).lte('created_at', isoEnd);
-                const { data: logs } = await supabase.from('call_logs').select('*, clients(name, zone)').eq('user_id', profile.id).gte('created_at', isoStart).lte('created_at', isoEnd);
-                const { data: quotations } = await supabase.from('quotations').select('*, clients(name, zone)').eq('seller_id', profile.id).gte('created_at', isoStart).lte('created_at', isoEnd);
+                const [
+                    { data: visits },
+                    { data: orders },
+                    { data: logs },
+                    { data: quotations },
+                ] = await Promise.all([
+                    supabase.from('visits').select('*, clients(name, zone)').eq('sales_rep_id', profile.id).gte('check_in_time', isoStart).lte('check_in_time', isoEnd).order('check_in_time', { ascending: false }),
+                    supabase.from('orders').select('*, clients(name, zone)').eq('user_id', profile.id).not('quotation_id', 'is', null).gte('created_at', isoStart).lte('created_at', isoEnd),
+                    supabase.from('call_logs').select('*, clients(name, zone)').eq('user_id', profile.id).gte('created_at', isoStart).lte('created_at', isoEnd),
+                    supabase.from('quotations').select('*, clients(name, zone)').eq('seller_id', profile.id).gte('created_at', isoStart).lte('created_at', isoEnd),
+                ]);
 
                 let totalMinutes = 0;
                 const handledClientIds = new Set();
@@ -1108,9 +1132,21 @@ const Dashboard = () => {
                     quotationsToday: quotations?.length || 0
                 });
             }
+            };
+
+            const sections = await Promise.allSettled([
+                loadPersonalStats(),
+                loadNeglectedClients(),
+                loadDailyVisits(),
+                loadTeamOrSellerSummary(),
+            ]);
+            sections.forEach((section) => {
+                if (section.status === 'rejected') console.error('Dashboard error:', section.reason);
+            });
         } catch (error) {
             console.error("Dashboard error:", error);
         } finally {
+            hasLoadedOnceRef.current = true;
             setLoading(false);
         }
     };
