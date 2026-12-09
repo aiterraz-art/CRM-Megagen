@@ -16,6 +16,7 @@ import {
     type CollectionsDebtSnapshot,
 } from '../utils/collectionsLinking';
 import { Database } from '../types/supabase';
+import { ID_FILTER_CHUNK_SIZE, chunkArray } from '../utils/chunk';
 
 import { notify, confirmAction } from '../utils/feedback';
 type Client = Database['public']['Tables']['clients']['Row'];
@@ -470,31 +471,6 @@ const Collections = () => {
                 [...loadedRows, ...loadedPaidRows].map((row: any) => row.id).filter(Boolean)
             ));
 
-            if (collectionIds.length > 0) {
-                try {
-                    const { data: proofRows, error: proofRowsError } = await (supabase as any)
-                        .from('collection_payment_proofs')
-                        .select('id, collection_id, storage_path, file_name, mime_type, uploaded_at, uploaded_by')
-                        .in('collection_id', collectionIds)
-                        .order('uploaded_at', { ascending: false });
-
-                    if (proofRowsError) throw proofRowsError;
-
-                    const groupedProofs = (proofRows || []).reduce((acc: Record<string, CollectionProofRecord[]>, proof: CollectionProofRecord) => {
-                        if (!acc[proof.collection_id]) acc[proof.collection_id] = [];
-                        acc[proof.collection_id].push(proof);
-                        return acc;
-                    }, {});
-
-                    setCollectionProofsMap(groupedProofs);
-                } catch (proofLoadError) {
-                    console.warn('No se pudieron cargar los comprobantes múltiples de cobranza:', proofLoadError);
-                    setCollectionProofsMap({});
-                }
-            } else {
-                setCollectionProofsMap({});
-            }
-
             const initialDrafts: Record<string, string> = {};
             loadedRows.forEach((row: any) => {
                 initialDrafts[row.id] = row.seller_comment || '';
@@ -516,29 +492,67 @@ const Collections = () => {
                     .filter(Boolean)
             ));
 
-            if (uniqueRuts.length > 0) {
+            /**
+             * Comprobantes de pago y RUT ya registrados como clientes.
+             *
+             * Los comprobantes se pedian con los identificadores de todos los documentos en una
+             * sola URL (~1.300 en produccion, ~50 KB). El servidor rechaza URLs de mas de ~8 KB
+             * (414), el error se descartaba y los comprobantes no aparecian. Ahora se piden en
+             * bloques; ambas consultas, y sus bloques, corren en paralelo.
+             */
+            const loadProofs = async () => {
+                if (collectionIds.length === 0) return {};
+                try {
+                    const chunks = await Promise.all(
+                        chunkArray(collectionIds, ID_FILTER_CHUNK_SIZE).map((chunk) => (supabase as any)
+                            .from('collection_payment_proofs')
+                            .select('id, collection_id, storage_path, file_name, mime_type, uploaded_at, uploaded_by')
+                            .in('collection_id', chunk)
+                            .order('uploaded_at', { ascending: false }))
+                    );
+                    const proofRows: CollectionProofRecord[] = [];
+                    for (const { data, error: proofRowsError } of chunks) {
+                        if (proofRowsError) throw proofRowsError;
+                        proofRows.push(...((data || []) as CollectionProofRecord[]));
+                    }
+                    // Cada bloque viene ordenado; al juntarlos se reordena por fecha de carga.
+                    proofRows.sort((left, right) => String(right.uploaded_at || '').localeCompare(String(left.uploaded_at || '')));
+                    return proofRows.reduce((acc: Record<string, CollectionProofRecord[]>, proof: CollectionProofRecord) => {
+                        if (!acc[proof.collection_id]) acc[proof.collection_id] = [];
+                        acc[proof.collection_id].push(proof);
+                        return acc;
+                    }, {});
+                } catch (proofLoadError) {
+                    console.warn('No se pudieron cargar los comprobantes múltiples de cobranza:', proofLoadError);
+                    return {};
+                }
+            };
+
+            const loadExistingClientRuts = async () => {
                 const matchingRuts = new Set<string>();
-                const chunkSize = 200;
-                for (let i = 0; i < uniqueRuts.length; i += chunkSize) {
-                    const chunk = uniqueRuts.slice(i, i + chunkSize);
-                    const { data: clientsData, error: clientsError } = await supabase
+                if (uniqueRuts.length === 0) return matchingRuts;
+                const chunks = await Promise.all(
+                    chunkArray(uniqueRuts, ID_FILTER_CHUNK_SIZE).map((chunk) => supabase
                         .from('clients')
                         .select('rut')
                         .in('rut', chunk.map((rut) => {
                             if (rut.length < 2) return rut;
                             return `${rut.slice(0, -1)}-${rut.slice(-1)}`;
-                        }));
-
+                        })))
+                );
+                for (const { data: clientsData, error: clientsError } of chunks) {
                     if (clientsError) throw clientsError;
                     (clientsData || []).forEach((client: any) => {
                         const normalized = normalizeRut(client.rut);
                         if (normalized) matchingRuts.add(normalized);
                     });
                 }
-                setExistingClientRutSet(matchingRuts);
-            } else {
-                setExistingClientRutSet(new Set());
-            }
+                return matchingRuts;
+            };
+
+            const [proofsMap, existingRuts] = await Promise.all([loadProofs(), loadExistingClientRuts()]);
+            setCollectionProofsMap(proofsMap);
+            setExistingClientRutSet(existingRuts);
         } catch (e: any) {
             setError(e?.message || 'Error cargando cobranzas');
         } finally {

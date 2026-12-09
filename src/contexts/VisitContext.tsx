@@ -43,11 +43,13 @@ export const VisitProvider: React.FC<{ children: React.ReactNode }> = ({ childre
                     .eq('status', 'in_progress')
                     .order('check_in_time', { ascending: false })
                     .limit(1)
-                    .single();
+                    // Sin visita abierta (lo normal) no hay fila: maybeSingle devuelve null en
+                    // vez de un error 406 en cada apertura de la app.
+                    .maybeSingle();
 
                 if (data) {
                     setActiveVisit(data);
-                } else if (error && error.code !== 'PGRST116') { // PGRST116 is "no rows returned" which is fine
+                } else if (error) {
                     console.error("Error fetching active visit:", error);
                     setActiveVisit(null);
                 } else {

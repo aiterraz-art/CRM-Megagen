@@ -55,11 +55,27 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // Identifica al usuario cuyo perfil ya esta cargado, para no repetir la carga
     // ante eventos de sesion que no cambian de usuario.
     const loadedUserIdRef = useRef<string | null>(null);
+    // Permisos pedidos junto con el perfil (ver fetchProfile); el efecto de permisos los
+    // usa una vez en lugar de esperar al perfil para recien pedirlos.
+    const permissionPrefetchRef = useRef<{
+        userId: string;
+        promise: Promise<[Awaited<ReturnType<typeof fetchRolePermissionRows>>, Awaited<ReturnType<typeof fetchUserPermissionOverrides>>]>;
+    } | null>(null);
     const fetchProfile = async () => {
         try {
             const { data: { session } } = await supabase.auth.getSession();
             if (session?.user) {
                 loadedUserIdRef.current = session.user.id;
+
+                // Al abrir la app, autorizacion, perfil y permisos se pedian uno tras otro
+                // (~320 ms cada viaje) antes de mostrar cualquier pagina. Ahora van juntos.
+                permissionPrefetchRef.current = {
+                    userId: session.user.id,
+                    promise: Promise.all([
+                        fetchRolePermissionRows(),
+                        fetchUserPermissionOverrides(session.user.id)
+                    ])
+                };
                 const email = session.user.email?.toLowerCase();
                 const normalizedSessionEmail = (session.user.email || '').toLowerCase();
 
@@ -67,11 +83,14 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 const allowedDomain = import.meta.env.VITE_ALLOWED_DOMAIN || '@imegagen.cl';
                 const ownerEmail = import.meta.env.VITE_OWNER_EMAIL || 'aterraza@imegagen.cl';
 
-                const { data: whitelistEntry } = await supabase
-                    .from('user_whitelist')
-                    .select('role')
-                    .eq('email', normalizedSessionEmail)
-                    .maybeSingle();
+                const [{ data: whitelistEntry }, { data }] = await Promise.all([
+                    supabase
+                        .from('user_whitelist')
+                        .select('role')
+                        .eq('email', normalizedSessionEmail)
+                        .maybeSingle(),
+                    supabase.from('profiles').select('*').eq('id', session.user.id)
+                ]);
 
                 const isOwner = email === ownerEmail;
                 const isAllowedDomain = email?.endsWith(allowedDomain);
@@ -83,8 +102,6 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
                     window.location.href = '/';
                     return;
                 }
-
-                const { data } = await supabase.from('profiles').select('*').eq('id', session.user.id);
 
 
                 if (data && data.length > 0) {
@@ -200,11 +217,19 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         const overridesUserId = simulatedRole ? null : (impersonatedUser || profile)?.id || null;
         setPermissionsLoading(true);
 
+        // Si los permisos ya se pidieron junto con el perfil de este mismo usuario, se usan
+        // esos (una sola vez); al simular un rol o impersonar se piden de nuevo.
+        const prefetched = permissionPrefetchRef.current;
+        const canUsePrefetch = Boolean(prefetched) && !simulatedRole && overridesUserId === prefetched?.userId;
+        permissionPrefetchRef.current = null;
+
         void (async () => {
-            const [rows, overrides] = await Promise.all([
-                fetchRolePermissionRows(),
-                overridesUserId ? fetchUserPermissionOverrides(overridesUserId) : Promise.resolve([])
-            ]);
+            const [rows, overrides] = canUsePrefetch && prefetched
+                ? await prefetched.promise
+                : await Promise.all([
+                    fetchRolePermissionRows(),
+                    overridesUserId ? fetchUserPermissionOverrides(overridesUserId) : Promise.resolve([])
+                ]);
             if (cancelled) return;
             setPermissions(applyPermissionOverrides(role, resolveRolePermissions(role, rows).permissions, overrides));
             setPermissionsLoading(false);

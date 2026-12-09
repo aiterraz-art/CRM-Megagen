@@ -325,18 +325,45 @@ const SellerDashboard = () => {
 
             const yesterdayClientIds = Array.from(new Set(yesterdayVisits.map((visit) => visit.client_id).filter(Boolean))) as string[];
 
-            let quotationsForVisitedClients: Array<{ client_id: string | null; created_at: string | null }> = [];
-            if (yesterdayClientIds.length > 0) {
-                const { data: quotationRows, error: quotationRowsError } = await supabase
-                    .from('quotations')
-                    .select('client_id, created_at')
-                    .eq('seller_id', profile.id)
-                    .in('client_id', yesterdayClientIds)
-                    .gte('created_at', yesterdayStart.toISOString());
+            const yesterdayQuotations = (yesterdayQuotationRows || []) as Array<{
+                id: string;
+                folio: number | null;
+                total_amount: number | null;
+                created_at: string | null;
+                clients?: { name?: string | null } | null;
+            }>;
 
-                if (quotationRowsError) throw quotationRowsError;
-                quotationsForVisitedClients = (quotationRows || []) as Array<{ client_id: string | null; created_at: string | null }>;
-            }
+            const quotationIds = yesterdayQuotations.map((quotation) => quotation.id);
+
+            // Cotizaciones de los clientes visitados ayer y pedidos de las cotizaciones de ayer:
+            // no dependen entre si, asi que se piden juntas.
+            const [visitedClientsQuotationsRes, convertedOrdersRes] = await Promise.all([
+                yesterdayClientIds.length > 0
+                    ? supabase
+                        .from('quotations')
+                        .select('client_id, created_at')
+                        .eq('seller_id', profile.id)
+                        .in('client_id', yesterdayClientIds)
+                        .gte('created_at', yesterdayStart.toISOString())
+                    : Promise.resolve({ data: [], error: null }),
+                quotationIds.length > 0
+                    ? supabase
+                        .from('orders')
+                        .select('quotation_id, status')
+                        .in('quotation_id', quotationIds)
+                    : Promise.resolve({ data: [], error: null }),
+            ]);
+
+            if (visitedClientsQuotationsRes.error) throw visitedClientsQuotationsRes.error;
+            if (convertedOrdersRes.error) throw convertedOrdersRes.error;
+
+            const quotationsForVisitedClients = (visitedClientsQuotationsRes.data || []) as Array<{ client_id: string | null; created_at: string | null }>;
+            const convertedQuotationIds = new Set<string>(
+                ((convertedOrdersRes.data || []) as any[])
+                    .filter((order: any) => String(order.status || '').toLowerCase() !== 'cancelled')
+                    .map((order: any) => order.quotation_id)
+                    .filter(Boolean)
+            );
 
             const pendingVisitsRows = yesterdayVisits.filter((visit) => {
                 if (!visit.client_id || !visit.check_in_time) return false;
@@ -357,31 +384,6 @@ const SellerDashboard = () => {
                     comunaOrZone: visit.clients?.comuna || visit.clients?.zone || 'Sin ubicación',
                 }))
             );
-
-            const yesterdayQuotations = (yesterdayQuotationRows || []) as Array<{
-                id: string;
-                folio: number | null;
-                total_amount: number | null;
-                created_at: string | null;
-                clients?: { name?: string | null } | null;
-            }>;
-
-            const quotationIds = yesterdayQuotations.map((quotation) => quotation.id);
-            let convertedQuotationIds = new Set<string>();
-            if (quotationIds.length > 0) {
-                const { data: orderRows, error: orderRowsError } = await supabase
-                    .from('orders')
-                    .select('quotation_id, status')
-                    .in('quotation_id', quotationIds);
-
-                if (orderRowsError) throw orderRowsError;
-                convertedQuotationIds = new Set(
-                    (orderRows || [])
-                        .filter((order: any) => String(order.status || '').toLowerCase() !== 'cancelled')
-                        .map((order: any) => order.quotation_id)
-                        .filter(Boolean)
-                );
-            }
 
             setPendingQuotations(
                 yesterdayQuotations

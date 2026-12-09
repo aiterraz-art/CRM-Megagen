@@ -247,22 +247,16 @@ const Quotations: React.FC = () => {
         const nowIso = new Date().toISOString();
         const basePayload: any = { status: 'sent', sent_at: nowIso };
 
+        // La tabla no tiene columna `stage` (la etapa se deriva del estado). Antes se
+        // intentaba guardarla primero, fallaba siempre y se reintentaba sin ella: dos viajes
+        // por cada cotizacion compartida.
         let updateError: any = null;
         try {
-            const withStagePayload: any = { ...basePayload, stage: 'sent' };
-            const withStageRes = await supabase
+            const { error } = await supabase
                 .from('quotations')
-                .update(withStagePayload)
+                .update(basePayload)
                 .eq('id', quotationId);
-            updateError = withStageRes.error;
-
-            if (updateError && String(updateError.message || '').toLowerCase().includes('column') && String(updateError.message || '').toLowerCase().includes('stage')) {
-                const fallbackRes = await supabase
-                    .from('quotations')
-                    .update(basePayload)
-                    .eq('id', quotationId);
-                updateError = fallbackRes.error;
-            }
+            updateError = error;
         } catch (error: any) {
             updateError = error;
         }

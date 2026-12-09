@@ -55,6 +55,74 @@ const PurchaseOrders = loadable(() => import('./pages/PurchaseOrders'));
 const SupplierPayables = loadable(() => import('./pages/SupplierPayables'));
 const Reactivation = loadable(() => import('./pages/Reactivation'));
 
+/**
+ * Descarga anticipada del codigo de la pagina que se esta abriendo.
+ *
+ * Las paginas se cargan bajo demanda, pero su codigo recien se pedia cuando terminaban
+ * de cargar la sesion, el perfil y los permisos. Al abrir o recargar la app, ese archivo
+ * se pide de inmediato y llega mientras tanto. Si falla, no pasa nada: la carga normal de
+ * la pagina lo vuelve a intentar.
+ */
+const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
+    'cold-visit': () => import('./pages/ColdVisit'),
+    'virtual-visit': () => import('./pages/VirtualVisit'),
+    map: () => import('./pages/MapView'),
+    visit: () => import('./pages/VisitLog'),
+    visits: () => import('./pages/VisitHistory'),
+    schedule: () => import('./pages/Schedule'),
+    clients: () => import('./pages/Clients'),
+    quotations: () => import('./pages/Quotations'),
+    'size-changes': () => import('./pages/SizeChanges'),
+    orders: () => import('./pages/Orders'),
+    conversions: () => import('./pages/ConversionsRanking'),
+    reactivation: () => import('./pages/Reactivation'),
+    routes: () => import('./pages/SellerRoutes'),
+    inventory: () => import('./pages/Inventory'),
+    procurement: () => import('./pages/Procurement'),
+    'web-store': () => import('./pages/WebStore'),
+    'purchase-orders': () => import('./pages/PurchaseOrders'),
+    suppliers: () => import('./pages/PurchaseOrders'),
+    'supplier-payables': () => import('./pages/SupplierPayables'),
+    'kit-loans': () => import('./pages/KitLoans'),
+    team: () => import('./pages/TeamStats'),
+    pipeline: () => import('./pages/Pipeline'),
+    'lead-pipeline': () => import('./pages/LeadPipeline'),
+    'meta-leads': () => import('./pages/MetaLeads'),
+    'lead-messages': () => import('./pages/LeadMessages'),
+    dispatch: () => import('./pages/Dispatch'),
+    delivery: () => import('./pages/DeliveryRoute'),
+    'my-deliveries': () => import('./pages/MyDeliveries'),
+    operations: () => import('./pages/OperationsCenter'),
+    collections: () => import('./pages/Collections'),
+    settings: () => import('./pages/Settings'),
+    login: () => import('./pages/Login'),
+};
+
+const prefetchCurrentRoute = () => {
+    try {
+        let path = window.location.pathname;
+        // En la raiz la app reabre la ultima pagina visitada.
+        if (path === '/') {
+            const saved = window.localStorage.getItem('crm_last_app_route') || '';
+            path = saved.split(/[?#]/)[0] || path;
+        }
+        if (/^\/quotations\/[^/]+\/order-proof/.test(path)) {
+            void import('./pages/QuotationOrderProof').catch(() => undefined);
+            return;
+        }
+        if (/^\/delivery\/[^/]+\/proof/.test(path)) {
+            void import('./pages/DeliveryProofCapture').catch(() => undefined);
+            return;
+        }
+        const importer = ROUTE_PREFETCH[path.split('/')[1] || ''];
+        if (importer) void importer().catch(() => undefined);
+    } catch {
+        // Solo es una optimizacion.
+    }
+};
+
+if (typeof window !== 'undefined') prefetchCurrentRoute();
+
 const ScreenLoader = () => (
     <div className="min-h-screen flex items-center justify-center bg-gray-50">
         <div className="animate-spin rounded-full h-12 w-12 border-t-2 border-b-2 border-dental-600"></div>
