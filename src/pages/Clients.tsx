@@ -1,63 +1,57 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../services/supabase';
 import { useNavigate } from 'react-router-dom';
-import { Search, Plus, MapPin, ChevronRight, Phone, Mail, Trash2, Building2, Pencil, Send, Paperclip, X, FileText, Upload, AlertCircle, Users, UserCircle2, RefreshCw, CheckCircle2, Download, LockKeyhole } from 'lucide-react';
+import { Search, Plus, X, FileText, Upload, AlertCircle, Users, RefreshCw, CheckCircle2, Download } from 'lucide-react';
 import * as XLSX from 'xlsx';
-import { Database } from '../types/supabase';
-import { Link } from 'react-router-dom';
 import { useUser } from '../contexts/UserContext';
 import { ID_FILTER_CHUNK_SIZE, chunkArray } from '../utils/chunk';
 import { APIProvider, Map, AdvancedMarker, Pin, useMapsLibrary, useMap } from '@vis.gl/react-google-maps';
 import ClientDetailModal from '../components/modals/ClientDetailModal';
 import CallOutcomeModal from '../components/modals/CallOutcomeModal';
-import { checkGPSConnection } from '../utils/gps';
-import { sendGmailMessage } from '../utils/gmail';
 import { isProspectStatus } from '../utils/prospect';
 import { is3DentalCompany } from '../utils/companyConfig';
 import {
     computeDuplicateClientGroups,
-    DuplicateReason,
     findDuplicateClientInList,
     findPotentialDuplicateClient,
     mergeClientDuplicates,
-    saveClientWithDeduplication
+    saveClientWithDeduplication,
 } from '../utils/clientDuplicates';
 
 import { notify, confirmAction, showMessage } from '../utils/feedback';
-type Client = Database['public']['Tables']['clients']['Row'];
-type ClientInsert = Database['public']['Tables']['clients']['Insert'] & { created_by?: string | null };
-type ClientUpdate = Database['public']['Tables']['clients']['Update'] & { created_by?: string | null };
-type ClientFollowupSettingsRow = Database['public']['Tables']['client_followup_settings']['Row'];
-type ReadonlyClientSearchResult = Database['public']['Functions']['search_clients_readonly']['Returns'][number];
-
-const CLIENTS_PAGE_SIZE = 25;
-
-type ClientSearchRow = {
-    client: Client;
-    last_activity_days: number;
-    total_count: number;
-    in_risk_count: number;
-    with_coordinates_count: number;
-    mine_count: number;
-};
-
-const DEFAULT_CLIENT_FOLLOWUP_SETTINGS: ClientFollowupSettingsRow = {
-    id: 'default',
-    active_warning_days: 30,
-    active_critical_days: 45,
-    prospect_warning_days: 30,
-    prospect_critical_days: 45,
-    pool_reassignment_days: 30,
-    quotation_loss_days: 3,
-    updated_at: new Date().toISOString(),
-    updated_by: null
-};
-
-// Google Maps Setup
-const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-const SANTIAGO_CENTER = { lat: -33.4489, lng: -70.6693 };
-const ASSIGNABLE_ROLES = ['seller', 'jefe', 'manager', 'admin'];
-
+import ClientCard from '../components/clients/ClientCard';
+import ClientEmailModal from '../components/clients/ClientEmailModal';
+import DuplicateGroupsPanel from '../components/clients/DuplicateGroupsPanel';
+import ReadonlyClientMatches from '../components/clients/ReadonlyClientMatches';
+import {
+    type Client,
+    type ClientInsert,
+    type ClientUpdate,
+    type ClientFollowupSettingsRow,
+    type ReadonlyClientSearchResult,
+    CLIENTS_PAGE_SIZE,
+    type ClientSearchRow,
+    DEFAULT_CLIENT_FOLLOWUP_SETTINGS,
+    GOOGLE_MAPS_API_KEY,
+    SANTIAGO_CENTER,
+    ASSIGNABLE_ROLES,
+    normalizeRut,
+    normalizeSellerToken,
+    formatDuplicateReasonLabel,
+    getErrorMessage,
+    normalizeSheetHeader,
+    buildNormalizedSheetRow,
+    getSheetValue,
+    hasSheetColumn,
+    isBlankSpreadsheetValue,
+    looksLikeRutValue,
+    isMissingRutRpcError,
+    isRutUniqueViolation,
+    fallbackRutLookup,
+    fetchAllClientRows,
+    buildClientIndex,
+    buildClientFormState,
+} from '../components/clients/clientHelpers';
 // Helper to auto-pan map when location changes
 const MapHandler = ({ place }: { place: { lat: number; lng: number } | null }) => {
     const map = useMap();
@@ -70,258 +64,6 @@ const MapHandler = ({ place }: { place: { lat: number; lng: number } | null }) =
     }, [map, place]);
     return null;
 };
-
-const normalizeRut = (rut: string): string => {
-    // 1. Remove non-alphanumeric
-    let clean = rut.replace(/[^0-9kK]/g, '');
-    if (clean.length < 2) return clean;
-
-    // 2. Identify body and dv
-    const body = clean.slice(0, -1);
-    const dv = clean.slice(-1).toUpperCase();
-
-    // 3. Format with hyphen
-    return `${body}-${dv}`;
-};
-
-const normalizeSellerToken = (value: string): string => value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const formatDuplicateReasonLabel = (reason: DuplicateReason): string => {
-    switch (reason) {
-        case 'name':
-            return 'nombre';
-        case 'phone_name':
-            return 'nombre y teléfono';
-        case 'name_address':
-            return 'nombre y dirección';
-        case 'name_contact':
-            return 'nombre y contacto';
-        case 'name_location':
-            return 'nombre y ubicación';
-        case 'name_geo':
-            return 'nombre y GPS';
-        default:
-            return reason;
-    }
-};
-
-const getErrorMessage = (error: unknown): string => {
-    if (!error) return 'desconocido';
-    if (typeof error === 'string') return error;
-    if (error instanceof Error) return error.message || 'desconocido';
-
-    const candidate = error as {
-        message?: string;
-        details?: string;
-        hint?: string;
-        code?: string;
-        error_description?: string;
-    };
-
-    const directMessage = candidate.message
-        || candidate.details
-        || candidate.hint
-        || candidate.error_description
-        || candidate.code;
-
-    if (directMessage) return directMessage;
-
-    try {
-        const serialized = JSON.stringify(error, Object.getOwnPropertyNames(error as object));
-        if (serialized && serialized !== '{}') return serialized;
-    } catch {
-        // noop
-    }
-
-    return 'desconocido';
-};
-
-const normalizeSheetHeader = (value: string): string => value
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-
-const buildNormalizedSheetRow = (row: Record<string, unknown>) => {
-    const normalizedRow: Record<string, unknown> = {};
-    Object.entries(row).forEach(([key, value]) => {
-        normalizedRow[normalizeSheetHeader(key)] = value;
-    });
-    return normalizedRow;
-};
-
-const getSheetValue = (row: Record<string, unknown>, headers: string[]) => {
-    for (const header of headers) {
-        const normalizedHeader = normalizeSheetHeader(header);
-        if (Object.prototype.hasOwnProperty.call(row, normalizedHeader)) {
-            return row[normalizedHeader];
-        }
-    }
-
-    return undefined;
-};
-
-const hasSheetColumn = (row: Record<string, unknown>, headers: string[]) => {
-    return headers.some((header) => Object.prototype.hasOwnProperty.call(row, normalizeSheetHeader(header)));
-};
-
-const isBlankSpreadsheetValue = (value: unknown): boolean => value == null || `${value}`.trim() === '';
-
-const looksLikeRutValue = (value: string): boolean => {
-    const clean = (value || '').replace(/[^0-9kK]/g, '').toUpperCase();
-    if (clean.length < 2) return false;
-    const body = clean.slice(0, -1);
-    const dv = clean.slice(-1);
-    return /^[0-9]+$/.test(body) && /^[0-9K]$/.test(dv);
-};
-
-const isMissingRutRpcError = (error: any) => {
-    const msg = `${error?.message || ''}`.toLowerCase();
-    const code = `${error?.code || ''}`.toUpperCase();
-    return code === 'PGRST202' || msg.includes('check_rut_exists') || msg.includes('schema cache');
-};
-
-const isRutUniqueViolation = (error: any) => {
-    const msg = `${error?.message || ''}`.toLowerCase();
-    const code = `${error?.code || ''}`.toUpperCase();
-    return code === '23505' || msg.includes('clients_rut_key') || msg.includes('duplicate key value');
-};
-
-const fallbackRutLookup = async (normalizedRut: string, profileId?: string | null) => {
-    if (!normalizedRut) return { exists: false, owner_name: null as string | null };
-
-    // Fallback scope when RPC is missing: avoids blocking creation with hard error.
-    let query = supabase
-        .from('clients')
-        .select('id, name, created_by')
-        .eq('rut', normalizedRut)
-        .limit(1);
-
-    if (profileId) {
-        query = query.or(`created_by.eq.${profileId},created_by.is.null`);
-    }
-
-    const { data, error } = await query.maybeSingle();
-    if (error) throw error;
-
-    return {
-        exists: Boolean(data?.id),
-        owner_name: data?.name || null
-    };
-};
-
-/**
- * Lee la tabla de clientes completa, por tramos.
- *
- * Hoy los servidores no fijan `max-rows` en PostgREST, asi que una sola consulta traeria
- * todo. Se pide por tramos para que las importaciones sigan viendo la cartera completa si
- * algun dia se configura ese limite (Supabase lo trae en 1000 por defecto en otros entornos).
- */
-const fetchAllClientRows = async <T,>(columns: string): Promise<T[]> => {
-    const PAGE_SIZE = 1000;
-    const rows: T[] = [];
-    for (let from = 0; ; from += PAGE_SIZE) {
-        const { data, error } = await supabase
-            .from('clients')
-            .select(columns)
-            .order('created_at', { ascending: true })
-            .order('id', { ascending: true })
-            .range(from, from + PAGE_SIZE - 1);
-        if (error) throw error;
-        if (!data || data.length === 0) break;
-        rows.push(...(data as unknown as T[]));
-    }
-    return rows;
-};
-
-const rutLookupKey = (rut: string | null | undefined) => normalizeRut(rut || '').toUpperCase();
-
-/**
- * Indice en memoria de la cartera para las importaciones: busca por id y por RUT en
- * tiempo constante, en lugar de recorrer la cartera completa en cada fila del Excel.
- */
-const buildClientIndex = <T extends { id: string; rut: string | null }>(initial: T[]) => {
-    const byId = new globalThis.Map<string, T>();
-    const byRut = new globalThis.Map<string, T>();
-    const put = (client: T) => {
-        const previous = byId.get(client.id);
-        if (previous?.rut) {
-            const previousKey = rutLookupKey(previous.rut);
-            if (byRut.get(previousKey)?.id === client.id) byRut.delete(previousKey);
-        }
-        byId.set(client.id, client);
-        const key = rutLookupKey(client.rut);
-        // Ante RUT repetidos se conserva el cliente mas antiguo, igual que hacia find().
-        if (key && !byRut.has(key)) byRut.set(key, client);
-    };
-    initial.forEach(put);
-    return {
-        put,
-        getById: (id: string) => byId.get(id) || null,
-        getByRut: (rut: string | null | undefined) => {
-            const key = rutLookupKey(rut);
-            return key ? byRut.get(key) || null : null;
-        },
-        values: () => Array.from(byId.values())
-    };
-};
-
-const getDistanceFromLatLonInKm =(lat1: number, lon1: number, lat2: number, lon2: number) => {
-    const R = 6371; // Radius of the earth in km
-    const dLat = deg2rad(lat2 - lat1);
-    const dLon = deg2rad(lon2 - lon1);
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(deg2rad(lat1)) * Math.cos(deg2rad(lat2)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    const d = R * c; // Distance in km
-    return d;
-};
-
-const deg2rad = (deg: number) => {
-    return deg * (Math.PI / 180);
-};
-
-const hasClientCoordinates = (client: { lat: number | null; lng: number | null }) => {
-    const lat = Number(client.lat);
-    const lng = Number(client.lng);
-    return client.lat != null && client.lng != null
-        && Number.isFinite(lat) && Number.isFinite(lng)
-        && !(lat === 0 && lng === 0);
-};
-
-const buildClientFormState = (assignedSellerId = '') => ({
-    name: '',
-    rut: '',
-    phone: '',
-    email: '',
-    address: '',
-    // True only when the address came from a Google Maps suggestion (or is an
-    // existing client's saved address left untouched), so every address is normalized.
-    addressVerified: false,
-    lat: SANTIAGO_CENTER.lat,
-    lng: SANTIAGO_CENTER.lng,
-    notes: '',
-    giro: '',
-    comuna: '',
-    office: '',
-    doctorSpecialty: '',
-    scannerType: '',
-    printerType: '',
-    implantSystems: '',
-    laboratoryPartner: '',
-    assignedSellerId,
-    creditDays: 0,
-    requiresDiscountApproval: true
-});
 
 const ClientsContent = () => {
     const { profile, hasPermission } = useUser();
@@ -361,20 +103,8 @@ const ClientsContent = () => {
     const [editScope, setEditScope] = useState<'full' | 'credit'>('full');
     const [submitting, setSubmitting] = useState(false);
 
-    // Email Modal State
-    const [isEmailModalOpen, setIsEmailModalOpen] = useState(false);
-    const [sendingEmail, setSendingEmail] = useState(false);
-    const [emailData, setEmailData] = useState({
-        to: '',
-        cc: '',
-        subject: '',
-        message: '',
-        clientName: '',
-        clientId: ''
-    });
-    const [attachment, setAttachment] = useState<File | null>(null);
-
-    const fileInputRef = useRef<HTMLInputElement>(null);
+    // Cliente al que se le esta redactando un correo.
+    const [emailClient, setEmailClient] = useState<Client | null>(null);
     const csvInputRef = useRef<HTMLInputElement>(null);
     const updateInputRef = useRef<HTMLInputElement>(null);
     const creditDaysInputRef = useRef<HTMLInputElement>(null);
@@ -788,54 +518,7 @@ const ClientsContent = () => {
         setIsModalOpen(true);
     };
 
-    const handleOpenEmailModal = (client: Client) => {
-        setEmailData({
-            to: client.email || '',
-            cc: '',
-            subject: `Cotización Dental - ${client.name}`,
-            message: `Estimados ${client.name},\n\nAdjunto lo solicitado.\n\nSaludos cordiales,\n${(profile as any)?.full_name || 'Dr. Alfredo Terraza'}`,
-            clientName: client.name,
-            clientId: client.id
-        });
-        setAttachment(null);
-        setIsEmailModalOpen(true);
-    };
-
-    const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-        if (e.target.files && e.target.files[0]) {
-            const file = e.target.files[0];
-            if (file.size > 20 * 1024 * 1024) { // 20MB limit
-                notify.warning('⚠️ El archivo es muy pesado. Máximo 20MB.');
-                return;
-            }
-            setAttachment(file);
-        }
-    };
-
-    const handleSendGmail = async (e: React.FormEvent) => {
-        e.preventDefault();
-        setSendingEmail(true);
-        try {
-            await sendGmailMessage({
-                to: emailData.to,
-                cc: emailData.cc,
-                subject: emailData.subject,
-                message: emailData.message,
-                attachment,
-                clientId: emailData.clientId,
-                profileId: profile?.id
-            });
-
-            notify.success('¡Correo enviado exitosamente!');
-            setIsEmailModalOpen(false);
-
-        } catch (error: any) {
-            console.error('Error sending email:', error);
-            notify.error(`Error: ${error.message} `);
-        } finally {
-            setSendingEmail(false);
-        }
-    };
+    const handleOpenEmailModal = (client: Client) => setEmailClient(client);
 
     const handleSaveClient = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -2225,52 +1908,12 @@ const ClientsContent = () => {
             </div>
 
             {canViewAll && duplicateGroups.length > 0 && (
-                <div className="bg-amber-50 border border-amber-200 rounded-3xl p-5 space-y-4">
-                    <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                        <div>
-                            <h3 className="text-lg font-black text-amber-900">Duplicados detectados</h3>
-                            <p className="text-sm text-amber-800">
-                                Se detectaron {duplicateGroups.length} grupo(s) por coincidencia de nombre. La fusión conserva una ficha principal y mueve el historial.
-                            </p>
-                        </div>
-                    </div>
-                    <div className="space-y-3">
-                        {duplicateGroups.slice(0, 8).map((group) => (
-                            <div key={group.id} className="bg-white border border-amber-100 rounded-2xl p-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                                <div className="space-y-2 min-w-0 break-words">
-                                    <p className="text-sm font-black text-gray-900">
-                                        Principal: {group.primary.name}
-                                        <span className="ml-2 text-xs font-bold text-gray-500">
-                                            {group.primary.email || group.primary.phone || group.primary.address || 'sin datos extra'}
-                                        </span>
-                                    </p>
-                                    <div className="space-y-1">
-                                        {group.duplicates.map((duplicate) => (
-                                            <p key={duplicate.id} className="text-xs text-gray-600">
-                                                Duplicado: {duplicate.name} · {duplicate.email || duplicate.phone || duplicate.address || 'sin referencia'}
-                                                {' · '}
-                                                Coincide por: {(group.reasonsByClientId[duplicate.id] || []).map(formatDuplicateReasonLabel).join(', ')}
-                                            </p>
-                                        ))}
-                                    </div>
-                                </div>
-                                {canMergeDuplicateGroups ? (
-                                    <button
-                                        onClick={() => handleMergeDuplicateGroup(group.id)}
-                                        disabled={mergingDuplicateGroupId === group.id}
-                                        className="bg-amber-500 text-white px-4 py-3 rounded-2xl font-bold hover:bg-amber-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                                    >
-                                        {mergingDuplicateGroupId === group.id ? 'Fusionando...' : 'Fusionar Grupo'}
-                                    </button>
-                                ) : (
-                                    <div className="rounded-2xl bg-amber-100 px-4 py-3 text-sm font-bold text-amber-900">
-                                        Solo admin, jefe, facturador o tesorero pueden fusionar
-                                    </div>
-                                )}
-                            </div>
-                        ))}
-                    </div>
-                </div>
+                <DuplicateGroupsPanel
+                    duplicateGroups={duplicateGroups}
+                    canMerge={canMergeDuplicateGroups}
+                    mergingGroupId={mergingDuplicateGroupId}
+                    onMerge={(groupId) => void handleMergeDuplicateGroup(groupId)}
+                />
             )}
 
             <div className="flex flex-col gap-4">
@@ -2390,54 +2033,11 @@ const ClientsContent = () => {
             </div>
 
             {!canViewAll && search.trim().length >= 2 && (readonlySearchLoading || readonlySearchError || readonlySearchClients.length > 0) && (
-                <section className="rounded-3xl border border-amber-200 bg-amber-50/70 p-5">
-                    <div className="flex items-start gap-3">
-                        <div className="mt-0.5 rounded-xl bg-amber-100 p-2 text-amber-700">
-                            <LockKeyhole size={18} />
-                        </div>
-                        <div>
-                            <h3 className="font-black text-amber-950">Coincidencias en otras carteras</h3>
-                            <p className="mt-1 text-sm text-amber-800">
-                                Estos clientes pertenecen a otro vendedor. Puedes consultar sus datos y responsable, pero no seleccionarlos ni modificarlos.
-                            </p>
-                        </div>
-                    </div>
-
-                    {readonlySearchLoading ? (
-                        <p className="mt-4 text-sm font-medium text-amber-800">Buscando coincidencias...</p>
-                    ) : readonlySearchError ? (
-                        <p className="mt-4 text-sm font-medium text-red-700">{readonlySearchError}</p>
-                    ) : (
-                        <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
-                            {readonlySearchClients.map((client) => (
-                                <article
-                                    key={client.id}
-                                    aria-disabled="true"
-                                    className="cursor-not-allowed rounded-2xl border border-amber-200 bg-white/80 p-4 opacity-80 grayscale-[0.15]"
-                                >
-                                    <div className="flex items-start justify-between gap-3">
-                                        <div className="min-w-0">
-                                            <h4 className="truncate font-black text-gray-800">{client.name}</h4>
-                                            <p className="mt-1 text-xs font-bold uppercase tracking-wider text-gray-500">
-                                                {normalizeRut(client.rut || '') || 'Sin RUT'}
-                                            </p>
-                                        </div>
-                                        <LockKeyhole size={16} className="shrink-0 text-amber-600" aria-label="Solo lectura" />
-                                    </div>
-                                    <div className="mt-3 space-y-1.5 text-xs text-gray-600">
-                                        {(client.address || client.comuna) && <p>{[client.address, client.office, client.comuna].filter(Boolean).join(', ')}</p>}
-                                        {client.phone && <p>{client.phone}</p>}
-                                        {client.email && <p className="truncate">{client.email}</p>}
-                                    </div>
-                                    <p className="mt-3 flex items-center gap-1.5 text-xs font-bold text-amber-800">
-                                        <UserCircle2 size={14} />
-                                        Vendedor: {client.seller_name || 'Sin vendedor asignado'}
-                                    </p>
-                                </article>
-                            ))}
-                        </div>
-                    )}
-                </section>
+                <ReadonlyClientMatches
+                    loading={readonlySearchLoading}
+                    error={readonlySearchError}
+                    clients={readonlySearchClients}
+                />
             )}
 
             {loading ? (
@@ -2465,181 +2065,28 @@ const ClientsContent = () => {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                     {displayedClients.map((client) => {
                         const isOwner = client.created_by === profile?.id;
-                        const canEditClient = canEditAnyClient || isOwner;
-                        const followupSeverity = getClientFollowupSeverity(client);
-                        const showNeglectBadge = followupSeverity !== 'normal';
-                        const collapsedDuplicates = duplicateCountByPrimaryId[client.id] || 0;
+                        const canDeleteClient = hasPermission('MANAGE_CLIENTS') || isOwner;
 
                         return (
-                            <div key={client.id} className="bg-white rounded-3xl sm:rounded-[2.5rem] p-5 sm:p-8 border border-gray-100 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300 group flex flex-col justify-between sm:min-h-[340px]">
-                                <div className="space-y-4 sm:space-y-6 cursor-pointer" onClick={() => setSelectedClient(client)}>
-                                    <div className="flex justify-between items-start">
-                                        <div className="relative">
-                                            <div className="w-16 h-16 bg-gradient-to-br from-indigo-50 to-blue-50 rounded-2xl flex items-center justify-center text-indigo-600 shadow-inner">
-                                                <Building2 size={28} />
-                                            </div>
-                                            {showNeglectBadge && (
-                                                <div className={`absolute -top-2 -right-2 px-2 py-1 rounded-lg text-[8px] font-black text-white shadow-lg animate-pulse ${followupSeverity === 'critical' ? 'bg-red-600' : 'bg-amber-500'}`}>
-                                                    {followupSeverity === 'critical' ? 'CRÍTICO' : 'RIESGO'}
-                                                </div>
-                                            )}
-                                        </div>
-                                        <div className="flex gap-2" onClick={(e) => e.stopPropagation()}>
-                                            {canEditClient && (
-                                                <button
-                                                    onClick={() => handleOpenModal(client)}
-                                                    className="p-3 text-gray-300 hover:text-indigo-500 hover:bg-indigo-50 rounded-xl transition-all md:opacity-0 md:group-hover:opacity-100"
-                                                    title="Editar Cliente"
-                                                >
-                                                    <Pencil size={18} />
-                                                </button>
-                                            )}
-                                            {(hasPermission('MANAGE_CLIENTS') || isOwner) && (
-                                                <>
-                                                    <button
-                                                        onClick={() => handleDelete(client.id, client.name)}
-                                                        className="p-3 text-gray-300 hover:text-red-500 hover:bg-red-50 rounded-xl transition-all md:opacity-0 md:group-hover:opacity-100"
-                                                        title="Eliminar Cliente"
-                                                    >
-                                                        <Trash2 size={18} />
-                                                    </button>
-                                                </>
-                                            )}
-                                            {!hasPermission('MANAGE_CLIENTS') && !isOwner && canManageClientCredit && (
-                                                <button
-                                                    onClick={() => handleOpenModal(client, 'credit')}
-                                                    className="p-3 text-gray-300 hover:text-sky-600 hover:bg-sky-50 rounded-xl transition-all md:opacity-0 md:group-hover:opacity-100"
-                                                    title="Editar días de crédito"
-                                                >
-                                                    <CheckCircle2 size={18} />
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    <div>
-                                        <h3 className="text-xl font-black text-gray-900 leading-tight mb-2 line-clamp-2 break-words">{client.name}</h3>
-                                        <div className="flex items-center gap-2">
-                                            <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">{normalizeRut(client.rut || '') || 'SIN RUT'}</p>
-                                        </div>
-                                        {canViewAll && (
-                                            <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-gray-500 bg-gray-50 px-2 py-1 rounded-lg">
-                                                <UserCircle2 size={12} />
-                                                {ownersById[client.created_by || ''] || client.pending_seller_email || 'Sin asignar'}
-                                            </div>
-                                        )}
-                                        {collapsedDuplicates > 0 && (
-                                            <div className="mt-2 inline-flex items-center gap-1.5 text-[11px] text-amber-700 bg-amber-50 px-2 py-1 rounded-lg border border-amber-100">
-                                                <Users size={12} />
-                                                {collapsedDuplicates + 1} fichas detectadas, mostrando solo 1
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div className="space-y-3">
-                                        {(client.address || client.comuna) && (
-                                            <div className="flex items-start text-xs text-gray-500 font-medium bg-gray-50 p-3 rounded-xl">
-                                                <MapPin size={14} className="mr-2 mt-0.5 text-indigo-500 shrink-0" />
-                                                <span className="line-clamp-2">{[client.address, client.office ? `Of: ${client.office}` : null, client.comuna].filter(Boolean).join(', ')}</span>
-                                            </div>
-                                        )}
-                                        <div className="grid grid-cols-2 gap-2" onClick={(e) => e.stopPropagation()}>
-                                            {client.phone && (
-                                                <button
-                                                    onClick={() => {
-                                                        // Antes se registraba cada toque como llamada "contestada", aunque
-                                                        // nadie respondiera, y eso sacaba al cliente de "en riesgo". Ahora se
-                                                        // pide el resultado real, igual que desde la ficha del cliente.
-                                                        window.location.href = `tel:${client.phone}`;
-                                                        window.setTimeout(() => setCallOutcomeClient({ id: client.id, name: client.name }), 1500);
-                                                    }}
-                                                    className="flex items-center min-w-0 text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-3 sm:py-2 rounded-lg hover:bg-emerald-50 hover:text-emerald-600 transition-colors cursor-pointer w-full text-left"
-                                                >
-                                                    <Phone size={12} className="mr-2 text-emerald-500 shrink-0" />
-                                                    <span className="truncate">{client.phone}</span>
-                                                </button>
-                                            )}
-                                            {client.email && (
-                                                <button
-                                                    onClick={() => handleOpenEmailModal(client)}
-                                                    className="flex items-center min-w-0 text-[10px] text-gray-500 font-bold bg-gray-50 px-3 py-3 sm:py-2 rounded-lg tooltip hover:bg-blue-50 hover:text-blue-600 transition-colors cursor-pointer w-full text-left"
-                                                    title={`Enviar correo a ${client.email} `}
-                                                >
-                                                    <Mail size={12} className="mr-2 text-blue-500 shrink-0" />
-                                                    <span className="truncate">{client.email}</span>
-                                                </button>
-                                            )}
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className="pt-4 sm:pt-6 mt-4 border-t border-gray-50 flex gap-2 sm:gap-3" onClick={(e) => e.stopPropagation()}>
-                                    <button
-                                        onClick={() => {
-                                            const destination = hasClientCoordinates(client)
-                                                ? `${client.lat},${client.lng}`
-                                                : [client.address, client.comuna, 'Chile'].filter(Boolean).join(', ');
-                                            window.open(`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`, '_blank');
-                                        }}
-                                        className="p-4 bg-gray-50 text-gray-400 rounded-2xl hover:text-indigo-600 hover:bg-indigo-50 transition-colors"
-                                        title="Ver en Mapa"
-                                    >
-                                        <MapPin size={20} />
-                                    </button >
-                                    <button
-                                        onClick={(e) => {
-                                            e.preventDefault();
-                                            checkGPSConnection({ showAlert: true, timeoutMs: 10000, retries: 1, minAccuracyMeters: 500 })
-                                                .then(async (position) => {
-                                                    // Sin coordenadas validas no hay contra que medir: comparar con (0,0)
-                                                    // daba miles de km y bloqueaba la visita con una alerta engañosa.
-                                                    if (!hasClientCoordinates(client)) {
-                                                        navigate(`/visit/${client.id}`);
-                                                        return;
-                                                    }
-                                                    const userLat = position.coords.latitude;
-                                                    const userLng = position.coords.longitude;
-                                                    const dist = getDistanceFromLatLonInKm(userLat, userLng, Number(client.lat), Number(client.lng));
-
-                                                    // User Request: Warn if > 2km, but allow if confirmed.
-                                                    if (dist > 2.0) {
-                                                        const proceed = await confirmAction(`⚠️ Estás fuera del rango permitido.\n\nDistancia: ${dist.toFixed(2)} km\nLímite: 2.0 km\n\n¿Deseas registrar la visita de todos modos?`);
-                                                        if (proceed) {
-                                                            navigate(`/visit/${client.id}`);
-                                                        }
-                                                    } else {
-                                                        // Within 2km: Allowed seamlessly
-                                                        navigate(`/visit/${client.id}`);
-                                                    }
-                                                })
-                                                .catch((error) => {
-                                                    console.error(error);
-                                                });
-                                        }}
-                                        className="flex-1 bg-gray-900 text-white py-4 rounded-2xl text-xs font-bold flex items-center justify-center shadow-lg active:scale-95 transition-all group-hover:bg-indigo-600"
-                                    >
-                                        Registrar Visita
-                                        <ChevronRight size={16} className="ml-2 opacity-50" />
-                                    </button>
-                                    <button
-                                        onClick={() => navigate('/quotations', { state: { client: client } })}
-                                        className="p-4 bg-indigo-50 text-indigo-600 rounded-2xl hover:bg-indigo-100 transition-colors"
-                                        title="Crear Cotización"
-                                    >
-                                        <FileText size={20} />
-                                    </button>
-                                    {portfolioTab === 'pool' && canReassignPoolLead && (
-                                        <button
-                                            onClick={() => handleReassignLead(client.id, client.name)}
-                                            className="p-4 bg-amber-50 text-amber-700 rounded-2xl hover:bg-amber-100 transition-colors"
-                                            title="Reasignar lead"
-                                        >
-                                            <Users size={20} />
-                                        </button>
-                                    )}
-                                </div >
-                            </div>
-                        )
+                            <ClientCard
+                                key={client.id}
+                                client={client}
+                                followupSeverity={getClientFollowupSeverity(client)}
+                                ownerLabel={canViewAll ? (ownersById[client.created_by || ''] || client.pending_seller_email || 'Sin asignar') : undefined}
+                                collapsedDuplicates={duplicateCountByPrimaryId[client.id] || 0}
+                                canEdit={canEditAnyClient || isOwner}
+                                canDelete={canDeleteClient}
+                                canEditCreditOnly={canManageClientCredit}
+                                canReassign={portfolioTab === 'pool' && canReassignPoolLead}
+                                onOpen={setSelectedClient}
+                                onEdit={(target) => handleOpenModal(target)}
+                                onEditCredit={(target) => handleOpenModal(target, 'credit')}
+                                onDelete={(target) => handleDelete(target.id, target.name)}
+                                onCalled={(target) => setCallOutcomeClient({ id: target.id, name: target.name })}
+                                onEmail={handleOpenEmailModal}
+                                onReassign={(target) => handleReassignLead(target.id, target.name)}
+                            />
+                        );
                     })}
                 </div >
             )
@@ -2705,117 +2152,14 @@ const ClientsContent = () => {
                 />
             )}
 
-            {/* Email Modal */}
-            {
-                isEmailModalOpen && (
-                    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60 backdrop-blur-sm">
-                        <div className="bg-white w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl overflow-hidden animate-in zoom-in duration-300 max-h-[92dvh] overflow-y-auto overscroll-contain">
-                            <div className="p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 md:p-10">
-                                <div className="flex justify-between items-center gap-3 mb-6 sm:mb-8">
-                                    <div className="min-w-0">
-                                        <h3 className="text-xl sm:text-2xl font-black text-gray-900">Redactar Correo</h3>
-                                        <p className="text-gray-400 font-bold text-sm">Enviando como {(profile as any)?.full_name}</p>
-                                    </div>
-                                    <button onClick={() => setIsEmailModalOpen(false)} className="p-2 bg-gray-50 rounded-full hover:bg-gray-100 transition-colors">
-                                        <X size={20} className="text-gray-400" />
-                                    </button>
-                                </div>
-
-                                <form onSubmit={handleSendGmail} className="space-y-5">
-                                    <div className="space-y-1">
-                                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Para</label>
-                                        <input
-                                            type="email"
-                                            disabled
-                                            className="w-full p-4 bg-gray-100 text-gray-500 rounded-2xl font-medium outline-none cursor-not-allowed truncate"
-                                            value={emailData.to}
-                                        />
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">CC / BCC (Opcional)</label>
-                                        <input
-                                            type="text"
-                                            placeholder="correo@ejemplo.com, jefe@dental.cl"
-                                            className="w-full p-4 bg-gray-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 rounded-2xl transition-all font-medium text-gray-700 outline-none"
-                                            value={emailData.cc}
-                                            onChange={e => setEmailData({ ...emailData, cc: e.target.value })}
-                                        />
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Asunto</label>
-                                        <input
-                                            required
-                                            type="text"
-                                            className="w-full p-4 bg-gray-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 rounded-2xl transition-all font-bold text-gray-900 outline-none"
-                                            value={emailData.subject}
-                                            onChange={e => setEmailData({ ...emailData, subject: e.target.value })}
-                                        />
-                                    </div>
-
-                                    <div className="space-y-1">
-                                        <label className="text-[10px] font-black text-gray-400 uppercase tracking-widest ml-1">Mensaje</label>
-                                        <textarea
-                                            required
-                                            rows={8}
-                                            className="w-full p-4 bg-gray-50 focus:bg-white focus:ring-4 focus:ring-indigo-500/10 rounded-2xl transition-all font-medium text-gray-700 outline-none resize-none"
-                                            value={emailData.message}
-                                            onChange={e => setEmailData({ ...emailData, message: e.target.value })}
-                                        />
-                                    </div>
-
-                                    <div className="flex flex-col sm:flex-row sm:items-center justify-between pt-4 gap-3 sm:gap-4">
-                                        <input
-                                            type="file"
-                                            ref={fileInputRef}
-                                            className="hidden"
-                                            accept=".pdf,.doc,.docx,.jpg,.png"
-                                            onChange={handleFileChange}
-                                        />
-                                        <button
-                                            type="button"
-                                            className={`flex items-center justify-center sm:justify-start space-x-2 transition-colors px-4 py-3 sm:py-2 rounded-xl border ${attachment ? 'bg-indigo-50 border-indigo-200 text-indigo-700' : 'border-gray-200 text-gray-500 hover:bg-gray-50'}`}
-                                            onClick={() => fileInputRef.current?.click()}
-                                        >
-                                            <Paperclip size={18} />
-                                            <span className="text-xs font-bold truncate max-w-[150px]">
-                                                {attachment ? attachment.name : 'Adjuntar Archivo'}
-                                            </span>
-                                            {attachment && (
-                                                <X
-                                                    size={14}
-                                                    className="ml-2 cursor-pointer hover:text-red-500"
-                                                    onClick={(e) => {
-                                                        e.stopPropagation();
-                                                        setAttachment(null);
-                                                        if (fileInputRef.current) fileInputRef.current.value = '';
-                                                    }}
-                                                />
-                                            )}
-                                        </button>
-
-                                        <button
-                                            type="submit"
-                                            disabled={sendingEmail}
-                                            className="bg-indigo-600 text-white px-8 py-4 rounded-2xl font-black shadow-xl shadow-indigo-200 hover:bg-indigo-700 active:scale-95 transition-all disabled:opacity-50 flex items-center justify-center w-full sm:w-auto sm:min-w-[160px]"
-                                        >
-                                            {sendingEmail ? (
-                                                <span className="animate-pulse">Enviando...</span>
-                                            ) : (
-                                                <>
-                                                    <Send size={18} className="mr-2" />
-                                                    Enviar Correo
-                                                </>
-                                            )}
-                                        </button>
-                                    </div>
-                                </form>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
+            {emailClient && (
+                <ClientEmailModal
+                    client={emailClient}
+                    senderName={(profile as any)?.full_name}
+                    profileId={profile?.id}
+                    onClose={() => setEmailClient(null)}
+                />
+            )}
 
             {/* Create/Edit Client Modal */}
             {

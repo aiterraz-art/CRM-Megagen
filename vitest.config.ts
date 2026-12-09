@@ -2,7 +2,7 @@ import { defineConfig } from 'vitest/config'
 
 export default defineConfig({
   test: {
-    include: ['src/**/*.test.ts'],
+    include: ['src/**/*.test.ts', 'src/**/*.test.tsx'],
     environment: 'node',
     // Algunas utilidades importan el cliente de Supabase, que exige URL y llave al crearse.
     // Los tests no hacen llamadas de red: estos valores solo permiten importar los modulos.
