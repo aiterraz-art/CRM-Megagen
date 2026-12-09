@@ -1,7 +1,6 @@
 import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { ShoppingBag, Plus, Search, FileText, ChevronRight, Clock, CheckCircle2, AlertCircle, Eye, Printer, X as XIcon, User, MapPin, Navigation, Trash2, Edit2, MessageSquare, Phone, Mail, Upload, Share2, History } from 'lucide-react';
-import { APIProvider, Map, AdvancedMarker, Pin } from '@vis.gl/react-google-maps';
+import { ShoppingBag, Plus, Search, ChevronRight, CheckCircle2, X as XIcon, User, MapPin, Upload } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import { ID_FILTER_CHUNK_SIZE, chunkArray } from '../utils/chunk';
@@ -36,234 +35,53 @@ import {
     fetchCollectionsDebtSnapshotByRut,
     type CollectionsDebtSnapshot,
 } from '../utils/collectionsLinking';
-import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
+import InteractionTypeModal from '../components/quotations/InteractionTypeModal';
+import QuotationLocationModal from '../components/quotations/QuotationLocationModal';
+import ExternalSellerModal from '../components/quotations/ExternalSellerModal';
+import LocationPickerModal from '../components/quotations/LocationPickerModal';
+import OverdueDebtWarning from '../components/quotations/OverdueDebtWarning';
+import QuotationFormSummary from '../components/quotations/QuotationFormSummary';
+import ProductSuggestionList from '../components/quotations/ProductSuggestionList';
+import QuotationCard from '../components/quotations/QuotationCard';
 import QuotationOrderConversionHistoryModal from '../components/modals/QuotationOrderConversionHistoryModal';
-import { Database } from '../types/supabase';
 
 import { notify, confirmAction } from '../utils/feedback';
+import {
+    type QuotationSellerDirectoryRow,
+    type SellerOption,
+    type QuotationOrderConversionLog,
+    type QuoteFilter,
+    FILTER_OPTIONS,
+    toWholeMoney,
+    formatMoney,
+    PAYMENT_PROOFS_BUCKET,
+    PAYMENT_PROOF_MAX_BYTES,
+    normalizeProductKey,
+    DISPATCH_SERVICE_NAME_KEY,
+    DISPATCH_SERVICE_SKU_KEY,
+    ORDER_CONVERSION_TIMEOUT_MS,
+    QUOTATIONS_PAGE_SIZE,
+    QUOTATION_STATUS_BY_FILTER,
+    PAYMENT_PROOF_MODAL_DRAFT_KEY,
+    buildQuotationDraftKey,
+    type QuotationBuilderDraft,
+    PAYMENT_PROOF_RESTORE_MESSAGE,
+    allowedPaymentProofExtensions,
+    canCloseQuotationSale,
+    isQuotationConverted,
+    getSellerDisplayName,
+    buildProfileSellerOption,
+    buildDirectorySellerOption,
+    normalizeSuggestionValue,
+    getFilteredSuggestionResults,
+    type PaymentProofModalDraft,
+    CLIENT_SELECTOR_LIMIT,
+    withTimeout,
+    notifyApprovalPush,
+    normalizePhoneForWhatsapp,
+} from '../components/quotations/quotationHelpers';
+
 const QuotationTemplate = lazy(() => import('../components/QuotationTemplate'));
-
-type QuotationSellerDirectoryRow = Database['public']['Tables']['quotation_sellers']['Row'];
-type SellerSource = 'profile' | 'directory';
-
-type SellerOption = {
-    key: string;
-    source: SellerSource;
-    id: string;
-    full_name: string | null;
-    email: string | null;
-    role: string | null;
-    status: string | null;
-    linked_profile_id?: string | null;
-    active?: boolean | null;
-};
-
-type QuotationOrderConversionLog = Database['public']['Tables']['quotation_order_conversion_logs']['Row'];
-
-type QuoteFilter = 'All' | 'Draft' | 'Sent' | 'Approved';
-const FILTER_OPTIONS: Array<{ label: string; value: QuoteFilter }> = [
-    { label: 'Todos', value: 'All' },
-    { label: 'Borrador', value: 'Draft' },
-    { label: 'Enviadas', value: 'Sent' },
-    { label: 'Aprobadas', value: 'Approved' }
-];
-const toWholeMoney = (value: unknown) => {
-    const parsed = Number(value);
-    if (!Number.isFinite(parsed)) return 0;
-    return Math.max(0, Math.round(parsed));
-};
-
-const formatMoney = (value: number) => `$${toWholeMoney(value).toLocaleString('es-CL')}`;
-const DISPATCH_SERVICE_NAME = 'SERVICIO DE DESPACHO';
-const DISPATCH_SERVICE_SKU = 'SERV-DESPACHO';
-const PAYMENT_PROOFS_BUCKET = 'payment-proofs';
-const PAYMENT_PROOF_MAX_BYTES = 20 * 1024 * 1024;
-const normalizeProductKey = (value: string) =>
-    value
-        .toUpperCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^A-Z0-9]/g, '');
-const DISPATCH_SERVICE_NAME_KEY = normalizeProductKey(DISPATCH_SERVICE_NAME);
-const DISPATCH_SERVICE_SKU_KEY = normalizeProductKey(DISPATCH_SERVICE_SKU);
-const ORDER_CONVERSION_TIMEOUT_MS = 60_000;
-const QUOTATIONS_PAGE_SIZE = 25;
-
-// El filtro de la pantalla usa etiquetas propias; la base guarda los estados en minuscula.
-const QUOTATION_STATUS_BY_FILTER: Record<string, string> = {
-    All: 'All',
-    Draft: 'draft',
-    Sent: 'sent',
-    Approved: 'approved'
-};
-
-const PAYMENT_PROOF_MODAL_DRAFT_KEY = 'quotation_payment_proof_modal';
-
-// El borrador de la cotizacion en construccion se guarda por usuario: en un dispositivo
-// compartido, el trabajo a medio hacer de una persona no debe abrirse en la sesion de otra.
-const buildQuotationDraftKey = (userId: string) => `quotations:builder:${userId}`;
-
-type QuotationBuilderDraft = {
-    client: any;
-    sourceVisitId: string | null;
-    items: any;
-    comments: string;
-    paymentTerms: any;
-    selectedSellerId: string | null;
-};
-const PAYMENT_PROOF_RESTORE_MESSAGE = 'La app se recargó mientras seleccionabas el comprobante. Debes volver a elegir el archivo antes de generar el pedido.';
-
-const allowedPaymentProofExtensions = new Set(['pdf', 'jpg', 'jpeg', 'png', 'webp', 'heic', 'heif']);
-const canCloseQuotationSale = (
-    canConvertAnyQuotation: boolean,
-    actorId: string | null | undefined,
-    quotationSellerId: string | null | undefined
-) => quotationSellerId === actorId || canConvertAnyQuotation;
-const isQuotationConverted = (quotation: any) =>
-    Boolean(quotation?.has_order || quotation?.linked_order_id || quotation?.status === 'approved');
-
-const getSellerDisplayName = (sellerProfile: SellerOption | null | undefined) => {
-    const fullName = String(sellerProfile?.full_name || '').trim();
-    if (fullName) return fullName;
-
-    const email = String(sellerProfile?.email || '').trim();
-    if (email) {
-        const [emailName] = email.split('@');
-        return String(emailName || email).trim().toUpperCase() || 'Vendedor';
-    }
-
-    return 'Vendedor';
-};
-
-const buildProfileSellerOption = (profileRow: {
-    id: string;
-    full_name: string | null;
-    email: string | null;
-    role: string | null;
-    status: string | null;
-}): SellerOption => ({
-    key: `profile:${profileRow.id}`,
-    source: 'profile',
-    id: profileRow.id,
-    full_name: profileRow.full_name || null,
-    email: profileRow.email || null,
-    role: profileRow.role || null,
-    status: profileRow.status || null,
-    linked_profile_id: profileRow.id,
-    active: profileRow.status === 'active',
-});
-
-const buildDirectorySellerOption = (sellerRow: QuotationSellerDirectoryRow): SellerOption => ({
-    key: `directory:${sellerRow.id}`,
-    source: 'directory',
-    id: sellerRow.id,
-    full_name: sellerRow.name || null,
-    email: sellerRow.email || null,
-    role: 'external',
-    status: sellerRow.active ? 'active' : 'inactive',
-    linked_profile_id: sellerRow.linked_profile_id || null,
-    active: sellerRow.active,
-});
-
-const normalizeSuggestionValue = (value: unknown) => String(value || '').trim().toLowerCase();
-
-const getSuggestionMatchPriority = (
-    product: { sku?: string | null; name?: string | null },
-    searchValue: string,
-    field: 'code' | 'detail'
-) => {
-    const query = normalizeSuggestionValue(searchValue);
-    const primaryValue = normalizeSuggestionValue(field === 'code' ? product?.sku : product?.name);
-
-    if (!query || !primaryValue) return 99;
-    if (primaryValue === query) return 0;
-    if (primaryValue.startsWith(query)) return 1;
-    if (primaryValue.includes(query)) return 2;
-    return 99;
-};
-
-const getSuggestionMatchLabel = (
-    product: { sku?: string | null; name?: string | null },
-    searchValue: string,
-    field: 'code' | 'detail'
-) => {
-    const priority = getSuggestionMatchPriority(product, searchValue, field);
-    if (priority === 0) return 'Exacto';
-    if (priority === 1) return 'Prefijo';
-    return 'Parcial';
-};
-
-const sortSuggestionResults = (
-    products: any[],
-    searchValue: string,
-    field: 'code' | 'detail'
-) => {
-    return [...products].sort((left, right) => {
-        const leftPriority = getSuggestionMatchPriority(left, searchValue, field);
-        const rightPriority = getSuggestionMatchPriority(right, searchValue, field);
-        if (leftPriority !== rightPriority) return leftPriority - rightPriority;
-
-        const leftPrimary = normalizeSuggestionValue(field === 'code' ? left?.sku : left?.name);
-        const rightPrimary = normalizeSuggestionValue(field === 'code' ? right?.sku : right?.name);
-        if (leftPrimary.length !== rightPrimary.length) return leftPrimary.length - rightPrimary.length;
-
-        return leftPrimary.localeCompare(rightPrimary, 'es');
-    });
-};
-
-const getFilteredSuggestionResults = (
-    products: any[],
-    searchValue: string,
-    field: 'code' | 'detail'
-) => {
-    const sorted = sortSuggestionResults(products, searchValue, field);
-    const exactMatches = sorted.filter((product) => getSuggestionMatchPriority(product, searchValue, field) === 0);
-
-    if (exactMatches.length > 0) {
-        return exactMatches;
-    }
-
-    return sorted;
-};
-
-type PaymentProofModalDraft = {
-    quotationId: string;
-    actorId: string;
-    updatedAt: string;
-};
-
-// Cuantos clientes muestra el selector por busqueda.
-const CLIENT_SELECTOR_LIMIT = 50;
-
-const withTimeout = async <T,>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> => {
-    let timeoutId: ReturnType<typeof setTimeout> | null = null;
-
-    const timeoutPromise = new Promise<never>((_, reject) => {
-        timeoutId = setTimeout(() => reject(new Error(message)), timeoutMs);
-    });
-
-    try {
-        return await Promise.race([promise, timeoutPromise]);
-    } finally {
-        if (timeoutId) clearTimeout(timeoutId);
-    }
-};
-
-const notifyApprovalPush = async (approvalId: string) => {
-    try {
-        const { error } = await supabase.functions.invoke('send-approval-push', {
-            body: {
-                approval_id: approvalId,
-                icon: import.meta.env.VITE_COMPANY_LOGO || '/logo_megagen.png'
-            }
-        });
-        if (error) {
-            console.warn('No se pudo disparar push de aprobación:', error.message);
-        }
-    } catch (error: any) {
-        console.warn('Error inesperado enviando push de aprobación:', error?.message || error);
-    }
-};
 
 const Quotations: React.FC = () => {
     const location = useLocation();
@@ -485,15 +303,6 @@ const Quotations: React.FC = () => {
         markQuotationAsConvertedLocally(quotationId, linkedOrder);
     }, [markQuotationAsConvertedLocally]);
 
-    const normalizePhoneForWhatsapp = useCallback((raw: string | null | undefined): string | null => {
-        const digits = String(raw || '').replace(/\D/g, '');
-        if (!digits) return null;
-        if (digits.startsWith('569') && digits.length >= 11) return digits;
-        if (digits.startsWith('56') && digits.length >= 10) return digits;
-        if (digits.startsWith('9') && digits.length === 9) return `56${digits}`;
-        return null;
-    }, []);
-
     const openQuoteViaWhatsApp = useCallback(async (quote: any) => {
         const normalizedPhone = normalizePhoneForWhatsapp(quote?.client_phone || quote?.client?.phone);
         if (!normalizedPhone) {
@@ -505,7 +314,7 @@ const Quotations: React.FC = () => {
         const url = `https://wa.me/${normalizedPhone}?text=${encodeURIComponent(message)}`;
         window.open(url, '_blank', 'noopener,noreferrer');
         await markQuotationAsSent(quote.id);
-    }, [markQuotationAsSent, normalizePhoneForWhatsapp]);
+    }, [markQuotationAsSent]);
 
     const openQuoteViaEmail = useCallback(async (quote: any, pdfAttachment?: File | null) => {
         const recipient = String(quote?.client_email || quote?.client?.email || '').trim();
@@ -1290,6 +1099,23 @@ const Quotations: React.FC = () => {
         setCreateError(null);
         setSelectedSellerId(q.seller_catalog_id ? `directory:${q.seller_catalog_id}` : (q.seller_id ? `profile:${q.seller_id}` : null));
         setIsItemModalOpen(true);
+    };
+
+    const applyProductSuggestion = (index: number, product: any) => {
+        const newItems = [...formItems];
+        newItems[index] = {
+            ...newItems[index],
+            productId: product.id || null,
+            code: product.sku || '',
+            detail: product.name,
+            price: toWholeMoney(product.price || 0),
+            discountPct: 0,
+            netPrice: toWholeMoney(product.price || 0)
+        };
+        setFormItems(newItems);
+        setSuggestions([]);
+        setSuggestionContext(null);
+        setActiveSuggestion(null);
     };
 
     const applyItemPricing = (index: number, updater: (item: any) => any) => {
@@ -2376,33 +2202,6 @@ const Quotations: React.FC = () => {
     };
 
 
-    const getStatusIcon = (status: string) => {
-        switch (status) {
-            case 'approved': return <CheckCircle2 className="text-green-500" size={16} />;
-            case 'sent': return <Clock className="text-blue-500" size={16} />;
-            case 'draft': return <FileText className="text-gray-400" size={16} />;
-            default: return <AlertCircle className="text-red-500" size={16} />;
-        }
-    };
-
-    const getStatusStyles = (status: string) => {
-        switch (status) {
-            case 'approved': return 'bg-green-50 text-green-700 border-green-100';
-            case 'sent': return 'bg-blue-50 text-blue-700 border-blue-100';
-            case 'draft': return 'bg-gray-50 text-gray-700 border-gray-100';
-            default: return 'bg-red-50 text-red-700 border-red-100';
-        }
-    };
-
-    const getStatusLabel = (status: string) => {
-        switch (status) {
-            case 'approved': return 'Aprobada';
-            case 'sent': return 'Enviada';
-            case 'draft': return 'Borrador';
-            default: return 'Rechazada';
-        }
-    };
-
     // La base ya aplica el filtro de estado, la busqueda y el orden, incluido el que
     // pone primero las aprobaciones pendientes del propio vendedor.
     const filteredQuotations = quotations;
@@ -2534,233 +2333,26 @@ const Quotations: React.FC = () => {
                         <p className="text-sm text-gray-500 mt-2">Ajusta búsqueda o estado para ver resultados.</p>
                     </div>
                 ) : (
-                    filteredQuotations.map((q) => {
-                        const hasWhatsappTarget = Boolean(normalizePhoneForWhatsapp(q.client_phone || q.client?.phone));
-                        const hasEmailTarget = Boolean(String(q.client_email || q.client?.email || '').trim());
-                        const canConvertOrder = canCloseQuotationSale(canConvertAnyQuotation, profile?.id, q.seller_id);
-                        const isConvertedQuotation = isQuotationConverted(q);
-
-                        return (
-                        <div key={q.id} className="premium-card p-4 flex flex-col justify-between group">
-                            <div className="space-y-3">
-                                <div className="flex justify-between items-start gap-2">
-                                    <div className="shrink-0 w-10 h-10 bg-indigo-50 rounded-xl flex items-center justify-center border border-indigo-100 text-indigo-600 font-black text-sm uppercase shadow-sm">
-                                        {(q.client_name || 'CL').substring(0, 2)}
-                                    </div>
-                                    <div className="flex flex-col items-end gap-1 min-w-0">
-                                        <div className="flex flex-wrap justify-end gap-1">
-                                            {/* Stage Badge */}
-                                            {q.stage && (
-                                                <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-black uppercase tracking-wide border ${q.stage === 'won' ? 'bg-emerald-100 text-emerald-700 border-emerald-200' :
-                                                    q.stage === 'lost' ? 'bg-red-100 text-red-700 border-red-200' :
-                                                        q.stage === 'sent' ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                                                        q.stage === 'negotiation' ? 'bg-amber-100 text-amber-700 border-amber-200' :
-                                                            q.stage === 'contacted' ? 'bg-blue-100 text-blue-700 border-blue-200' :
-                                                                'bg-gray-100 text-gray-600 border-gray-200'
-                                                    }`}>
-                                                    {q.stage === 'won' ? 'Ganada' :
-                                                        q.stage === 'lost' ? 'Perdida' :
-                                                            q.stage === 'sent' ? 'Enviada' :
-                                                            q.stage === 'negotiation' ? 'Negociación' :
-                                                        q.stage === 'contacted' ? 'Contactado' : 'Nueva'}
-                                                </span>
-                                            )}
-                                            <span className={`px-2 py-0.5 rounded-md text-[8px] font-black uppercase tracking-widest border shadow-sm ${getStatusStyles(q.status)}`}>
-                                                {getStatusLabel(q.status)}
-                                            </span>
-                                        </div>
-                                        {q.interaction_type && (
-                                            <span className={`px-1.5 py-0.5 rounded-md text-[7px] font-bold uppercase tracking-wide border ${q.interaction_type === 'Presencial' ? 'bg-purple-50 text-purple-700 border-purple-100' :
-                                                q.interaction_type === 'WhatsApp' ? 'bg-green-50 text-green-700 border-green-100' :
-                                                    'bg-blue-50 text-blue-700 border-blue-100'
-                                                }`}>
-                                                {q.interaction_type}
-                                            </span>
-                                        )}
-                                        <p className="text-[9px] font-bold text-gray-400 italic break-all text-right">Folio {q.folio || 'N/A'}</p>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <h3 className="text-base font-black text-gray-900 group-hover:text-indigo-600 transition-colors truncate uppercase tracking-tight" title={q.client_name}>
-                                        {q.client_name}
-                                    </h3>
-                                    <div className="flex items-center text-[9px] text-gray-400 font-bold uppercase tracking-wider mt-0.5">
-                                        <Clock size={11} className="mr-1 text-indigo-400" />
-                                        <span>{new Date(q.created_at).toLocaleDateString()}</span>
-                                        <span className="mx-1.5 text-gray-200">|</span>
-                                        <span>{new Date(q.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                                    </div>
-                                </div>
-
-                                <div className="grid grid-cols-2 gap-2 py-2 border-t border-gray-50">
-                                    <div className="min-w-0">
-                                        <p className="text-[9px] text-gray-400 font-black uppercase tracking-widest mb-1">Vendedor</p>
-                                        <p className="text-[11px] font-bold text-gray-700 truncate">{q.seller_name}</p>
-                                    </div>
-                                    <div className="text-right">
-                                        <p className="text-[9px] text-gray-400 font-black uppercase tracking-widest mb-1">Total Cotizado</p>
-                                        <p className="text-xs font-black text-indigo-600">{formatMoney(q.total_amount)}</p>
-                                    </div>
-                                </div>
-
-                                <div className="px-3 py-2 bg-gray-50/60 rounded-xl border border-gray-100">
-                                    <p className="text-[9px] font-bold text-gray-500 uppercase truncate">
-                                        {q.client_contact || 'Sin contacto'} | {q.client_phone || 'Sin teléfono'}
-                                    </p>
-                                </div>
-
-                                {q.sent_at && (
-                                    <div className="px-3 py-2 bg-blue-50 rounded-xl border border-blue-100">
-                                        <p className="text-[9px] font-black text-blue-700 uppercase tracking-wider">
-                                            Enviada a cliente
-                                        </p>
-                                        <p className="text-[10px] font-bold text-blue-600">
-                                            {new Date(q.sent_at).toLocaleDateString('es-CL')} {new Date(q.sent_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                                        </p>
-                                    </div>
-                                )}
-                            </div>
-
-                            <div className="pt-3 mt-auto space-y-2">
-                                <button
-                                    onClick={() => setSelectedForTemplate(q)}
-                                    className="w-full bg-gray-900 text-white py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-lg active:scale-95 transition-all flex items-center justify-center hover:bg-indigo-700 hover:shadow-indigo-100"
-                                >
-                                    <Eye size={12} className="mr-1.5" />
-                                    Ver Documento
-                                </button>
-                                <div className="flex flex-wrap gap-2">
-                                    <button
-                                        onClick={() => openQuoteViaWhatsApp(q)}
-                                        disabled={!hasWhatsappTarget || isConvertedQuotation}
-                                        className={`flex-1 min-w-[78px] px-2 py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${!hasWhatsappTarget || isConvertedQuotation
-                                                ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
-                                                : 'bg-emerald-50 text-emerald-700 border-emerald-100 hover:bg-emerald-600 hover:text-white'
-                                            }`}
-                                        title={
-                                            isConvertedQuotation
-                                                ? `Esta cotización ya fue convertida a pedido${q.linked_order_folio ? ` #${q.linked_order_folio}` : ''}.`
-                                                : hasWhatsappTarget
-                                                    ? 'Enviar por WhatsApp'
-                                                    : 'Cliente sin celular válido'
-                                        }
-                                    >
-                                        <MessageSquare size={12} className="mr-1" />
-                                        WSP
-                                    </button>
-
-                                    <button
-                                        onClick={() => openQuoteViaEmail(q)}
-                                        disabled={!hasEmailTarget || isConvertedQuotation}
-                                        className={`flex-1 min-w-[86px] px-2 py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${!hasEmailTarget || isConvertedQuotation
-                                                ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
-                                                : 'bg-blue-50 text-blue-700 border-blue-100 hover:bg-blue-600 hover:text-white'
-                                            }`}
-                                        title={
-                                            isConvertedQuotation
-                                                ? `Esta cotización ya fue convertida a pedido${q.linked_order_folio ? ` #${q.linked_order_folio}` : ''}.`
-                                                : hasEmailTarget
-                                                    ? 'Compartir PDF con correo como respaldo'
-                                                    : 'Cliente sin correo'
-                                        }
-                                    >
-                                        <Share2 size={12} className="mr-1" />
-                                        Compartir
-                                    </button>
-
-                                    {(q.status !== 'approved' || isConvertedQuotation) && (
-                                        <button
-                                            onClick={() => handleConvertToOrder(q)}
-                                            disabled={submitting || !canConvertOrder || isConvertedQuotation}
-                                            className={`flex-1 min-w-[110px] px-2 py-3 md:py-2 rounded-lg text-[10px] md:text-[9px] font-black uppercase tracking-widest shadow-sm border active:scale-95 transition-all flex items-center justify-center ${submitting || !canConvertOrder || isConvertedQuotation
-                                                ? 'bg-gray-100 text-gray-400 border-gray-200 cursor-not-allowed'
-                                                : 'bg-green-50 text-green-600 border-green-100 hover:bg-green-600 hover:text-white'
-                                                }`}
-                                            title={
-                                                isConvertedQuotation
-                                                    ? `Esta cotización ya fue convertida a pedido${q.linked_order_folio ? ` #${q.linked_order_folio}` : ''}.`
-                                                    : canConvertOrder
-                                                        ? 'Convertir en Pedido'
-                                                        : 'Solo el vendedor dueño, un admin o facturación pueden convertir y enviar el correo'
-                                            }
-                                        >
-                                            <ShoppingBag size={12} className="mr-1" />
-                                            {isConvertedQuotation ? 'Pedido generado' : q.status === 'sent' ? 'Cerrar Venta' : 'Vender'}
-                                        </button>
-                                    )}
-                                </div>
-
-                                <div className="flex flex-wrap items-center gap-2">
-                                    {q.discount_approval?.status && (
-                                        !isDiscountApprovalCurrent(q.discount_approval, q) && q.discount_approval.status !== 'rejected' ? (
-                                            <span
-                                                title="La cotización cambió después de la solicitud: hay que pedir la autorización de nuevo."
-                                                className="px-1.5 py-1 rounded-lg text-[8px] font-black uppercase border bg-gray-50 text-gray-600 border-gray-200"
-                                            >
-                                                Desc. por renovar
-                                            </span>
-                                        ) : (
-                                            <span className={`px-1.5 py-1 rounded-lg text-[8px] font-black uppercase border ${q.discount_approval.status === 'pending' ? 'bg-amber-50 text-amber-700 border-amber-100' : q.discount_approval.status === 'approved' ? 'bg-emerald-50 text-emerald-700 border-emerald-100' : 'bg-red-50 text-red-700 border-red-100'}`}>
-                                                Desc. {q.discount_approval.status === 'pending' ? 'Pendiente' : q.discount_approval.status === 'approved' ? 'Aprobado' : 'Rechazado'}
-                                            </span>
-                                        )
-                                    )}
-                                    <div className="flex items-center gap-1 ml-auto">
-                                        {q.location && (
-                                            <button
-                                                onClick={() => setSelectedLocation(q)}
-                                                className="p-2.5 md:p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-indigo-600 hover:bg-indigo-50 transition-all"
-                                                title="Ver Ubicación"
-                                            >
-                                                <MapPin size={14} />
-                                            </button>
-                                        )}
-                                        <>
-                                            {canViewOrderConversionTrace && (
-                                                <button
-                                                    onClick={() => void openConversionHistory(q)}
-                                                    className="p-2.5 md:p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-slate-700 hover:bg-slate-50 transition-all"
-                                                    title="Ver trazabilidad de conversión"
-                                                >
-                                                    <History size={14} />
-                                                </button>
-                                            )}
-                                            {canEditQuotationRecord(q) && (
-                                                <>
-                                                <button
-                                                    onClick={() => void handleEditQuotation(q)}
-                                                    disabled={isConvertedQuotation}
-                                                    className={`p-2.5 md:p-2 bg-white rounded-lg border border-gray-100 transition-all ${isConvertedQuotation
-                                                        ? 'text-gray-300 cursor-not-allowed'
-                                                        : 'text-gray-400 hover:text-amber-600 hover:bg-amber-50'
-                                                        }`}
-                                                    title={isConvertedQuotation
-                                                        ? `La cotización ya fue convertida a pedido${q.linked_order_folio ? ` #${q.linked_order_folio}` : ''} y ya no se puede editar.`
-                                                        : 'Editar'}
-                                                >
-                                                    <Edit2 size={14} />
-                                                </button>
-                                                <button
-                                                    onClick={() => handleDeleteQuotation(q.id)}
-                                                    disabled={isDeleting === q.id}
-                                                    className={`p-2.5 md:p-2 bg-white text-gray-400 rounded-lg border border-gray-100 hover:text-red-600 hover:bg-red-50 transition-all ${isDeleting === q.id ? 'opacity-50 cursor-not-allowed' : ''}`}
-                                                    title="Eliminar"
-                                                >
-                                                    {isDeleting === q.id ? (
-                                                        <div className="w-4 h-4 border-2 border-red-600 border-t-transparent animate-spin rounded-full"></div>
-                                                    ) : (
-                                                        <Trash2 size={14} />
-                                                    )}
-                                                </button>
-                                                </>
-                                            )}
-                                        </>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    )})
+                    filteredQuotations.map((q) => (
+                        <QuotationCard
+                            key={q.id}
+                            q={q}
+                            actorId={profile?.id}
+                            canConvertAnyQuotation={canConvertAnyQuotation}
+                            canViewConversionTrace={canViewOrderConversionTrace}
+                            canEdit={canEditQuotationRecord(q)}
+                            submitting={submitting}
+                            isDeleting={isDeleting === q.id}
+                            onView={setSelectedForTemplate}
+                            onShareWhatsApp={openQuoteViaWhatsApp}
+                            onShareEmail={openQuoteViaEmail}
+                            onConvertToOrder={handleConvertToOrder}
+                            onShowLocation={setSelectedLocation}
+                            onShowConversionHistory={(quotation) => void openConversionHistory(quotation)}
+                            onEdit={(quotation) => void handleEditQuotation(quotation)}
+                            onDelete={handleDeleteQuotation}
+                        />
+                    ))
                 )}
             </div>
 
@@ -2814,40 +2406,9 @@ const Quotations: React.FC = () => {
                 )
             }
 
-            {
-                selectedLocation && (
-                    <div className="fixed inset-0 z-[2000] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                        <div className="bg-white w-full max-w-4xl h-[75dvh] sm:h-[600px] rounded-3xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-300 relative flex flex-col">
-                            <div className="absolute top-4 left-4 z-10 bg-white/90 backdrop-blur px-4 py-2 rounded-xl shadow-lg border border-gray-100">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Ubicación de Creación</p>
-                                <p className="font-bold text-indigo-600">Folio: {selectedLocation.folio}</p>
-                            </div>
-                            <button
-                                onClick={() => setSelectedLocation(null)}
-                                className="absolute top-4 right-4 z-10 bg-white text-gray-400 p-2 rounded-full hover:bg-gray-100 shadow-lg transition-all"
-                            >
-                                <XIcon size={24} />
-                            </button>
-
-                            <div className="flex-1 w-full h-full">
-                                <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}>
-                                    <Map
-                                        defaultCenter={{ lat: Number(selectedLocation.location.lat), lng: Number(selectedLocation.location.lng) }}
-                                        defaultZoom={15}
-                                        mapId="QUOTATION_MAP"
-                                        className="w-full h-full"
-                                        disableDefaultUI={false}
-                                    >
-                                        <AdvancedMarker position={{ lat: Number(selectedLocation.location.lat), lng: Number(selectedLocation.location.lng) }}>
-                                            <Pin background={'#4f46e5'} borderColor={'#312e81'} glyphColor={'white'} scale={1.2} />
-                                        </AdvancedMarker>
-                                    </Map>
-                                </APIProvider>
-                            </div>
-                        </div>
-                    </div>
-                )
-            }
+            {selectedLocation && (
+                <QuotationLocationModal quotation={selectedLocation} onClose={() => setSelectedLocation(null)} />
+            )}
 
             {/* Template Modal */}
             {
@@ -3112,21 +2673,7 @@ const Quotations: React.FC = () => {
                                     </div>
                                 )}
                                 {!collectionsDebtWarningLoading && collectionsDebtWarning && collectionsDebtWarning.overdue_documents > 0 && (
-                                    <div className="mb-4 p-4 rounded-2xl border border-amber-200 bg-amber-50 text-amber-900">
-                                        <div className="flex items-start gap-3">
-                                            <AlertCircle size={18} className="mt-0.5 text-amber-600 shrink-0" />
-                                            <div>
-                                                <p className="text-sm font-black uppercase tracking-widest">Cliente con deuda vencida</p>
-                                                <p className="mt-1 text-sm font-medium">
-                                                    Tiene {collectionsDebtWarning.overdue_documents} factura(s) vencida(s) por {formatMoney(collectionsDebtWarning.overdue_total)}.
-                                                </p>
-                                                <p className="mt-1 text-xs font-medium text-amber-800">
-                                                    Documento más antiguo: {collectionsDebtWarning.oldest_overdue_document_number || 'N/D'} ·
-                                                    Vencimiento: {collectionsDebtWarning.oldest_overdue_due_date ? new Date(collectionsDebtWarning.oldest_overdue_due_date).toLocaleDateString('es-CL') : 'N/D'}
-                                                </p>
-                                            </div>
-                                        </div>
-                                    </div>
+                                    <OverdueDebtWarning debt={collectionsDebtWarning} />
                                 )}
                                 {canAssignQuotationSeller && (
                                     <div className="mb-6 rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
@@ -3214,47 +2761,13 @@ const Quotations: React.FC = () => {
                                                     }, 200)}
                                                 />
                                                 {codeSuggestionVisible && (
-                                                    <div
-                                                        className="absolute z-50 w-full sm:w-64 max-h-72 overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-xl shadow-2xl mt-1"
-                                                        onMouseDown={(e) => e.preventDefault()}
-                                                    >
-                                                        {suggestionsLoading && suggestions.length === 0 && (
-                                                            <div className="px-4 py-3 text-[11px] font-bold text-gray-500">
-                                                                Buscando stock en tiempo real...
-                                                            </div>
-                                                        )}
-                                                        {suggestions.map((p, i) => (
-                                                            <button
-                                                                key={i}
-                                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 flex flex-col border-b border-gray-50 last:border-0"
-                                                                onClick={() => {
-                                                                    const newItems = [...formItems];
-                                                                    newItems[index] = {
-                                                                        ...newItems[index],
-                                                                        productId: p.id || null,
-                                                                        code: p.sku || '',
-                                                                        detail: p.name,
-                                                                        price: toWholeMoney(p.price || 0),
-                                                                        discountPct: 0,
-                                                                        netPrice: toWholeMoney(p.price || 0)
-                                                                    };
-                                                                    setFormItems(newItems);
-                                                                    setSuggestions([]);
-                                                                    setSuggestionContext(null);
-                                                                    setActiveSuggestion(null);
-                                                                }}
-                                                            >
-                                                                <span className="text-xs font-bold text-gray-900">{p.sku}</span>
-                                                                <div className="mt-1 flex items-center justify-between gap-2">
-                                                                    <span className="text-[10px] text-gray-500 truncate">{p.name}</span>
-                                                                    <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-700">
-                                                                        {getSuggestionMatchLabel(p, item.code, 'code')}
-                                                                    </span>
-                                                                </div>
-                                                                <span className="mt-1 text-[9px] font-black text-indigo-500">Stock: {p.stock_qty}</span>
-                                                            </button>
-                                                        ))}
-                                                    </div>
+                                                    <ProductSuggestionList
+                                                        field="code"
+                                                        query={item.code}
+                                                        suggestions={suggestions}
+                                                        loading={suggestionsLoading}
+                                                        onPick={(product) => applyProductSuggestion(index, product)}
+                                                    />
                                                 )}
                                             </div>
                                             <div className="col-span-2 md:col-span-9 relative">
@@ -3278,52 +2791,13 @@ const Quotations: React.FC = () => {
                                                     }, 200)}
                                                 />
                                                 {detailSuggestionVisible && (
-                                                    <div
-                                                        className="absolute z-50 w-full max-h-72 overflow-y-auto overscroll-contain bg-white border border-gray-100 rounded-xl shadow-2xl mt-1"
-                                                        onMouseDown={(e) => e.preventDefault()}
-                                                    >
-                                                        {suggestionsLoading && suggestions.length === 0 && (
-                                                            <div className="px-4 py-3 text-[11px] font-bold text-gray-500">
-                                                                Buscando stock en tiempo real...
-                                                            </div>
-                                                        )}
-                                                        {suggestions.map((p, i) => (
-                                                            <button
-                                                                key={i}
-                                                                className="w-full text-left px-4 py-3 hover:bg-gray-50 border-b border-gray-50 last:border-0"
-                                                                onClick={() => {
-                                                                    const newItems = [...formItems];
-                                                                    newItems[index] = {
-                                                                        ...newItems[index],
-                                                                        productId: p.id || null,
-                                                                        code: p.sku || '',
-                                                                        detail: p.name,
-                                                                        price: toWholeMoney(p.price || 0),
-                                                                        discountPct: 0,
-                                                                        netPrice: toWholeMoney(p.price || 0)
-                                                                    };
-                                                                    setFormItems(newItems);
-                                                                    setSuggestions([]);
-                                                                    setSuggestionContext(null);
-                                                                    setActiveSuggestion(null);
-                                                                }}
-                                                            >
-                                                                <div className="flex justify-between items-center gap-2">
-                                                                    <span className="min-w-0 text-xs font-bold text-gray-900 break-words">{p.name}</span>
-                                                                    <div className="flex shrink-0 items-center gap-2">
-                                                                        <span className="text-[10px] bg-gray-100 px-2 py-0.5 rounded font-mono">{p.sku}</span>
-                                                                        <span className="shrink-0 rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-black uppercase tracking-wide text-amber-700">
-                                                                            {getSuggestionMatchLabel(p, item.detail, 'detail')}
-                                                                        </span>
-                                                                    </div>
-                                                                </div>
-                                                                <div className="flex justify-between mt-1">
-                                                                    <span className="text-[10px] text-gray-400">Precio: {formatMoney(p.price || 0)}</span>
-                                                                    <span className="text-[10px] font-black text-indigo-500">Stock: {p.stock_qty}</span>
-                                                                </div>
-                                                            </button>
-                                                        ))}
-                                                    </div>
+                                                    <ProductSuggestionList
+                                                        field="detail"
+                                                        query={item.detail}
+                                                        suggestions={suggestions}
+                                                        loading={suggestionsLoading}
+                                                        onPick={(product) => applyProductSuggestion(index, product)}
+                                                    />
                                                 )}
                                             </div>
                                             <div className="col-span-1 md:col-span-3">
@@ -3460,45 +2934,14 @@ const Quotations: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div className="mt-6 grid grid-cols-1 md:grid-cols-2 gap-4">
-                                    <div className="rounded-2xl border border-gray-100 bg-white p-4">
-                                        <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Resumen comercial</p>
-                                        <div className="mt-3 space-y-2 text-sm">
-                                            <div className="flex justify-between font-medium text-gray-600">
-                                                <span>Unidades</span>
-                                                <span>{formItemCount}</span>
-                                            </div>
-                                            <div className="flex justify-between font-medium text-gray-600">
-                                                <span>Subtotal</span>
-                                                <span>{formatMoney(formSubtotal)}</span>
-                                            </div>
-                                            <div className="flex justify-between font-medium text-gray-600">
-                                                <span>IVA (19%)</span>
-                                                <span>{formatMoney(formTax)}</span>
-                                            </div>
-                                            <div className="pt-2 border-t border-gray-100 flex justify-between font-black text-indigo-700">
-                                                <span>Total final</span>
-                                                <span>{formatMoney(formGrandTotal)}</span>
-                                            </div>
-                                        </div>
-                                    </div>
-                                    <div className="rounded-2xl border border-gray-100 bg-gray-50 p-4">
-                                        <p className="text-[10px] uppercase tracking-widest font-black text-gray-400">Estado de descuento</p>
-                                        <p className={`mt-2 text-sm font-bold ${formMaxDiscountPct > SELLER_MAX_DISCOUNT_PCT ? 'text-red-600' : 'text-emerald-600'}`}>
-                                            Máximo aplicado: {formMaxDiscountPct.toFixed(2)}%
-                                        </p>
-                                        {isDiscountLimited && formMaxDiscountPct > SELLER_MAX_DISCOUNT_PCT && (
-                                            <p className="mt-2 text-xs font-medium text-red-600">
-                                                Supera el {SELLER_MAX_DISCOUNT_PCT}%. La autorización se solicitará cuando intentes pasar la cotización a pedido.
-                                            </p>
-                                        )}
-                                        {isDiscountLimited && formMaxDiscountPct <= SELLER_MAX_DISCOUNT_PCT && (
-                                            <p className="mt-2 text-xs font-medium text-gray-500">
-                                                Dentro del límite permitido para vendedor.
-                                            </p>
-                                        )}
-                                    </div>
-                                </div>
+                                <QuotationFormSummary
+                                    itemCount={formItemCount}
+                                    subtotal={formSubtotal}
+                                    tax={formTax}
+                                    total={formGrandTotal}
+                                    maxDiscountPct={formMaxDiscountPct}
+                                    sellerLimited={isDiscountLimited}
+                                />
                             </div>
 
 
@@ -3510,158 +2953,30 @@ const Quotations: React.FC = () => {
                             )}
 
                             {isSellerDirectoryModalOpen && (
-                                <div className="fixed inset-0 z-[2200] flex items-end sm:items-center justify-center bg-black/50 sm:p-4 backdrop-blur-sm">
-                                    <div className="w-full sm:max-w-2xl rounded-t-[2rem] sm:rounded-[2rem] bg-white shadow-2xl border border-gray-100 overflow-hidden flex flex-col max-h-[92dvh]">
-                                        <div className="flex items-start justify-between gap-4 border-b border-gray-100 px-5 sm:px-6 py-5 shrink-0">
-                                            <div className="min-w-0">
-                                                <p className="text-[10px] font-black uppercase tracking-[0.24em] text-indigo-500">Catálogo comercial</p>
-                                                <h3 className="mt-1 text-xl sm:text-2xl font-black text-gray-900">Agregar vendedor externo</h3>
-                                                <p className="mt-2 text-sm font-medium text-gray-500">
-                                                    Úsalo para vendedores que deben aparecer en la cotización, pero no necesitan acceso al CRM.
-                                                </p>
-                                            </div>
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsSellerDirectoryModalOpen(false)}
-                                                className="rounded-full p-2 text-gray-400 transition hover:bg-gray-100 hover:text-gray-600"
-                                                disabled={creatingSeller}
-                                            >
-                                                <XIcon size={18} />
-                                            </button>
-                                        </div>
-
-                                        <div className="px-5 sm:px-6 py-5 space-y-5 overflow-y-auto overscroll-contain">
-                                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                                <div>
-                                                    <label className="mb-2 block text-[11px] font-black uppercase tracking-widest text-gray-400">
-                                                        Nombre
-                                                    </label>
-                                                    <input
-                                                        type="text"
-                                                        value={newSellerName}
-                                                        onChange={(e) => setNewSellerName(e.target.value)}
-                                                        placeholder="Ej. Daniela Carvajal"
-                                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none transition focus:border-indigo-300 focus:bg-white"
-                                                    />
-                                                </div>
-                                                <div>
-                                                    <label className="mb-2 block text-[11px] font-black uppercase tracking-widest text-gray-400">
-                                                        Correo opcional
-                                                    </label>
-                                                    <input
-                                                        type="email"
-                                                        value={newSellerEmail}
-                                                        onChange={(e) => setNewSellerEmail(e.target.value)}
-                                                        placeholder="Ej. dcarvajal@externo.cl"
-                                                        className="w-full rounded-2xl border border-gray-200 bg-gray-50 px-4 py-3 text-base sm:text-sm font-medium text-gray-700 outline-none transition focus:border-indigo-300 focus:bg-white"
-                                                    />
-                                                </div>
-                                            </div>
-
-                                            <div className="rounded-2xl border border-indigo-100 bg-indigo-50 px-4 py-4">
-                                                <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500">Vendedores externos disponibles</p>
-                                                <div className="mt-3 flex flex-wrap gap-2">
-                                                    {availableSellers.filter((seller) => seller.source === 'directory').length === 0 && (
-                                                        <span className="text-sm font-medium text-indigo-700">Todavía no hay vendedores externos creados.</span>
-                                                    )}
-                                                    {availableSellers.filter((seller) => seller.source === 'directory').map((seller) => (
-                                                        <button
-                                                            key={seller.key}
-                                                            type="button"
-                                                            onClick={() => {
-                                                                setSelectedSellerId(seller.key);
-                                                                setIsSellerDirectoryModalOpen(false);
-                                                            }}
-                                                            className={`rounded-full border px-3 py-2 text-xs font-black uppercase tracking-wide transition ${selectedSellerId === seller.key
-                                                                ? 'border-indigo-500 bg-indigo-600 text-white'
-                                                                : 'border-indigo-200 bg-white text-indigo-700 hover:bg-indigo-100'
-                                                                }`}
-                                                        >
-                                                            {getSellerDisplayName(seller)}
-                                                        </button>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        </div>
-
-                                        <div className="flex flex-col-reverse gap-3 border-t border-gray-100 bg-gray-50/80 px-5 sm:px-6 py-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:pb-4 sm:flex-row sm:justify-end shrink-0">
-                                            <button
-                                                type="button"
-                                                onClick={() => setIsSellerDirectoryModalOpen(false)}
-                                                className="rounded-2xl px-5 py-3 text-sm font-black text-gray-500 transition hover:bg-gray-200/80"
-                                                disabled={creatingSeller}
-                                            >
-                                                Cerrar
-                                            </button>
-                                            <button
-                                                type="button"
-                                                onClick={() => void handleCreateExternalSeller()}
-                                                className="rounded-2xl bg-indigo-600 px-5 py-3 text-sm font-black text-white shadow-lg shadow-indigo-200 transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60"
-                                                disabled={creatingSeller}
-                                            >
-                                                {creatingSeller ? 'Guardando...' : 'Guardar vendedor externo'}
-                                            </button>
-                                        </div>
-                                    </div>
-                                </div>
+                                <ExternalSellerModal
+                                    externalSellers={availableSellers.filter((seller) => seller.source === 'directory')}
+                                    selectedKey={selectedSellerId}
+                                    name={newSellerName}
+                                    email={newSellerEmail}
+                                    saving={creatingSeller}
+                                    onNameChange={setNewSellerName}
+                                    onEmailChange={setNewSellerEmail}
+                                    onPick={(sellerKey) => {
+                                        setSelectedSellerId(sellerKey);
+                                        setIsSellerDirectoryModalOpen(false);
+                                    }}
+                                    onClose={() => setIsSellerDirectoryModalOpen(false)}
+                                    onSave={() => void handleCreateExternalSeller()}
+                                />
                             )}
 
-                            {/* Location Picker Modal */}
-                            {
-                                isLocationPickerOpen && (
-                                    <div className="fixed inset-0 z-[2100] bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-                                        <div className="bg-white w-full max-w-4xl h-[75dvh] sm:h-[600px] rounded-3xl shadow-2xl overflow-hidden relative flex flex-col">
-                                            <div className="absolute top-4 left-4 right-16 sm:right-auto z-10 bg-white/90 backdrop-blur px-4 py-2 rounded-xl shadow-lg border border-gray-100">
-                                                <p className="text-[10px] font-black uppercase tracking-widest text-gray-400">Simulación GPS</p>
-                                                <p className="font-bold text-indigo-600">Haz click en el mapa para fijar ubicación</p>
-                                            </div>
-                                            <button
-                                                onClick={() => setIsLocationPickerOpen(false)}
-                                                className="absolute top-4 right-4 z-10 bg-white text-gray-400 p-2 rounded-full hover:bg-gray-100 shadow-lg transition-all"
-                                            >
-                                                <XIcon size={24} />
-                                            </button>
-
-                                            <div className="flex-1 w-full h-full relative">
-                                                <APIProvider apiKey={import.meta.env.VITE_GOOGLE_MAPS_API_KEY}>
-                                                    <Map
-                                                        defaultCenter={{ lat: -33.4489, lng: -70.6693 }}
-                                                        defaultZoom={12}
-                                                        mapId="PICKER_MAP"
-                                                        className="w-full h-full"
-                                                        disableDefaultUI={false}
-                                                        onClick={(e) => {
-                                                            if (e.detail.latLng) {
-                                                                setManualLocation({ lat: e.detail.latLng.lat, lng: e.detail.latLng.lng });
-                                                                // Optional: visual feedback or auto-close? 
-                                                                // Let's keep it open so they can adjust, but maybe show a toast or marker
-                                                            }
-                                                        }}
-                                                    >
-                                                        {manualLocation && (
-                                                            <AdvancedMarker position={manualLocation}>
-                                                                <Pin background={'#22c55e'} borderColor={'#15803d'} glyphColor={'white'} scale={1.3} />
-                                                            </AdvancedMarker>
-                                                        )}
-                                                    </Map>
-                                                </APIProvider>
-
-                                                {manualLocation && (
-                                                    <div className="absolute bottom-8 left-1/2 -translate-x-1/2 z-20">
-                                                        <button
-                                                            onClick={() => setIsLocationPickerOpen(false)}
-                                                            className="whitespace-nowrap bg-green-500 text-white px-6 sm:px-8 py-3 rounded-full font-bold shadow-xl hover:bg-green-600 transition-all active:scale-95 flex items-center"
-                                                        >
-                                                            <CheckCircle2 size={18} className="mr-2" />
-                                                            Confirmar Ubicación
-                                                        </button>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    </div>
-                                )
-                            }
+                            {isLocationPickerOpen && (
+                                <LocationPickerModal
+                                    location={manualLocation}
+                                    onPick={setManualLocation}
+                                    onClose={() => setIsLocationPickerOpen(false)}
+                                />
+                            )}
 
                             <div className="p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] md:p-6 border-t border-gray-100 bg-gray-50 flex flex-col md:flex-row justify-between items-center shrink-0 gap-3 md:gap-0">
                                 <div className="w-full md:w-auto text-center md:text-left">
@@ -3692,68 +3007,16 @@ const Quotations: React.FC = () => {
                 )
             }
 
-            {/* Interaction Type Selection Modal */}
             {isInteractionModalOpen && (
-                <div className="fixed inset-0 z-[2200] bg-black/80 backdrop-blur-md flex items-end sm:items-center justify-center sm:p-4">
-                    <div className="bg-white w-full sm:max-w-sm rounded-t-[2rem] sm:rounded-[2.5rem] shadow-2xl max-h-[92dvh] overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-8 animate-in zoom-in duration-300">
-                        <div className="text-center space-y-4">
-                            <div className="w-14 h-14 sm:w-16 sm:h-16 bg-indigo-50 rounded-2xl flex items-center justify-center mx-auto mb-4 sm:mb-6 text-indigo-600">
-                                <MapPin size={32} />
-                            </div>
-                            <h3 className="text-xl sm:text-2xl font-black text-gray-900 leading-tight">¿Cómo se realizó esta atención?</h3>
-                            <p className="text-gray-400 font-medium text-sm">Capturaremos tu ubicación actual para el registro.</p>
-                        </div>
-
-                        <div className="mt-6 sm:mt-8 space-y-3">
-                            {[
-                                { id: 'Presencial', icon: <User size={18} />, desc: 'Visita en clínica', disabled: !hasOnSiteVisit },
-                                { id: 'WhatsApp', icon: <MessageSquare size={18} />, desc: 'Conversación digital', disabled: false },
-                                { id: 'Teléfono', icon: <Phone size={18} />, desc: 'Llamada comercial', disabled: false }
-                            ].map((type) => (
-                                <button
-                                    key={type.id}
-                                    disabled={type.disabled}
-                                    onClick={() => setSelectedInteractionType(type.id as any)}
-                                    className={`w-full p-4 rounded-2xl border-2 flex items-center justify-between transition-all ${selectedInteractionType === type.id ? 'border-indigo-600 bg-indigo-50/50 shadow-inner' : 'border-gray-100 bg-white'} ${!type.disabled && selectedInteractionType !== type.id ? 'hover:border-indigo-200' : ''} ${type.disabled ? 'opacity-50 cursor-not-allowed bg-gray-50' : ''}`}
-                                >
-                                    <div className="flex items-center">
-                                        <div className={`p-2 rounded-xl mr-3 ${selectedInteractionType === type.id ? 'bg-indigo-600 text-white' : 'bg-gray-50 text-gray-400'}`}>
-                                            {type.icon}
-                                        </div>
-                                        <div className="text-left">
-                                            <p className={`font-bold text-sm ${selectedInteractionType === type.id ? 'text-indigo-900' : 'text-gray-700'}`}>{type.id}</p>
-                                            <p className="text-[10px] text-gray-400 font-bold uppercase tracking-widest">{type.desc}</p>
-                                        </div>
-                                    </div>
-                                    {selectedInteractionType === type.id && <CheckCircle2 size={18} className="text-indigo-600" />}
-                                </button>
-                            ))}
-                        </div>
-
-                            {createError && (
-                                <div className="mt-5 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-left">
-                                    <p className="text-xs font-black uppercase tracking-[0.2em] text-red-500">Revisa antes de generar</p>
-                                    <p className="mt-1 text-sm font-semibold text-red-700">{createError}</p>
-                                </div>
-                            )}
-
-                        <div className="mt-6 sm:mt-8 flex gap-3">
-                            <button
-                                onClick={() => setIsInteractionModalOpen(false)}
-                                className="flex-1 py-4 text-gray-400 font-bold text-sm hover:text-gray-600"
-                            >
-                                Volver
-                            </button>
-                            <button
-                                onClick={handleCreateQuotation}
-                                disabled={submitting}
-                                className="flex-[2] bg-indigo-600 text-white py-4 rounded-2xl font-black text-sm shadow-xl active:scale-95 transition-all"
-                            >
-                                {submitting ? 'Guardando...' : 'Generar Ahora'}
-                            </button>
-                        </div>
-                    </div>
-                </div>
+                <InteractionTypeModal
+                    selected={selectedInteractionType}
+                    hasOnSiteVisit={hasOnSiteVisit}
+                    submitting={submitting}
+                    error={createError}
+                    onSelect={setSelectedInteractionType}
+                    onBack={() => setIsInteractionModalOpen(false)}
+                    onSubmit={handleCreateQuotation}
+                />
             )}
             {/* Empty State Help */}
             {!loading && quotations.length === 0 && (
