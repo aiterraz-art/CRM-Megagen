@@ -2,16 +2,24 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, ClipboardList, Edit2, Plus, RefreshCw, Search, Send, XCircle } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
-import { Database } from '../types/supabase';
 import SizeChangeRequestForm from '../components/forms/SizeChangeRequestForm';
 import SizeChangeRequestDetailModal from '../components/modals/SizeChangeRequestDetailModal';
 import { sendSizeChangeNotificationEmail } from '../utils/sizeChangeEmail';
 import { clearSizeChangeModalDraft, loadSizeChangeModalDraft, saveSizeChangeModalDraft, SizeChangeFormDraft } from '../utils/sizeChangeModalDraft';
 
 import { notify } from '../utils/feedback';
-type SizeChangeRequestRow = Database['public']['Tables']['size_change_requests']['Row'];
-type SizeChangeRequestItemRow = Database['public']['Tables']['size_change_request_items']['Row'];
-type ProfileRow = Database['public']['Tables']['profiles']['Row'];
+import {
+    useSizeChangeData,
+    type SizeChangeProfileRow,
+    type SizeChangeRequestItemRow,
+    type SizeChangeRequestRow,
+} from '../hooks/queries/useSizeChangeData';
+type ProfileRow = SizeChangeProfileRow;
+
+// Referencias estables mientras no hay datos, para no recalcular los useMemo en cada render.
+const EMPTY_REQUESTS: SizeChangeRequestRow[] = [];
+const EMPTY_ITEMS: SizeChangeRequestItemRow[] = [];
+const EMPTY_PROFILES: ProfileRow[] = [];
 
 type RequestTab = 'open' | 'history';
 type ActionType = 'send' | 'close' | 'cancel';
@@ -60,14 +68,16 @@ const SizeChanges: React.FC = () => {
     const canCreateSizeChanges = hasPermission('CREATE_SIZE_CHANGES');
     const canManageSizeChanges = hasPermission('MANAGE_SIZE_CHANGES');
 
-    const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [processingAction, setProcessingAction] = useState(false);
     const [activeTab, setActiveTab] = useState<RequestTab>('open');
     const [search, setSearch] = useState('');
-    const [requests, setRequests] = useState<SizeChangeRequestRow[]>([]);
-    const [requestItems, setRequestItems] = useState<SizeChangeRequestItemRow[]>([]);
-    const [profiles, setProfiles] = useState<ProfileRow[]>([]);
+    const sizeChangeQuery = useSizeChangeData(profile?.id, canViewSizeChanges);
+    // Solo la primera carga muestra el esqueleto; al refrescar se conserva lo ya visible.
+    const loading = sizeChangeQuery.isPending;
+    const requests = sizeChangeQuery.data?.requests ?? EMPTY_REQUESTS;
+    const requestItems = sizeChangeQuery.data?.items ?? EMPTY_ITEMS;
+    const profiles = sizeChangeQuery.data?.profiles ?? EMPTY_PROFILES;
     const [showFormModal, setShowFormModal] = useState(false);
     const [editingRequest, setEditingRequest] = useState<EnrichedRequest | null>(null);
     const [formDraftState, setFormDraftState] = useState<SizeChangeFormDraft | null>(null);
@@ -158,35 +168,15 @@ const SizeChanges: React.FC = () => {
     }, [activeTab, enrichedRequests, search]);
 
     const fetchData = async () => {
-        if (!canViewSizeChanges) return;
-
-        setLoading(true);
-        try {
-            // Clientes e inventario ya no se descargan completos: el formulario los busca.
-            const [requestsRes, itemsRes, profilesRes] = await Promise.all([
-                supabase.from('size_change_requests').select('*').order('created_at', { ascending: false }),
-                supabase.from('size_change_request_items').select('*'),
-                supabase.from('profiles').select('id, full_name, email, role, status').order('full_name'),
-            ]);
-
-            if (requestsRes.error) throw requestsRes.error;
-            if (itemsRes.error) throw itemsRes.error;
-            if (profilesRes.error) throw profilesRes.error;
-
-            setRequests((requestsRes.data || []) as SizeChangeRequestRow[]);
-            setRequestItems((itemsRes.data || []) as SizeChangeRequestItemRow[]);
-            setProfiles((profilesRes.data || []) as ProfileRow[]);
-        } catch (error: any) {
-            console.error('Error loading size change requests:', error);
-            notify.error(`Error cargando cambios de medida: ${error.message}`);
-        } finally {
-            setLoading(false);
-        }
+        await sizeChangeQuery.refetch();
     };
 
     useEffect(() => {
-        void fetchData();
-    }, [canViewSizeChanges, canCreateSizeChanges]);
+        if (!sizeChangeQuery.error) return;
+        const error = sizeChangeQuery.error as { message?: string };
+        console.error('Error loading size change requests:', error);
+        notify.error(`Error cargando cambios de medida: ${error.message}`);
+    }, [sizeChangeQuery.error]);
 
     useEffect(() => {
         if (!canViewSizeChanges || !profile?.id || loading || draftRestoreDone) return;
