@@ -256,10 +256,20 @@ const OperationsCenter = () => {
                 .filter((approval: any) => approval?.approval_type === 'extra_discount' && approval?.entity_id)
                 .map((approval: any) => approval.entity_id)));
 
-            const { data: quotationsData, error: quotationsError } = quotationIds.length > 0
-                ? await supabase
-                    .from('quotations')
-                    .select(`
+            // Las cotizaciones y los perfiles de solicitantes y aprobadores no dependen entre si:
+            // se piden juntos. Solo los vendedores que no esten entre esos perfiles se piden despues.
+            const requesterIds = rawApprovals.map((approval: any) => approval?.requester_id).filter(Boolean);
+            const approverIds = rawApprovals.map((approval: any) => approval?.approver_id).filter(Boolean);
+            const baseProfileIds = Array.from(new Set([...requesterIds, ...approverIds]));
+
+            const [
+                { data: quotationsData, error: quotationsError },
+                { data: baseProfilesData, error: baseProfilesError },
+            ] = await Promise.all([
+                quotationIds.length > 0
+                    ? supabase
+                        .from('quotations')
+                        .select(`
                         id,
                         folio,
                         seller_id,
@@ -270,24 +280,26 @@ const OperationsCenter = () => {
                         items,
                         clients (id, name, rut, address, zone, purchase_contact, phone, email, giro, comuna, office, credit_days)
                     `)
-                    .in('id', quotationIds)
-                : { data: [], error: null };
+                        .in('id', quotationIds)
+                    : Promise.resolve({ data: [] as any[], error: null }),
+                baseProfileIds.length > 0
+                    ? supabase.from('profiles').select('id, email, full_name').in('id', baseProfileIds)
+                    : Promise.resolve({ data: [] as any[], error: null }),
+            ]);
 
             if (quotationsError) throw quotationsError;
+            if (baseProfilesError) throw baseProfilesError;
 
-            const requesterIds = rawApprovals.map((approval: any) => approval?.requester_id).filter(Boolean);
-            const approverIds = rawApprovals.map((approval: any) => approval?.approver_id).filter(Boolean);
-            const quotationSellerIds = (quotationsData || []).map((quotation: any) => quotation?.seller_id).filter(Boolean);
-            const profileIds = Array.from(new Set([...requesterIds, ...approverIds, ...quotationSellerIds]));
+            const knownProfileIds = new Set((baseProfilesData || []).map((profileRow: any) => profileRow.id));
+            const missingSellerIds = Array.from(new Set(
+                (quotationsData || []).map((quotation: any) => quotation?.seller_id).filter((id: string) => id && !knownProfileIds.has(id))
+            ));
+            const { data: sellerProfilesData, error: sellerProfilesError } = missingSellerIds.length > 0
+                ? await supabase.from('profiles').select('id, email, full_name').in('id', missingSellerIds)
+                : { data: [] as any[], error: null };
 
-            const { data: profilesData, error: profilesError } = profileIds.length > 0
-                ? await supabase
-                    .from('profiles')
-                    .select('id, email, full_name')
-                    .in('id', profileIds)
-                : { data: [], error: null };
-
-            if (profilesError) throw profilesError;
+            if (sellerProfilesError) throw sellerProfilesError;
+            const profilesData = [...(baseProfilesData || []), ...(sellerProfilesData || [])];
 
             const profilesMap = Object.fromEntries((profilesData || []).map((profileRow: any) => [profileRow.id, profileRow]));
             const quotationsMap = Object.fromEntries((quotationsData || []).map((quotationRow: any) => [quotationRow.id, {

@@ -75,22 +75,18 @@ export default function PushSubscriptionManager() {
             throw new Error('Suscripción push incompleta');
         }
 
-        const payload = {
-            user_id: profile.id,
-            endpoint,
-            p256dh,
-            auth,
-            user_agent: navigator.userAgent,
-            last_seen_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
-        };
+        // La base guarda el dispositivo a nombre de quien tiene la sesion, aunque antes lo
+        // hubiera registrado otro usuario (equipo compartido). Con un upsert directo, la regla
+        // de seguridad rechazaba ese cambio y los avisos seguian llegando al usuario anterior.
+        const { error: registerError } = await supabase.rpc('register_push_subscription' as any, {
+            p_endpoint: endpoint,
+            p_p256dh: p256dh,
+            p_auth: auth,
+            p_user_agent: navigator.userAgent,
+        } as any);
 
-        const { error: upsertError } = await supabase
-            .from('push_subscriptions')
-            .upsert(payload as any, { onConflict: 'endpoint' });
-
-        if (upsertError) {
-            throw upsertError;
+        if (registerError) {
+            throw registerError;
         }
     };
 
