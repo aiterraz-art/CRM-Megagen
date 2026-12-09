@@ -173,8 +173,8 @@ const Settings: React.FC = () => {
         setRolePerms(buildRolePermissionMatrix(rows));
     };
 
-    const fetchUsers = async () => {
-        setLoading(true);
+    const fetchUsers = async (options?: { silent?: boolean }) => {
+        if (!options?.silent) setLoading(true);
         try {
             // Solo consultamos public.profiles para evitar "usuarios fantasma" del esquema crm
             const { data, error } = await supabase.from('profiles').select('*').order('email');
@@ -251,9 +251,16 @@ const Settings: React.FC = () => {
                 console.warn("Silent failure updating crm schema profile:", e);
             }
 
+            // Solo cambia la fila editada; la lista se refresca en segundo plano sin "Sincronizando...".
+            setUsers((prev) => prev.map((u) => (u.id === id ? {
+                ...u,
+                role: tempRole,
+                status: statusToPersist,
+                max_discount_approval_pct: maxDiscountToPersist
+            } : u)));
             notify.success('Usuario actualizado correctamente.');
             setEditingId(null);
-            fetchUsers();
+            fetchUsers({ silent: true });
         } catch (error: any) {
             console.error("Save error:", error);
             notify.error('Error crítico: ' + error.message);
