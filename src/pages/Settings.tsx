@@ -209,11 +209,14 @@ const Settings: React.FC = () => {
                 return;
             }
 
+            // Algunas bases no tienen profiles.supervisor_id: se reintenta sin ese campo,
+            // pero conservando el tope de descuento.
             if (error) {
                 const retry = await supabase.from('profiles').update({
                     role: tempRole,
-                    status: statusToPersist
-                }).eq('id', id).select('id');
+                    status: statusToPersist,
+                    max_discount_approval_pct: maxDiscountToPersist
+                } as any).eq('id', id).select('id');
                 updatedRows = retry.data as any;
                 error = retry.error;
                 if (!error && (!updatedRows || updatedRows.length === 0)) {
@@ -226,7 +229,8 @@ const Settings: React.FC = () => {
             if (error && statusToPersist === 'disabled') {
                 const legacyRetry = await supabase.from('profiles').update({
                     role: tempRole,
-                    status: 'suspended'
+                    status: 'suspended',
+                    max_discount_approval_pct: maxDiscountToPersist
                 } as any).eq('id', id).select('id');
                 updatedRows = legacyRetry.data as any;
                 error = legacyRetry.error;
