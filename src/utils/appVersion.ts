@@ -42,6 +42,39 @@ export const getCurrentAppBuild = () => ({
     buildTime: currentBuildTime
 });
 
+/**
+ * Identificador de la version publicada, o null si no se pudo consultar (sin red, entorno
+ * local sin version.json, etc.). No recarga nada.
+ */
+export const fetchLatestBuildId = async (): Promise<string | null> => {
+    try {
+        const response = await withTimeout(
+            fetch(`${VERSION_CHECK_URL}?t=${Date.now()}`, {
+                cache: 'no-store',
+                headers: { 'cache-control': 'no-cache, no-store, max-age=0' }
+            }),
+            VERSION_CHECK_TIMEOUT_MS
+        );
+        if (!response.ok) return null;
+        const payload = (await response.json()) as VersionPayload;
+        return String(payload.buildId || '').trim() || null;
+    } catch {
+        return null;
+    }
+};
+
+export const isNewerBuild = (latestBuildId: string | null) =>
+    Boolean(latestBuildId) && latestBuildId !== currentBuildId;
+
+/** Carga la version indicada, limpiando caches del navegador. Solo a pedido del usuario. */
+export const reloadToBuild = async (buildId: string) => {
+    try {
+        await clearRuntimeCaches();
+    } finally {
+        window.location.replace(buildReloadUrl(buildId));
+    }
+};
+
 export const checkForAppUpdate = async () => {
     try {
         const response = await withTimeout(
