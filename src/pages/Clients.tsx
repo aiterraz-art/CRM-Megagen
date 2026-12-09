@@ -20,6 +20,14 @@ import {
 
 import { notify, confirmAction, showMessage } from '../utils/feedback';
 import ClientCard from '../components/clients/ClientCard';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+    CLIENTS_PAGE_QUERY_ROOT,
+    EMPTY_CLIENT_TOTALS,
+    useClientsPage,
+    useReadonlyClientSearch,
+    type ClientPage,
+} from '../hooks/queries/useClientsPage';
 import ClientEmailModal from '../components/clients/ClientEmailModal';
 import DuplicateGroupsPanel from '../components/clients/DuplicateGroupsPanel';
 import ReadonlyClientMatches from '../components/clients/ReadonlyClientMatches';
@@ -65,6 +73,11 @@ const MapHandler = ({ place }: { place: { lat: number; lng: number } | null }) =
     return null;
 };
 
+// Referencias estables mientras no hay datos.
+const EMPTY_CLIENTS: Client[] = [];
+const EMPTY_DAYS: Record<string, number> = {};
+const EMPTY_READONLY_RESULTS: ReadonlyClientSearchResult[] = [];
+
 const ClientsContent = () => {
     const { profile, hasPermission } = useUser();
     const navigate = useNavigate();
@@ -73,28 +86,19 @@ const ClientsContent = () => {
 
     // La cartera ya no se carga entera: se pide una pagina a la base, con la busqueda y
     // los filtros resueltos alli. Asi el coste de abrir el modulo no crece con la cartera.
-    const [clients, setClients] = useState<Client[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [clientTotals, setClientTotals] = useState({ total: 0, inRisk: 0, withCoordinates: 0, mine: 0 });
     // Clientes que comparten nombre normalizado con algun otro. Son los unicos candidatos
     // posibles a duplicado, de modo que basta con ellos para reproducir el agrupamiento.
     const [duplicateCandidates, setDuplicateCandidates] = useState<Client[]>([]);
-    const [readonlySearchClients, setReadonlySearchClients] = useState<ReadonlyClientSearchResult[]>([]);
-    const [readonlySearchLoading, setReadonlySearchLoading] = useState(false);
-    const [readonlySearchError, setReadonlySearchError] = useState<string | null>(null);
     const [neglectFilter, setNeglectFilter] = useState<'all' | 'neglected'>(initialFilter as any);
     const [search, setSearch] = useState('');
     // La busqueda ahora viaja a la base, asi que se espera a que el usuario deje de
     // escribir en lugar de consultar en cada pulsacion.
     const [debouncedSearch, setDebouncedSearch] = useState('');
-    const [loading, setLoading] = useState(true);
     const [profiles, setProfiles] = useState<any[]>([]);
-    const [errorMessage, setErrorMessage] = useState<string | null>(null);
-    const [lastRefreshAt, setLastRefreshAt] = useState<string | null>(null);
 
     // Client 360 View State
     const [selectedClient, setSelectedClient] = useState<Client | null>(null);
-    const [neglectedData, setNeglectedData] = useState<Record<string, number>>({});
     const [clientFollowupSettings, setClientFollowupSettings] = useState<ClientFollowupSettingsRow>(DEFAULT_CLIENT_FOLLOWUP_SETTINGS);
 
     // Client Modal State
@@ -276,51 +280,36 @@ const ClientsContent = () => {
         p_offset: Math.max(0, (page - 1) * pageSize)
     });
 
-    // Cada consulta lleva un numero de orden. Si el usuario cambia de filtro o de pagina
-    // antes de que llegue la respuesta anterior, esa respuesta ya no corresponde a lo que
-    // se ve en pantalla y se descarta en vez de pisar los resultados nuevos.
-    const clientsRequestSeqRef = useRef(0);
+    // Cualquier cambio de filtro devuelve a la primera pagina: mantener la pagina actual
+    // dejaria al usuario en un tramo que quiza ya no existe en el nuevo conjunto. Se ajusta
+    // durante el render, antes de consultar, para no pedir la pagina vieja con el filtro nuevo.
+    const filtersKey = JSON.stringify([debouncedSearch, portfolioTab, viewMode, clientTypeFilter, neglectFilter, sellerFilter]);
+    const [pageFiltersKey, setPageFiltersKey] = useState(filtersKey);
+    if (pageFiltersKey !== filtersKey) {
+        setPageFiltersKey(filtersKey);
+        setCurrentPage(1);
+    }
 
-    const fetchClients = async () => {
-        const requestSeq = ++clientsRequestSeqRef.current;
-        const isStale = () => requestSeq !== clientsRequestSeqRef.current;
-        setLoading(true);
-        setErrorMessage(null);
-        try {
-            const { data, error } = await supabase.rpc(
-                'search_clients_paged',
-                buildClientSearchParams(currentPage, CLIENTS_PAGE_SIZE)
-            );
+    // react-query lleva una sola consulta por combinacion de filtros y pagina: una respuesta
+    // atrasada de un filtro anterior ya no puede pisar los resultados que se ven.
+    const queryClient = useQueryClient();
+    const clientsPageQuery = useClientsPage(buildClientSearchParams(currentPage, CLIENTS_PAGE_SIZE));
+    const clients = clientsPageQuery.data?.clients ?? EMPTY_CLIENTS;
+    const neglectedData = clientsPageQuery.data?.daysById ?? EMPTY_DAYS;
+    const clientTotals = clientsPageQuery.data?.totals ?? EMPTY_CLIENT_TOTALS;
+    // Solo la primera carga muestra el esqueleto; al cambiar de pagina o filtro se atenua la lista.
+    const loading = clientsPageQuery.isPending;
+    const refreshingClients = clientsPageQuery.isPlaceholderData;
+    const errorMessage = clientsPageQuery.error
+        ? ((clientsPageQuery.error as { message?: string }).message || 'No se pudo cargar la cartera de clientes.')
+        : null;
+    const lastRefreshAt = clientsPageQuery.dataUpdatedAt ? new Date(clientsPageQuery.dataUpdatedAt).toISOString() : null;
+    useEffect(() => {
+        if (clientsPageQuery.error) console.error('Critical error in fetchClients:', clientsPageQuery.error);
+    }, [clientsPageQuery.error]);
 
-            if (isStale()) return;
-            if (error) throw error;
-
-            const rows = (data || []) as ClientSearchRow[];
-            const pageClients = rows.map((row) => row.client);
-            const neglectMap: Record<string, number> = {};
-            rows.forEach((row) => {
-                if (row.client?.id) neglectMap[row.client.id] = row.last_activity_days;
-            });
-
-            setClients(pageClients);
-            setNeglectedData(neglectMap);
-            // Los totales llegan calculados sobre el conjunto filtrado completo, no sobre
-            // la pagina, para que los indicadores sigan significando lo mismo.
-            setClientTotals({
-                total: Number(rows[0]?.total_count || 0),
-                inRisk: Number(rows[0]?.in_risk_count || 0),
-                withCoordinates: Number(rows[0]?.with_coordinates_count || 0),
-                mine: Number(rows[0]?.mine_count || 0)
-            });
-            setLastRefreshAt(new Date().toISOString());
-        } catch (err: any) {
-            if (isStale()) return;
-            console.error("Critical error in fetchClients:", err);
-            setErrorMessage(err?.message || 'No se pudo cargar la cartera de clientes.');
-        } finally {
-            if (!isStale()) setLoading(false);
-        }
-    };
+    /** Vuelve a pedir la pagina visible (tras crear, editar, importar, etc.). */
+    const fetchClients = () => queryClient.invalidateQueries({ queryKey: [CLIENTS_PAGE_QUERY_ROOT] });
 
     /**
      * Trae el conjunto filtrado completo, no solo la pagina.
@@ -414,25 +403,6 @@ const ClientsContent = () => {
         return () => window.clearTimeout(temporizador);
     }, [search]);
 
-    // Cualquier cambio de filtro devuelve a la primera pagina: mantener la pagina actual
-    // dejaria al usuario en un tramo que quiza ya no existe en el nuevo conjunto.
-    // Se resuelve en el mismo efecto que consulta para no pedir primero la pagina vieja
-    // con el filtro nuevo y luego la pagina 1 (dos consultas por cada cambio de filtro).
-    const filtersKey = JSON.stringify([debouncedSearch, portfolioTab, viewMode, clientTypeFilter, neglectFilter, sellerFilter]);
-    const lastFiltersKeyRef = useRef(filtersKey);
-
-    useEffect(() => {
-        if (!profile?.id) return;
-        if (lastFiltersKeyRef.current !== filtersKey) {
-            lastFiltersKeyRef.current = filtersKey;
-            if (currentPage !== 1) {
-                setCurrentPage(1);
-                return;
-            }
-        }
-        void fetchClients();
-    }, [profile?.id, filtersKey, currentPage]);
-
     useEffect(() => {
         if (!profile?.id) return;
         // Los umbrales de seguimiento casi nunca cambian: basta con leerlos al abrir el
@@ -444,38 +414,14 @@ const ClientsContent = () => {
 
     // Sellers keep their normal portfolio scope. This separate, limited lookup only
     // returns other sellers' matches as read-only references while a search is active.
+    const readonlySearchQuery = useReadonlyClientSearch(debouncedSearch, !canViewAll);
+    const readonlySearchClients = (readonlySearchQuery.data ?? EMPTY_READONLY_RESULTS) as ReadonlyClientSearchResult[];
+    // Mientras el usuario escribe (antes del debounce) tambien se muestra como buscando.
+    const readonlySearchLoading = readonlySearchQuery.isFetching || (search.trim() !== debouncedSearch && search.trim().length >= 2);
+    const readonlySearchError = readonlySearchQuery.error ? 'No se pudieron consultar las coincidencias en otras carteras.' : null;
     useEffect(() => {
-        const term = search.trim();
-        if (canViewAll || term.length < 2) {
-            setReadonlySearchClients([]);
-            setReadonlySearchLoading(false);
-            setReadonlySearchError(null);
-            return;
-        }
-
-        let cancelled = false;
-        setReadonlySearchClients([]);
-        setReadonlySearchLoading(true);
-        setReadonlySearchError(null);
-        const timeoutId = window.setTimeout(async () => {
-            const { data, error } = await supabase.rpc('search_clients_readonly', { p_search: term });
-            if (cancelled) return;
-
-            if (error) {
-                console.error('Error searching read-only clients:', error);
-                setReadonlySearchClients([]);
-                setReadonlySearchError('No se pudieron consultar las coincidencias en otras carteras.');
-            } else {
-                setReadonlySearchClients(data || []);
-            }
-            setReadonlySearchLoading(false);
-        }, 350);
-
-        return () => {
-            cancelled = true;
-            window.clearTimeout(timeoutId);
-        };
-    }, [search, canViewAll]);
+        if (readonlySearchQuery.error) console.error('Error searching read-only clients:', readonlySearchQuery.error);
+    }, [readonlySearchQuery.error]);
 
     const handleOpenModal = (clientToEdit?: Client, mode: 'full' | 'credit' = 'full') => {
         if (clientToEdit) {
@@ -729,13 +675,10 @@ const ClientsContent = () => {
             }
 
             // Keep UI consistent immediately after successful delete.
-            setClients((prev) => prev.filter((client) => client.id !== id));
+            queryClient.setQueriesData<ClientPage>({ queryKey: [CLIENTS_PAGE_QUERY_ROOT] }, (previous) => (
+                previous ? { ...previous, clients: previous.clients.filter((client) => client.id !== id) } : previous
+            ));
             setSelectedClient((prev) => (prev?.id === id ? null : prev));
-            setNeglectedData((prev) => {
-                const next = { ...prev };
-                delete next[id];
-                return next;
-            });
             fetchClients();
         } catch (error: any) {
             notify.error(`Error al eliminar: ${error.message} `);
@@ -2062,7 +2005,10 @@ const ClientsContent = () => {
                     )}
                 </div>
             ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                <div
+                    className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 transition-opacity ${refreshingClients ? 'opacity-60' : ''}`}
+                    aria-busy={refreshingClients}
+                >
                     {displayedClients.map((client) => {
                         const isOwner = client.created_by === profile?.id;
                         const canDeleteClient = hasPermission('MANAGE_CLIENTS') || isOwner;
