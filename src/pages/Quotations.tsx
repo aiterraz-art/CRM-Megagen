@@ -43,6 +43,13 @@ import OverdueDebtWarning from '../components/quotations/OverdueDebtWarning';
 import QuotationFormSummary from '../components/quotations/QuotationFormSummary';
 import ProductSuggestionList from '../components/quotations/ProductSuggestionList';
 import QuotationCard from '../components/quotations/QuotationCard';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+    EMPTY_QUOTATION_TOTALS,
+    QUOTATIONS_PAGE_QUERY_ROOT,
+    useQuotationsPage,
+    type QuotationPage,
+} from '../hooks/queries/useQuotationsPage';
 import QuotationOrderConversionHistoryModal from '../components/modals/QuotationOrderConversionHistoryModal';
 
 import { notify, confirmAction } from '../utils/feedback';
@@ -83,24 +90,16 @@ import {
 
 const QuotationTemplate = lazy(() => import('../components/QuotationTemplate'));
 
+// Referencia estable mientras no hay datos.
+const EMPTY_QUOTATIONS: any[] = [];
+
 const Quotations: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
     // La lista ya no se carga entera: la base devuelve una pagina con la busqueda, el
     // filtro de estado y el orden ya resueltos.
-    const [quotations, setQuotations] = useState<any[]>([]);
     const [currentPage, setCurrentPage] = useState(1);
-    const [quotationTotals, setQuotationTotals] = useState({
-        filtered: 0,
-        total: 0,
-        drafts: 0,
-        sent: 0,
-        approved: 0,
-        totalAmount: 0,
-        pendingMine: 0
-    });
     const [activeFilter, setActiveFilter] = useState<QuoteFilter>('All');
-    const [loading, setLoading] = useState(true);
     const [submitting, setSubmitting] = useState(false);
     const [isDeleting, setIsDeleting] = useState<string | null>(null);
     const [selectedForTemplate, setSelectedForTemplate] = useState<any>(null);
@@ -109,7 +108,6 @@ const Quotations: React.FC = () => {
     const [selectedClient, setSelectedClient] = useState<any | null>(null);
     const [selectedSourceVisitId, setSelectedSourceVisitId] = useState<string | null>(null);
     const [createError, setCreateError] = useState<string | null>(null);
-    const [fetchError, setFetchError] = useState<string | null>(null);
     const [collectionsDebtWarning, setCollectionsDebtWarning] = useState<CollectionsDebtSnapshot | null>(null);
     const [collectionsDebtWarningLoading, setCollectionsDebtWarningLoading] = useState(false);
     // Resultados del selector de clientes. Antes se descargaba la cartera completa (todas
@@ -121,6 +119,16 @@ const Quotations: React.FC = () => {
     // La busqueda viaja a la base, asi que se espera a que el usuario deje de escribir.
     const [debouncedQuotationSearch, setDebouncedQuotationSearch] = useState('');
     const [clientSelectorSearch, setClientSelectorSearch] = useState('');
+
+    // Cambiar de filtro o de busqueda devuelve a la primera pagina: conservar la actual
+    // dejaria al usuario en un tramo que quiza ya no existe en el nuevo conjunto. Se ajusta
+    // durante el render, antes de consultar, para no pedir la pagina vieja con el filtro nuevo.
+    const quotationFiltersKey = `${activeFilter}|${debouncedQuotationSearch}`;
+    const [pageFiltersKey, setPageFiltersKey] = useState(quotationFiltersKey);
+    if (pageFiltersKey !== quotationFiltersKey) {
+        setPageFiltersKey(quotationFiltersKey);
+        setCurrentPage(1);
+    }
     const [selectedLocation, setSelectedLocation] = useState<any>(null); // For View Location Modal
     const [manualLocation, setManualLocation] = useState<{ lat: number; lng: number } | null>(null); // For Custom Picker
     const [isLocationPickerOpen, setIsLocationPickerOpen] = useState(false);
@@ -170,6 +178,36 @@ const Quotations: React.FC = () => {
 
     const canViewOrderConversionTrace = hasPermission('VIEW_AUDIT_TRACE');
     const canViewAll = hasPermission('VIEW_ALL_QUOTATIONS');
+
+    // Una sola consulta por combinacion de filtros y pagina: una respuesta atrasada de una
+    // busqueda o pagina anterior ya no puede reemplazar a la lista que se esta viendo.
+    const queryClient = useQueryClient();
+    const quotationsPageQuery = useQuotationsPage({
+        actorId: profile?.id ?? null,
+        canViewAll,
+        status: QUOTATION_STATUS_BY_FILTER[activeFilter] ?? 'All',
+        search: debouncedQuotationSearch,
+        page: currentPage,
+        pageSize: QUOTATIONS_PAGE_SIZE,
+    });
+    const quotations = quotationsPageQuery.data?.quotations ?? EMPTY_QUOTATIONS;
+    const quotationTotals = quotationsPageQuery.data?.totals ?? EMPTY_QUOTATION_TOTALS;
+    // Solo la primera carga muestra el esqueleto; al cambiar de pagina o filtro se atenua la lista.
+    const loading = quotationsPageQuery.isPending;
+    const refreshingQuotations = quotationsPageQuery.isPlaceholderData;
+    const fetchError = quotationsPageQuery.error
+        ? ((quotationsPageQuery.error as { message?: string }).message || 'No se pudieron cargar las cotizaciones.')
+        : null;
+    useEffect(() => {
+        if (quotationsPageQuery.error) console.error('Error fetching quotations:', quotationsPageQuery.error);
+    }, [quotationsPageQuery.error]);
+
+    /** Ajusta en memoria las cotizaciones visibles (cambios locales sin esperar a la base). */
+    const setQuotations = useCallback((update: (previous: any[]) => any[]) => {
+        queryClient.setQueriesData<QuotationPage>({ queryKey: [QUOTATIONS_PAGE_QUERY_ROOT] }, (previous) => (
+            previous ? { ...previous, quotations: update(previous.quotations) } : previous
+        ));
+    }, [queryClient]);
     const canViewAllClients = hasPermission('VIEW_ALL_CLIENTS');
     const canAssignQuotationSeller = hasPermission('ASSIGN_QUOTATION_SELLER');
     const canConvertAnyQuotation = hasPermission('CONVERT_ANY_QUOTATION');
@@ -373,209 +411,11 @@ const Quotations: React.FC = () => {
         }
     }, [markQuotationAsSent, profile?.id]);
 
-    const fetchQuotations = useCallback(async () => {
-        setLoading(true);
-        setFetchError(null);
-
-        try {
-            try {
-                await supabase.rpc('expire_stale_sent_quotations', { p_days: null });
-            } catch (expireError) {
-                console.warn('No se pudo ejecutar expiración automática de cotizaciones enviadas:', expireError);
-            }
-
-            const { data: pageRows, error: quotesError } = await supabase.rpc('search_quotations_paged', {
-                p_actor_id: profile?.id ?? null,
-                // Un vendedor queda acotado a sus propias cotizaciones, igual que antes.
-                p_can_view_all: canViewAll,
-                p_is_seller: !canViewAll,
-                p_status: QUOTATION_STATUS_BY_FILTER[activeFilter] ?? 'All',
-                p_search: debouncedQuotationSearch,
-                p_limit: QUOTATIONS_PAGE_SIZE,
-                p_offset: Math.max(0, (currentPage - 1) * QUOTATIONS_PAGE_SIZE)
-            });
-
-            if (quotesError) {
-                throw quotesError;
-            } else if (pageRows) {
-                const rows = (pageRows || []) as any[];
-                const quotesData = rows.map((row) => row.quotation);
-
-                // Los indicadores describen todo el ambito visible, sin aplicar el filtro
-                // de estado ni la busqueda, que es como se comportaban antes de paginar.
-                setQuotationTotals({
-                    filtered: Number(rows[0]?.total_count || 0),
-                    total: Number(rows[0]?.scope_total || 0),
-                    drafts: Number(rows[0]?.scope_drafts || 0),
-                    sent: Number(rows[0]?.scope_sent || 0),
-                    approved: Number(rows[0]?.scope_approved || 0),
-                    totalAmount: Number(rows[0]?.scope_total_amount || 0),
-                    pendingMine: Number(rows[0]?.pending_mine_count || 0)
-                });
-                // Manual Fetch for Auxiliary Data to avoid Join issues
-                const sellerIds = Array.from(new Set(quotesData.map((q: any) => q.seller_id).filter(Boolean)));
-                const sellerCatalogIds = Array.from(new Set(quotesData.map((q: any) => q.seller_catalog_id).filter(Boolean)));
-                const quotationIds = quotesData.map((q: any) => q.id);
-
-                let profilesMap: Record<string, any> = {};
-                let sellerCatalogMap: Record<string, QuotationSellerDirectoryRow> = {};
-                let locationsMap: Record<string, any> = {};
-                let ordersByQuotationId: Record<string, any> = {};
-
-                /**
-                 * Ejecuta una consulta filtrada por identificadores en bloques.
-                 *
-                 * Antes estas consultas enviaban los miles de identificadores de una sola
-                 * vez. Con mas de dos mil cotizaciones la URL supera los 70 KB y el
-                 * servidor la rechaza, de modo que los pedidos vinculados, las
-                 * aprobaciones de descuento y las ubicaciones dejaban de cargarse. Y como
-                 * el error se descartaba, la pantalla se mostraba incompleta sin avisar.
-                 */
-                const fetchByIdChunks = async <T,>(
-                    ids: string[],
-                    runQuery: (chunk: string[]) => PromiseLike<{ data: T[] | null; error: any }>
-                ): Promise<T[]> => {
-                    const chunkResults = await Promise.all(
-                        chunkArray(ids, ID_FILTER_CHUNK_SIZE).map((chunk) => runQuery(chunk))
-                    );
-
-                    const rows: T[] = [];
-                    for (const { data, error } of chunkResults) {
-                        if (error) throw error;
-                        if (data) rows.push(...data);
-                    }
-                    return rows;
-                };
-
-                // Parallel fetches
-                const promises = [];
-
-                if (sellerIds.length > 0) {
-                    promises.push(
-                        fetchByIdChunks<any>(sellerIds, (chunk) =>
-                            supabase
-                                .from('profiles')
-                                .select('id, email, full_name, role')
-                                .in('id', chunk)
-                        ).then((rows) => {
-                            rows.forEach((p) => profilesMap[p.id] = p);
-                        })
-                    );
-                }
-
-                if (sellerCatalogIds.length > 0) {
-                    promises.push(
-                        fetchByIdChunks<QuotationSellerDirectoryRow>(sellerCatalogIds, (chunk) =>
-                            supabase
-                                .from('quotation_sellers')
-                                .select('id, name, email, linked_profile_id, active, created_at, created_by, updated_at')
-                                .in('id', chunk)
-                        ).then((rows) => {
-                            rows.forEach((seller) => {
-                                sellerCatalogMap[seller.id] = seller;
-                            });
-                        })
-                    );
-                }
-
-                if (quotationIds.length > 0) {
-                    promises.push(
-                        fetchByIdChunks<any>(quotationIds, (chunk) =>
-                            supabase
-                                .from('seller_locations')
-                                .select('quotation_id, lat, lng')
-                                .in('quotation_id', chunk)
-                        ).then((rows) => {
-                            rows.forEach((l) => locationsMap[l.quotation_id] = l);
-                        })
-                    );
-                    promises.push(
-                        // Cada bloque llega ordenado de mas reciente a mas antigua y los
-                        // bloques no comparten identificadores, de modo que conservar la
-                        // primera aparicion sigue dando la aprobacion mas reciente.
-                        fetchByIdChunks<any>(quotationIds, (chunk) =>
-                            supabase
-                                .from('approval_requests')
-                                .select('id, entity_id, status, approval_type, requested_at, payload')
-                                .eq('approval_type', 'extra_discount')
-                                .in('entity_id', chunk)
-                                .order('requested_at', { ascending: false })
-                        ).then((rows) => {
-                            rows.forEach((a: any) => {
-                                if (!a.entity_id) return;
-                                if (!locationsMap[`approval-${a.entity_id}`]) {
-                                    locationsMap[`approval-${a.entity_id}`] = a;
-                                }
-                            });
-                        })
-                    );
-                    promises.push(
-                        fetchByIdChunks<any>(quotationIds, (chunk) =>
-                            supabase
-                                .from('orders')
-                                .select('id, folio, quotation_id, status')
-                                .in('quotation_id', chunk)
-                        ).then((rows) => {
-                            rows.forEach((order) => {
-                                if (String(order.status || '').toLowerCase() === 'cancelled') return;
-                                if (!order.quotation_id || ordersByQuotationId[order.quotation_id]) return;
-                                ordersByQuotationId[order.quotation_id] = order;
-                            });
-                        })
-                    );
-                }
-
-                await Promise.all(promises);
-
-                const formattedData = quotesData.map((q: any) => {
-                    const sellerProfile = profilesMap[q.seller_id];
-                    const directorySeller = q.seller_catalog_id ? sellerCatalogMap[q.seller_catalog_id] : null;
-                    const loc = locationsMap[q.id];
-                    const linkedOrder = ordersByQuotationId[q.id] || null;
-                    const isConverted = Boolean(linkedOrder?.id || q.status === 'approved');
-                    // Handle both object and array join formats
-                    const client = Array.isArray(q.clients) ? q.clients[0] : q.clients;
-
-                    return {
-                        ...q,
-                        client: client,
-                        seller: sellerProfile,
-                        client_name: client?.name || 'Unknown Client',
-                        client_address: client?.address || client?.comuna || 'Sin Dirección',
-                        client_phone: client?.phone || 'Sin Teléfono',
-                        client_email: client?.email || 'Sin Correo',
-                        client_contact: client?.purchase_contact || 'Sin Nombre de Contacto',
-                        client_giro: client?.giro || '',
-                        client_comuna: client?.comuna || '',
-                        seller_email: q.seller_email_snapshot || directorySeller?.email || sellerProfile?.email || 'N/A',
-                        seller_name: q.seller_name_snapshot || directorySeller?.name || getSellerDisplayName(sellerProfile),
-                        seller_role: sellerProfile?.role || null,
-                        seller_catalog: directorySeller,
-                        linked_order_id: linkedOrder?.id || null,
-                        linked_order_folio: linkedOrder?.folio || null,
-                        linked_order_status: linkedOrder?.status || null,
-                        has_order: isConverted,
-                        location: loc || null,
-                        items: typeof q.items === 'string' ? (() => { try { return JSON.parse(q.items) } catch { return [] } })() : (q.items || []),
-                        discount_approval: locationsMap[`approval-${q.id}`] || null
-                    };
-                });
-
-                setQuotations(formattedData);
-            }
-        } catch (error: any) {
-            console.error("Error fetching quotations:", error);
-            setFetchError(error?.message || 'No se pudieron cargar las cotizaciones.');
-        } finally {
-            setLoading(false);
-        }
-    }, [
-        canViewAll,
-        profile?.id,
-        activeFilter,
-        debouncedQuotationSearch,
-        currentPage
-    ]);
+    /** Vuelve a pedir la pagina visible (tras crear, editar, convertir, etc.). */
+    const fetchQuotations = useCallback(
+        () => queryClient.invalidateQueries({ queryKey: [QUOTATIONS_PAGE_QUERY_ROOT] }),
+        [queryClient]
+    );
 
     const upsertProductsCache = useCallback((incomingProducts: any[]) => {
         if (!Array.isArray(incomingProducts) || incomingProducts.length === 0) return;
@@ -836,18 +676,6 @@ const Quotations: React.FC = () => {
         );
         return () => window.clearTimeout(temporizador);
     }, [quotationSearch]);
-
-    // Cambiar de filtro o de busqueda devuelve a la primera pagina: conservar la actual
-    // dejaria al usuario en un tramo que quiza ya no existe en el nuevo conjunto.
-    useEffect(() => {
-        setCurrentPage(1);
-    }, [activeFilter, debouncedQuotationSearch]);
-
-    // La lista se recarga al cambiar de pagina o de filtro. Los catalogos auxiliares no,
-    // porque no dependen de la pagina que se este viendo.
-    useEffect(() => {
-        void fetchQuotations();
-    }, [fetchQuotations]);
 
     useEffect(() => {
         void fetchAvailableSellers();
@@ -2322,7 +2150,10 @@ const Quotations: React.FC = () => {
                 </div>
             )}
 
-            <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div
+                className={`grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4 transition-opacity ${refreshingQuotations ? 'opacity-60' : ''}`}
+                aria-busy={refreshingQuotations}
+            >
                 {loading ? (
                     Array(4).fill(0).map((_, i) => (
                         <div key={i} className="bg-white rounded-2xl p-4 h-32 animate-pulse shadow-sm"></div>
