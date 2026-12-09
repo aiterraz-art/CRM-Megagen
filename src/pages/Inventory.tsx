@@ -200,8 +200,9 @@ const Inventory = () => {
         }
     };
 
-    const fetchInventory = async () => {
-        setLoading(true);
+    /** `silent`: refresca sin volver a mostrar la pantalla de carga (tras guardar un cambio). */
+    const fetchInventory = async (options?: { silent?: boolean }) => {
+        if (!options?.silent) setLoading(true);
         try {
             const { data, error } = await (supabase.from('inventory') as any)
                 .select('id, sku, name, price, stock_qty, category, created_at, min_stock_alert, target_coverage_days, last_stock_reviewed_at, last_stock_reviewed_by, is_service_item, supplier_id, allow_sale_without_stock')
@@ -252,6 +253,7 @@ const Inventory = () => {
     const fetchRotationMetrics = async (options?: { search?: string; onlyAlerts?: boolean }) => {
         if (!canViewAnalytics) return;
 
+        rotationRequestedRef.current = true;
         setRotationLoading(true);
         try {
             const { data, error } = await supabase.rpc('get_inventory_rotation_metrics', {
@@ -418,13 +420,19 @@ const Inventory = () => {
         }
     };
 
+    // La rotacion (~150 KB y un calculo en la base) solo la usa su pestana: se pide la
+    // primera vez que se abre, no al entrar a Inventario.
+    const rotationRequestedRef = useRef(false);
+
     useEffect(() => {
         void fetchSuppliers();
         void fetchInventory();
-        if (canViewAnalytics) {
-            void fetchRotationMetrics({ search: '', onlyAlerts: false });
-        }
     }, [canViewAnalytics]);
+
+    useEffect(() => {
+        if (!canViewAnalytics || activeTab !== 'rotation' || rotationRequestedRef.current) return;
+        void fetchRotationMetrics({ search: '', onlyAlerts: false });
+    }, [activeTab, canViewAnalytics]);
 
     useEffect(() => {
         const timeoutId = window.setTimeout(() => {
@@ -551,15 +559,18 @@ const Inventory = () => {
         XLSX.writeFile(workbook, 'lista_precios_permanente.xlsx');
     };
 
+    /**
+     * Refresco tras guardar un cambio. Antes pedia proveedores, inventario, rotacion y
+     * movimientos uno tras otro y mostraba otra vez la pantalla de carga; ahora van en
+     * paralelo, sin pantalla de carga, y solo lo que ya se habia abierto.
+     */
     const refreshAll = async () => {
-        await fetchSuppliers();
-        await fetchInventory();
-        if (canViewAnalytics) {
-            await fetchRotationMetrics();
-            if (activeTab === 'movements' || movementLoadedOnce) {
-                await fetchMovements(movementPage);
-            }
-        }
+        await Promise.all([
+            fetchSuppliers(),
+            fetchInventory({ silent: true }),
+            canViewAnalytics && rotationRequestedRef.current ? fetchRotationMetrics() : Promise.resolve(),
+            canViewAnalytics && (activeTab === 'movements' || movementLoadedOnce) ? fetchMovements(movementPage) : Promise.resolve(),
+        ]);
     };
 
     const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
@@ -747,7 +758,7 @@ const Inventory = () => {
                 throw syncError;
             }
 
-            await fetchInventory();
+            await fetchInventory({ silent: true });
             cancelPriceEdit();
             notify.success('Precio actualizado y guardado en la lista permanente.');
         } catch (error: any) {
