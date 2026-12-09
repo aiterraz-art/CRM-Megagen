@@ -278,13 +278,13 @@ describe('DuplicateGroupsPanel', () => {
         id: 'g1',
         primary: { id: 'a', name: 'Clinica Uno', email: 'uno@clinica.cl' },
         duplicates: [{ id: 'b', name: 'CLINICA UNO', phone: '912345678' }],
-        reasonsByClientId: { b: ['name', 'phone_name'] },
+        reasonsByClientId: { b: ['rut', 'name', 'phone_name'] },
     };
 
     it('muestra el grupo con los motivos en español y permite fusionar', () => {
         const onMerge = vi.fn();
         render(<DuplicateGroupsPanel duplicateGroups={[group]} canMerge mergingGroupId={null} onMerge={onMerge} />);
-        expect(screen.getByText(/Coincide por: nombre, nombre y teléfono/)).toBeTruthy();
+        expect(screen.getByText(/Coincide por: RUT, nombre, nombre y teléfono/)).toBeTruthy();
         fireEvent.click(screen.getByText('Fusionar Grupo'));
         expect(onMerge).toHaveBeenCalledWith('g1');
     });

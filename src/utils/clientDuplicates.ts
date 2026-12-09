@@ -12,6 +12,7 @@ type ClientUpdatePayload = ClientUpdate & {
 };
 
 export type DuplicateReason =
+    | 'rut'
     | 'name'
     | 'phone_name'
     | 'name_address'
@@ -66,7 +67,19 @@ const normalizeText = (value: string | null | undefined): string => value
 const normalizeRut = (value: string | null | undefined): string => {
     const clean = `${value || ''}`.replace(/[^0-9kK]/g, '').toUpperCase();
     if (clean.length < 2) return '';
-    return `${clean.slice(0, -1)}-${clean.slice(-1)}`;
+    // Los ceros a la izquierda no cambian el RUT: 012.345.678-5 y 12.345.678-5 son el mismo.
+    const body = clean.slice(0, -1).replace(/^0+/, '');
+    if (!body) return '';
+    return `${body}-${clean.slice(-1)}`;
+};
+
+/** Formas en que un RUT puede estar escrito en la base, para buscarlo con un filtro `in`. */
+const buildRutLookupVariants = (normalizedRut: string): string[] => {
+    if (!normalizedRut) return [];
+    const [body, dv] = normalizedRut.split('-');
+    const dotted = body.replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    const variants = [`${body}-${dv}`, `${body}${dv}`, `${dotted}-${dv}`];
+    return Array.from(new Set(variants.flatMap((variant) => [variant, variant.toLowerCase()])));
 };
 
 const normalizeEmail = (value: string | null | undefined): string => `${value || ''}`.trim().toLowerCase();
@@ -160,10 +173,27 @@ const getClientCompletenessScore = (client: Partial<ClientRow>) => {
     ].reduce((score, value) => score + (`${value || ''}`.trim() ? 1 : 0), 0);
 };
 
+/**
+ * Motivos por los que dos fichas parecen ser el mismo cliente.
+ *
+ * El RUT manda:
+ * - Mismo RUT: es el mismo cliente, aunque el nombre este escrito distinto.
+ * - RUT distintos: son clientes distintos, aunque se llamen igual (dos "Clinica Dental
+ *   Sonrisa" en comunas distintas no se fusionan).
+ * - Si a alguna de las dos le falta el RUT (leads y prospectos), el nombre debe coincidir y
+ *   ademas otro dato: telefono, direccion, contacto, oficina en la misma comuna o GPS cercano.
+ *   El nombre solo ya no basta.
+ */
 export const compareClientsForDuplicate = (
     a: Pick<ClientRow, 'rut' | 'name' | 'email' | 'phone' | 'address' | 'purchase_contact' | 'comuna' | 'office' | 'lat' | 'lng'>,
     b: Pick<ClientRow, 'rut' | 'name' | 'email' | 'phone' | 'address' | 'purchase_contact' | 'comuna' | 'office' | 'lat' | 'lng'>
 ): DuplicateReason[] => {
+    const rutA = normalizeRut(a.rut);
+    const rutB = normalizeRut(b.rut);
+    if (rutA && rutB) {
+        return rutA === rutB ? ['rut'] : [];
+    }
+
     const reasons: DuplicateReason[] = [];
 
     const nameA = normalizeText(a.name);
@@ -206,6 +236,8 @@ export const compareClientsForDuplicate = (
 
 const getDuplicateScore = (reasons: DuplicateReason[]) => reasons.reduce((score, reason) => {
     switch (reason) {
+        case 'rut':
+            return score + 20;
         case 'name':
             return score + 8;
         case 'phone_name':
@@ -223,7 +255,9 @@ const getDuplicateScore = (reasons: DuplicateReason[]) => reasons.reduce((score,
     }
 }, 0);
 
-const isStrongDuplicate = (reasons: DuplicateReason[]) => reasons.length > 0 && getDuplicateScore(reasons) >= 6;
+/** Mismo RUT, o (a falta de RUT) mismo nombre y al menos otro dato en comun. */
+const isStrongDuplicate = (reasons: DuplicateReason[]) =>
+    reasons.includes('rut') || (reasons.includes('name') && reasons.length >= 2);
 
 export const findDuplicateClientInList = (
     incoming: Pick<ClientRow, 'rut' | 'name' | 'email' | 'phone' | 'address' | 'purchase_contact' | 'comuna' | 'office' | 'lat' | 'lng'>,
@@ -298,6 +332,12 @@ export const findPotentialDuplicateClient = async (
 ): Promise<DuplicateMatch | null> => {
     const queries: Array<Promise<{ data: ClientRow[] | null; error: any }>> = [];
     const nameTokens = getSearchTokens(incoming.name);
+
+    // Primero por RUT, que es lo que identifica al cliente.
+    const rutVariants = buildRutLookupVariants(normalizeRut(incoming.rut));
+    if (rutVariants.length > 0) {
+        queries.push(supabase.from('clients').select('*').in('rut', rutVariants).limit(10) as any);
+    }
 
     nameTokens.forEach((token) => {
         queries.push(supabase.from('clients').select('*').ilike('name', `%${escapeLikePattern(token)}%`).limit(40) as any);
@@ -408,40 +448,61 @@ export const computeDuplicateClientGroups = (clients: ClientRow[]): DuplicateCli
     const reasonsByPair = new Map<string, DuplicateReason[]>();
 
     /**
-     * Solo se comparan clientes que comparten el nombre normalizado.
+     * Solo se comparan clientes que comparten RUT o nombre normalizado.
      *
-     * compareClientsForDuplicate exige esa coincidencia antes que cualquier otra cosa
-     * ("if (!sameName) return reasons"), de modo que dos clientes con nombres distintos
-     * nunca llegan a acumular motivos y jamas forman un duplicado. Agrupar por ese nombre
-     * y comparar solo dentro de cada grupo da exactamente el mismo resultado que recorrer
-     * todos los pares, pero sin el coste cuadratico: con 5.000 clientes eran doce millones
-     * y medio de comparaciones, casi dieciocho segundos con la interfaz congelada.
+     * compareClientsForDuplicate solo encuentra duplicados entre fichas con el mismo RUT o,
+     * a falta de RUT, con el mismo nombre. Agrupar por esas claves y comparar dentro de cada
+     * grupo da el mismo resultado que recorrer todos los pares, sin el coste cuadratico (con
+     * 5.000 clientes eran doce millones y medio de comparaciones y la pantalla se congelaba).
      *
-     * Los indices se agrupan en orden ascendente, asi que cada pareja se sigue generando
-     * con el indice menor primero y las claves de reasonsByPair no cambian.
+     * Los indices se agrupan en orden ascendente, asi que cada pareja se genera con el indice
+     * menor primero; una pareja que aparece en ambos grupos se compara una sola vez.
      */
-    const indicesByNormalizedName = new Map<string, number[]>();
-    clients.forEach((client, index) => {
-        const normalizedName = normalizeText(client.name);
-        if (!normalizedName) return;
-
-        const bucket = indicesByNormalizedName.get(normalizedName);
+    const buckets = new Map<string, number[]>();
+    const addToBucket = (key: string, index: number) => {
+        const bucket = buckets.get(key);
         if (bucket) bucket.push(index);
-        else indicesByNormalizedName.set(normalizedName, [index]);
+        else buckets.set(key, [index]);
+    };
+    clients.forEach((client, index) => {
+        const normalizedRut = normalizeRut(client.rut);
+        if (normalizedRut) addToBucket(`rut:${normalizedRut}`, index);
+        const normalizedName = normalizeText(client.name);
+        if (normalizedName) addToBucket(`name:${normalizedName}`, index);
     });
 
-    indicesByNormalizedName.forEach((indices) => {
+    const comparedPairs = new Set<string>();
+    // RUT de cada grupo en formacion (por raiz del union-find).
+    const rutByRoot = new Map<number, string>();
+    clients.forEach((client, index) => {
+        const normalizedRut = normalizeRut(client.rut);
+        if (normalizedRut) rutByRoot.set(index, normalizedRut);
+    });
+    buckets.forEach((indices) => {
         if (indices.length < 2) return;
 
         for (let position = 0; position < indices.length; position += 1) {
             for (let candidatePosition = position + 1; candidatePosition < indices.length; candidatePosition += 1) {
                 const index = indices[position];
                 const candidateIndex = indices[candidatePosition];
+                const pairKey = `${clients[index].id}:${clients[candidateIndex].id}`;
+                if (comparedPairs.has(pairKey)) continue;
+                comparedPairs.add(pairKey);
+
                 const reasons = compareClientsForDuplicate(clients[index], clients[candidateIndex]);
                 if (!isStrongDuplicate(reasons)) continue;
 
+                // Una ficha sin RUT puede parecerse a dos clientes con RUT distinto; unirlas
+                // los dejaria en el mismo grupo. Un grupo nunca mezcla dos RUT diferentes.
+                const rootA = unionFind.find(index);
+                const rootB = unionFind.find(candidateIndex);
+                const rutA = rutByRoot.get(rootA) || '';
+                const rutB = rutByRoot.get(rootB) || '';
+                if (rutA && rutB && rutA !== rutB) continue;
+
                 unionFind.union(index, candidateIndex);
-                reasonsByPair.set(`${clients[index].id}:${clients[candidateIndex].id}`, reasons);
+                rutByRoot.set(unionFind.find(index), rutA || rutB);
+                reasonsByPair.set(pairKey, reasons);
             }
         }
     });

@@ -64,6 +64,8 @@ export const normalizeSellerToken = (value: string): string => value
 
 export const formatDuplicateReasonLabel = (reason: DuplicateReason): string => {
     switch (reason) {
+        case 'rut':
+            return 'RUT';
         case 'name':
             return 'nombre';
         case 'phone_name':

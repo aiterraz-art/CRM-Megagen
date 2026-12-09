@@ -15,7 +15,7 @@ const DuplicateGroupsPanel = ({ duplicateGroups, canMerge, mergingGroupId, onMer
             <div>
                 <h3 className="text-lg font-black text-amber-900">Duplicados detectados</h3>
                 <p className="text-sm text-amber-800">
-                    Se detectaron {duplicateGroups.length} grupo(s) por coincidencia de nombre. La fusión conserva una ficha principal y mueve el historial.
+                    Se detectaron {duplicateGroups.length} grupo(s): mismo RUT o, en fichas sin RUT, mismo nombre y otro dato en común. La fusión conserva una ficha principal y mueve el historial.
                 </p>
             </div>
         </div>

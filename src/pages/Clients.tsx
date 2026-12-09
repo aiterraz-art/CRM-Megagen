@@ -348,21 +348,22 @@ const ClientsContent = () => {
     };
 
     /**
-     * Carga los clientes que comparten nombre normalizado con algun otro.
+     * Carga los clientes que comparten RUT o nombre normalizado con algun otro.
      *
      * La deteccion de duplicados necesita ver la cartera entera, pero solo puede agrupar
-     * clientes con el mismo nombre normalizado, de modo que basta con traer esos. Hoy no
-     * hay ninguno en produccion, asi que en la practica no cuesta nada.
+     * fichas con el mismo RUT o, a falta de RUT, con el mismo nombre, de modo que basta con
+     * traer esas. Hoy no hay ninguna en produccion, asi que en la practica no cuesta nada.
      */
     const fetchDuplicateCandidates = async () => {
         try {
-            const { data: grupos, error: gruposError } = await supabase
-                .from('vw_client_duplicate_names')
+            const { data: grupos, error: gruposError } = await (supabase as any)
+                .from('vw_client_duplicate_candidates')
                 .select('client_ids');
 
             if (gruposError) throw gruposError;
 
-            const ids = (grupos || []).flatMap((grupo: any) => (grupo?.client_ids || []) as string[]);
+            // Una ficha puede estar en un grupo por RUT y en otro por nombre.
+            const ids = Array.from(new Set((grupos || []).flatMap((grupo: any) => (grupo?.client_ids || []) as string[])));
             if (ids.length === 0) {
                 setDuplicateCandidates([]);
                 return;
