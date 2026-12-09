@@ -23,37 +23,43 @@ import { usePersistentFormState } from '../hooks/usePersistentFormState';
 import { Database } from '../types/supabase';
 
 import { notify, confirmAction } from '../utils/feedback';
-type InventoryItem = Database['public']['Tables']['inventory']['Row'] & { sku?: string | null };
-type SupplierRow = Database['public']['Tables']['suppliers']['Row'];
-type InventoryMovement = Database['public']['Tables']['inventory_movements']['Row'] & {
-    inventory?: Pick<InventoryItem, 'id' | 'sku' | 'name' | 'category'> | null;
-    profile?: { full_name?: string | null; email?: string | null } | null;
-};
-type RotationMetric = Database['public']['Functions']['get_inventory_rotation_metrics']['Returns'][number];
-type ImportType = 'stock' | 'pricing';
-type InventoryTab = 'stock' | 'rotation' | 'movements';
-type ImportableShipment = Pick<Database['public']['Tables']['inbound_shipments']['Row'], 'id' | 'supplier_name' | 'status' | 'eta_date'>;
-type ImportableShipmentItem = Pick<Database['public']['Tables']['inbound_shipment_items']['Row'], 'id' | 'shipment_id' | 'product_id' | 'product_name_snapshot' | 'sku_snapshot' | 'qty'>;
-const MOVEMENTS_PAGE_SIZE = 100;
-
-const MOVEMENT_REASON_OPTIONS = [
-    { value: 'stock_count', label: 'Conteo de stock' },
-    { value: 'correction', label: 'Corrección' },
-    { value: 'damage', label: 'Merma / daño' },
-    { value: 'sample_use', label: 'Muestra / uso interno' },
-    { value: 'other', label: 'Otro' }
-];
-
-const createEmptyNewProduct = () => ({
-    sku: '',
-    name: '',
-    price: 0,
-    stock_qty: 0,
-    category: 'General',
-    supplier_id: '',
-    allow_sale_without_stock: false
-});
-
+import {
+    type InventoryItem,
+    type SupplierRow,
+    type InventoryMovement,
+    type RotationMetric,
+    type ImportType,
+    type InventoryTab,
+    type ImportableShipment,
+    type ImportableShipmentItem,
+    MOVEMENTS_PAGE_SIZE,
+    createEmptyNewProduct,
+    normalizeHeader,
+    normalizeSku,
+    parseImportedPrice,
+    getValueByAliases,
+    getValueByExactAliases,
+    formatDate,
+    formatDateTime,
+    formatCurrency,
+    getMovementOriginLabel,
+    getMovementUserLabel,
+    getProfileMovementLabel,
+    isMissingBackendFeatureError,
+    getRotationAlertClass,
+    parseSupplierPlanDays,
+    buildRotationPlanRow,
+} from '../components/inventory/inventoryHelpers';
+import NewProductModal from '../components/inventory/NewProductModal';
+import ProductHistoryModal from '../components/inventory/ProductHistoryModal';
+import {
+    CoverageTargetModal,
+    MinStockModal,
+    StockAdjustmentModal,
+    StockPolicyModal,
+    StockReceiptModal,
+    SupplierAssignmentModal,
+} from '../components/inventory/InventoryItemModals';
 const Inventory = () => {
     const navigate = useNavigate();
     const { hasPermission, profile } = useUser();
@@ -156,133 +162,6 @@ const Inventory = () => {
     }, [canManageInventory, newProductDraft.hasRestoredDraft, newProductDraft.restoredIsOpen]);
     const fileInputRef = useRef<HTMLInputElement>(null);
 
-    const normalizeHeader = (value: string) =>
-        value
-            .toLowerCase()
-            .normalize('NFD')
-            .replace(/[\u0300-\u036f]/g, '')
-            .replace(/[^a-z0-9]/g, '');
-
-    const normalizeSku = (value: unknown) =>
-        String(value || '')
-            .trim()
-            .replace(/^'+/, '')
-            .toUpperCase();
-
-    const parseImportedPrice = (value: unknown) => {
-        if (typeof value === 'number') {
-            return Number.isFinite(value) ? Math.max(0, value) : NaN;
-        }
-
-        const raw = String(value ?? '').trim();
-        if (!raw) return NaN;
-
-        const cleaned = raw
-            .replace(/\s+/g, '')
-            .replace(/[^\d,.-]/g, '');
-
-        if (!cleaned) return NaN;
-
-        if (/^-?\d+$/.test(cleaned)) {
-            return Math.max(0, Number(cleaned));
-        }
-
-        const lastDot = cleaned.lastIndexOf('.');
-        const lastComma = cleaned.lastIndexOf(',');
-        const lastSeparator = Math.max(lastDot, lastComma);
-
-        if (lastSeparator >= 0) {
-            const decimals = cleaned.length - lastSeparator - 1;
-
-            if (decimals === 0 || decimals === 3) {
-                const integerLike = Number(cleaned.replace(/[.,]/g, ''));
-                return Number.isFinite(integerLike) ? Math.max(0, integerLike) : NaN;
-            }
-
-            const normalized =
-                lastComma > lastDot
-                    ? cleaned.replace(/\./g, '').replace(',', '.')
-                    : cleaned.replace(/,/g, '');
-
-            const decimalLike = Number(normalized);
-            if (Number.isFinite(decimalLike)) {
-                return Math.max(0, decimalLike);
-            }
-        }
-
-        const digitsOnly = Number(cleaned.replace(/[^\d-]/g, ''));
-        return Number.isFinite(digitsOnly) ? Math.max(0, digitsOnly) : NaN;
-    };
-
-    const getValueByAliases = (row: Record<string, unknown>, aliases: string[]) => {
-        const normalizedAliases = aliases.map(normalizeHeader);
-        for (const [key, value] of Object.entries(row)) {
-            const normalizedKey = normalizeHeader(key);
-            if (normalizedAliases.some((alias) => normalizedKey.includes(alias))) {
-                return value;
-            }
-        }
-        return null;
-    };
-
-    const getValueByExactAliases = (row: Record<string, unknown>, aliases: string[]) => {
-        const normalizedAliases = new Set(aliases.map(normalizeHeader));
-        for (const [key, value] of Object.entries(row)) {
-            if (normalizedAliases.has(normalizeHeader(key))) {
-                return value;
-            }
-        }
-        return null;
-    };
-
-    const formatDate = (value?: string | null) => {
-        if (!value) return 'Sin fecha';
-        return new Date(value).toLocaleDateString('es-CL', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric'
-        });
-    };
-
-    const formatDateTime = (value?: string | null) => {
-        if (!value) return 'Sin registro';
-        return new Date(value).toLocaleString('es-CL', {
-            day: '2-digit',
-            month: '2-digit',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    };
-
-    const formatCurrency = (value: number | null | undefined) =>
-        new Intl.NumberFormat('es-CL', {
-            style: 'currency',
-            currency: 'CLP',
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0
-        }).format(Number(value || 0));
-
-    const getMovementOriginLabel = (movement: InventoryMovement) => {
-        if (movement.shipment_id) return 'Embarque';
-        if (movement.order_id) return 'Venta';
-        if (movement.source_table === 'inventory_stock_import') return 'Importación masiva';
-        if (movement.source_table === 'inventory_manual_receipt') return 'Ingreso manual';
-        return 'Ajuste';
-    };
-
-    const getMovementUserLabel = (movement: InventoryMovement) => {
-        if (movement.profile?.full_name?.trim()) return movement.profile.full_name.trim();
-        if (movement.profile?.email) return movement.profile.email.split('@')[0];
-        return 'Sistema';
-    };
-
-    const getProfileMovementLabel = (profileRow: { full_name?: string | null; email?: string | null }) => {
-        if (profileRow.full_name?.trim()) return profileRow.full_name.trim();
-        if (profileRow.email) return profileRow.email.split('@')[0];
-        return 'Sistema';
-    };
-
     const inventoryCategories = useMemo(
         () => Array.from(new Set(items.map((item) => item.category || 'General'))).sort(),
         [items]
@@ -299,22 +178,6 @@ const Inventory = () => {
         () => new Map(items.map((item) => [item.id, item])),
         [items]
     );
-
-    const isMissingBackendFeatureError = (error: any) => {
-        const message = String(error?.message || error || '').toLowerCase();
-        return (
-            message.includes('does not exist') ||
-            message.includes('could not find the function') ||
-            message.includes('schema cache') ||
-            message.includes('inventory_movements') ||
-            message.includes('supplier_id') ||
-            message.includes('allow_sale_without_stock') ||
-            message.includes('suppliers') ||
-            message.includes('target_coverage_days') ||
-            message.includes('last_stock_reviewed') ||
-            message.includes('min_stock_alert')
-        );
-    };
 
     const fetchSuppliers = async () => {
         try {
@@ -1287,44 +1150,24 @@ const Inventory = () => {
         [rotationSupplierFilter, supplierMap]
     );
 
-    const supplierPlanCoverageValue = Math.max(1, Math.trunc(Number(supplierPlanCoverageDays || 0)) || 30);
-    const supplierPlanLeadTimeValue = Math.max(0, Math.trunc(Number(supplierPlanLeadTimeDays || 0)) || 0);
-    const supplierPlanSafetyValue = Math.max(0, Math.trunc(Number(supplierPlanSafetyDays || 0)) || 0);
+    const {
+        coverageDays: supplierPlanCoverageValue,
+        leadTimeDays: supplierPlanLeadTimeValue,
+        safetyDays: supplierPlanSafetyValue,
+    } = parseSupplierPlanDays(supplierPlanCoverageDays, supplierPlanLeadTimeDays, supplierPlanSafetyDays);
     const supplierPlanningEnabled = Boolean(selectedRotationSupplier);
 
     const rotationDisplayRows = useMemo(() => {
+        const plan = {
+            enabled: supplierPlanningEnabled,
+            coverageDays: supplierPlanCoverageValue,
+            leadTimeDays: supplierPlanLeadTimeValue,
+            safetyDays: supplierPlanSafetyValue,
+        };
         const mappedRows = filteredRotationMetrics.map((metric) => {
             const item = inventoryById.get(metric.inventory_id) || null;
             const supplier = supplierMap.get(item?.supplier_id || '') || null;
-            const avgDailySales = Math.max(Number(metric.avg_daily_sales || 0), 0);
-            const planningCoverageDays = supplierPlanningEnabled ? supplierPlanCoverageValue : Math.max(1, Math.trunc(Number(metric.target_coverage_days || 30)));
-            const planningLeadTimeDays = supplierPlanningEnabled ? supplierPlanLeadTimeValue : 0;
-            const planningSafetyDays = supplierPlanningEnabled ? supplierPlanSafetyValue : 0;
-            const planningTargetDays = planningCoverageDays + planningLeadTimeDays + planningSafetyDays;
-            const planningTargetStock = Math.max(
-                Math.max(0, metric.min_stock_alert || 0),
-                Math.ceil(avgDailySales * planningTargetDays)
-            );
-            const planningSuggestedQty = Math.max(0, planningTargetStock - Math.max(0, metric.stock_qty || 0));
-            const displayedSuggestedQty = supplierPlanningEnabled ? planningSuggestedQty : Math.max(0, metric.suggested_reorder_qty || 0);
-            const displayedObjectiveDays = supplierPlanningEnabled ? planningCoverageDays : Math.max(1, Math.trunc(Number(metric.target_coverage_days || 30)));
-
-            return {
-                metric,
-                item,
-                supplier,
-                supplierName: supplier?.name || 'Sin proveedor',
-                avgDailySales,
-                planningCoverageDays,
-                planningLeadTimeDays,
-                planningSafetyDays,
-                planningTargetDays,
-                planningTargetStock,
-                planningSuggestedQty,
-                displayedSuggestedQty,
-                displayedObjectiveDays,
-                estimatedLineCost: displayedSuggestedQty * Math.max(0, Number(item?.price || 0))
-            };
+            return buildRotationPlanRow(metric, item, supplier, plan);
         });
 
         return mappedRows.filter((row) => {
@@ -1543,16 +1386,6 @@ const Inventory = () => {
         : [];
 
     // Contenido compartido entre la tabla (escritorio) y las tarjetas (móvil).
-    const getRotationAlertClass = (alertLevel: RotationMetric['alert_level']) => (
-        alertLevel === 'critical'
-            ? 'border-rose-200 bg-rose-50 text-rose-700'
-            : alertLevel === 'low'
-                ? 'border-amber-200 bg-amber-50 text-amber-700'
-            : alertLevel === 'warning'
-                    ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
-                    : 'border-emerald-200 bg-emerald-50 text-emerald-700'
-    );
-
     const renderPriceCell = (item: InventoryItem) => (
         canManagePricing && editingPriceId === item.id ? (
             <div className="flex items-center justify-center gap-2">
@@ -2686,545 +2519,108 @@ const Inventory = () => {
             )}
 
             {selectedHistoryItem && (
-                <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-h-[85vh] sm:max-w-4xl sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-gray-900 p-5 text-white sm:p-6">
-                            <div>
-                                <h3 className="text-lg font-bold">Historial de producto</h3>
-                                <p className="mt-1 text-xs font-mono text-gray-400">{selectedHistoryItem.sku} · {selectedHistoryItem.name}</p>
-                            </div>
-                            <button onClick={() => setSelectedHistoryItem(null)} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={20} />
-                            </button>
-                        </div>
-
-                        <div className="space-y-6 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            {loadingHistory ? (
-                                <div className="space-y-3">
-                                    {[1, 2, 3].map((index) => <div key={index} className="h-14 animate-pulse rounded-xl bg-gray-50" />)}
-                                </div>
-                            ) : (
-                                <>
-                                    <div>
-                                        <div className="mb-3 flex items-center gap-2">
-                                            <ClipboardList size={18} className="text-indigo-600" />
-                                            <h4 className="text-lg font-black text-slate-900">Ventas</h4>
-                                        </div>
-                                        {salesHistoryData.length === 0 ? (
-                                            <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm font-medium text-slate-500">
-                                                No hay ventas registradas para este producto.
-                                            </div>
-                                        ) : (
-                                            <div className="overflow-x-auto">
-                                            <table className="w-full min-w-[420px] text-left">
-                                                <thead>
-                                                    <tr className="border-b border-slate-100">
-                                                        <th className="pb-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Fecha</th>
-                                                        <th className="pb-3 text-[10px] font-black uppercase tracking-widest text-slate-400">Tipo</th>
-                                                        <th className="pb-3 text-center text-[10px] font-black uppercase tracking-widest text-slate-400">Cotización</th>
-                                                        <th className="pb-3 text-right text-[10px] font-black uppercase tracking-widest text-slate-400">Cantidad</th>
-                                                    </tr>
-                                                </thead>
-                                                <tbody className="divide-y divide-slate-50">
-                                                    {salesHistoryData.map((record: any, index) => (
-                                                        <tr key={index}>
-                                                            <td className="py-4 text-xs font-bold text-slate-700">
-                                                                {formatDate(record.created_at)} <span className="ml-1 text-[10px] font-medium text-slate-400">{new Date(record.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                                                            </td>
-                                                            <td className="py-4">
-                                                                <span className="rounded-md border border-red-100 bg-red-50 px-2 py-1 text-[10px] font-bold uppercase tracking-wide text-red-600">
-                                                                    Venta
-                                                                </span>
-                                                            </td>
-                                                            <td className="py-4 text-center">
-                                                                <span className="font-mono text-xs font-bold text-indigo-600">
-                                                                    #{record.orders?.quotations?.folio || 'N/A'}
-                                                                </span>
-                                                            </td>
-                                                            <td className="py-4 text-right">
-                                                                <span className="font-bold text-red-600">-{record.quantity}</span>
-                                                            </td>
-                                                        </tr>
-                                                    ))}
-                                                </tbody>
-                                            </table>
-                                            </div>
-                                        )}
-                                    </div>
-
-                                    <div>
-                                        <div className="mb-3 flex items-center gap-2">
-                                            <History size={18} className="text-emerald-600" />
-                                            <h4 className="text-lg font-black text-slate-900">Movimientos auditados</h4>
-                                        </div>
-                                        {movementHistoryData.length === 0 ? (
-                                            <div className="rounded-2xl border border-dashed border-slate-200 p-6 text-center text-sm font-medium text-slate-500">
-                                                No hay movimientos auditados registrados todavía para este producto.
-                                            </div>
-                                        ) : (
-                                            <div className="space-y-3">
-                                                {movementHistoryData.map((movement) => (
-                                                    <div key={movement.id} className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
-                                                        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-                                                            <div>
-                                                                <p className="font-black text-slate-900">{movement.movement_type}</p>
-                                                                <p className="mt-1 text-xs font-bold uppercase tracking-widest text-slate-400">
-                                                                    {movement.reason_code} · {formatDateTime(movement.created_at)}
-                                                                </p>
-                                                                {movement.reason_note && <p className="mt-2 text-sm text-slate-600">{movement.reason_note}</p>}
-                                                            </div>
-                                                            <div className="grid grid-cols-3 gap-3 text-center text-sm font-bold text-slate-700">
-                                                                <div className="rounded-xl bg-white px-3 py-2">Antes<br />{movement.stock_before}</div>
-                                                                <div className="rounded-xl bg-white px-3 py-2">Cantidad<br />{movement.direction === 'out' ? '-' : '+'}{movement.qty}</div>
-                                                                <div className="rounded-xl bg-white px-3 py-2">Después<br />{movement.stock_after}</div>
-                                                            </div>
-                                                        </div>
-                                                    </div>
-                                                ))}
-                                            </div>
-                                        )}
-                                    </div>
-                                </>
-                            )}
-                        </div>
-                    </div>
-                </div>
+                <ProductHistoryModal
+                    item={selectedHistoryItem}
+                    loading={loadingHistory}
+                    sales={salesHistoryData}
+                    movements={movementHistoryData}
+                    onClose={() => setSelectedHistoryItem(null)}
+                />
             )}
 
             {showNewProductModal && canManageInventory && (
-                <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-indigo-600 p-5 text-white sm:p-6">
-                            <h3 className="text-lg font-bold">Nuevo Producto</h3>
-                            <button onClick={() => setShowNewProductModal(false)} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <Plus size={20} className="rotate-45" />
-                            </button>
-                        </div>
-                        <form onSubmit={handleCreateProduct} className="space-y-4 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div>
-                                <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Código SKU</label>
-                                <input
-                                    type="text"
-                                    required
-                                    className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500"
-                                    value={newProduct.sku}
-                                    onChange={(event) => setNewProduct({ ...newProduct, sku: event.target.value })}
-                                />
-                            </div>
-                            <div>
-                                <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Nombre del Producto</label>
-                                <input
-                                    type="text"
-                                    required
-                                    className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500"
-                                    value={newProduct.name}
-                                    onChange={(event) => setNewProduct({ ...newProduct, name: event.target.value })}
-                                />
-                            </div>
-                            <div className="grid grid-cols-2 gap-4">
-                                <div>
-                                    <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Precio</label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500"
-                                        value={newProduct.price}
-                                        onChange={(event) => setNewProduct({ ...newProduct, price: Number(event.target.value) })}
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Stock</label>
-                                    <input
-                                        type="number"
-                                        min="0"
-                                        step="1"
-                                        className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500"
-                                        value={newProduct.stock_qty}
-                                        onChange={(event) => setNewProduct({ ...newProduct, stock_qty: Number(event.target.value) })}
-                                    />
-                                </div>
-                            </div>
-                            <div>
-                                <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Categoría</label>
-                                <input
-                                    type="text"
-                                    className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500"
-                                    value={newProduct.category}
-                                    onChange={(event) => setNewProduct({ ...newProduct, category: event.target.value })}
-                                />
-                            </div>
-                            <div>
-                                <label className="mb-1 block text-xs font-bold uppercase text-gray-400">Proveedor</label>
-                                <select
-                                    className="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-3 outline-none focus:ring-2 focus:ring-indigo-500"
-                                    value={newProduct.supplier_id}
-                                    onChange={(event) => setNewProduct({ ...newProduct, supplier_id: event.target.value })}
-                                >
-                                    <option value="">Sin proveedor asignado</option>
-                                    {activeSuppliers.map((supplier) => (
-                                        <option key={supplier.id} value={supplier.id}>
-                                            {supplier.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            {canManageStocklessOrders && (
-                                <label className="flex items-start gap-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-4">
-                                    <input
-                                        type="checkbox"
-                                        checked={newProduct.allow_sale_without_stock}
-                                        onChange={(event) => setNewProduct({ ...newProduct, allow_sale_without_stock: event.target.checked })}
-                                        className="mt-1 h-4 w-4 rounded border-violet-300 text-violet-600 focus:ring-violet-500"
-                                    />
-                                    <div>
-                                        <p className="text-sm font-black text-violet-900">Permitir convertir a pedido sin stock</p>
-                                        <p className="mt-1 text-xs font-medium text-violet-700">
-                                            Si lo marcas, este producto podrá generar pedidos aunque el stock disponible sea insuficiente. El stock podrá quedar negativo.
-                                        </p>
-                                    </div>
-                                </label>
-                            )}
-                            <div className="flex flex-col-reverse gap-3 pt-2 sm:flex-row sm:justify-end">
-                                <button type="button" onClick={() => setShowNewProductModal(false)} className="rounded-2xl border border-gray-200 px-5 py-3 font-bold text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button type="submit" disabled={isSaving} className="rounded-2xl bg-indigo-600 px-5 py-3 font-bold text-white shadow-lg shadow-indigo-100 disabled:opacity-60">
-                                    {isSaving ? 'Guardando...' : 'Crear Producto'}
-                                </button>
-                            </div>
-                        </form>
-                    </div>
-                </div>
+                <NewProductModal
+                    product={newProduct}
+                    onChange={setNewProduct}
+                    suppliers={activeSuppliers}
+                    canAllowWithoutStock={canManageStocklessOrders}
+                    saving={isSaving}
+                    onSubmit={handleCreateProduct}
+                    onClose={() => setShowNewProductModal(false)}
+                />
             )}
 
             {supplierItem && canManageInventory && (
-                <div className="fixed inset-0 z-[2005] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-cyan-600 p-5 text-white sm:p-6">
-                            <div>
-                                <p className="text-[11px] font-black uppercase tracking-[0.3em] text-cyan-100">Proveedor del Producto</p>
-                                <h3 className="text-lg font-black sm:text-xl">{supplierItem.name}</h3>
-                            </div>
-                            <button onClick={closeSupplierModal} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                                <p className="text-sm font-bold text-slate-800">SKU: {supplierItem.sku || 'SIN-SKU'}</p>
-                                <p className="mt-1 text-xs text-slate-500">Asigna el proveedor principal para filtrar productos al crear órdenes de compra.</p>
-                            </div>
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Proveedor asignado</label>
-                                <select
-                                    value={supplierValue}
-                                    onChange={(event) => setSupplierValue(event.target.value)}
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-cyan-300"
-                                >
-                                    <option value="">Sin proveedor asignado</option>
-                                    {activeSuppliers.map((supplier) => (
-                                        <option key={supplier.id} value={supplier.id}>
-                                            {supplier.name}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <button onClick={closeSupplierModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button onClick={() => void saveSupplierAssignment()} disabled={savingSupplier} className="rounded-2xl bg-cyan-600 px-5 py-3 font-black text-white shadow-lg shadow-cyan-100 disabled:opacity-60">
-                                    {savingSupplier ? 'Guardando...' : 'Guardar proveedor'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <SupplierAssignmentModal
+                    item={supplierItem}
+                    value={supplierValue}
+                    onChange={setSupplierValue}
+                    suppliers={activeSuppliers}
+                    saving={savingSupplier}
+                    onClose={closeSupplierModal}
+                    onSave={() => void saveSupplierAssignment()}
+                />
             )}
 
             {stockPolicyItem && canManageStocklessOrders && (
-                <div className="fixed inset-0 z-[2006] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-violet-600 p-5 text-white sm:p-6">
-                            <div>
-                                <p className="text-[11px] font-black uppercase tracking-[0.3em] text-violet-100">Política de Stock</p>
-                                <h3 className="text-lg font-black sm:text-xl">{stockPolicyItem.name}</h3>
-                            </div>
-                            <button onClick={closeStockPolicyModal} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                                <p className="text-sm font-bold text-slate-800">SKU: {stockPolicyItem.sku || 'SIN-SKU'}</p>
-                                <p className="mt-1 text-xs text-slate-500">
-                                    Define si este producto puede convertirse a pedido aunque el stock actual no alcance. Si lo permites, el stock podrá quedar negativo.
-                                </p>
-                            </div>
-                            <label className="flex items-start gap-3 rounded-2xl border border-violet-100 bg-violet-50 px-4 py-4">
-                                <input
-                                    type="checkbox"
-                                    checked={stockPolicyValue}
-                                    onChange={(event) => setStockPolicyValue(event.target.checked)}
-                                    className="mt-1 h-4 w-4 rounded border-violet-300 text-violet-600 focus:ring-violet-500"
-                                />
-                                <div>
-                                    <p className="text-sm font-black text-violet-900">Permitir pedido sin stock</p>
-                                    <p className="mt-1 text-xs font-medium text-violet-700">
-                                        Úsalo solo en productos que deban poder venderse bajo pedido o con reposición posterior.
-                                    </p>
-                                </div>
-                            </label>
-                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <button onClick={closeStockPolicyModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button onClick={() => void saveStockPolicy()} disabled={savingStockPolicy} className="rounded-2xl bg-violet-600 px-5 py-3 font-black text-white shadow-lg shadow-violet-100 disabled:opacity-60">
-                                    {savingStockPolicy ? 'Guardando...' : 'Guardar política'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <StockPolicyModal
+                    item={stockPolicyItem}
+                    allowWithoutStock={stockPolicyValue}
+                    onChange={setStockPolicyValue}
+                    saving={savingStockPolicy}
+                    onClose={closeStockPolicyModal}
+                    onSave={() => void saveStockPolicy()}
+                />
             )}
 
             {adjustmentItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2010] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-lg sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-slate-900 p-5 text-white sm:p-6">
-                            <div>
-                                <p className="text-[11px] font-black uppercase tracking-[0.3em] text-indigo-300">Ajuste Manual</p>
-                                <h3 className="text-lg font-black sm:text-xl">{adjustmentItem.name}</h3>
-                            </div>
-                            <button onClick={closeAdjustmentModal} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div className="rounded-2xl border border-slate-100 bg-slate-50 p-4">
-                                <p className="text-sm font-bold text-slate-800">Stock actual: {adjustmentItem.stock_qty || 0} uds</p>
-                                <p className="mt-1 text-xs text-slate-500">SKU {adjustmentItem.sku || 'SIN-SKU'} · Deja trazabilidad con motivo obligatorio.</p>
-                            </div>
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Nuevo stock</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={adjustmentStockValue}
-                                    onChange={(event) => setAdjustmentStockValue(event.target.value)}
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
-                                />
-                            </div>
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Motivo</label>
-                                <select
-                                    value={adjustmentReasonCode}
-                                    onChange={(event) => setAdjustmentReasonCode(event.target.value)}
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
-                                >
-                                    {MOVEMENT_REASON_OPTIONS.map((option) => (
-                                        <option key={option.value} value={option.value}>{option.label}</option>
-                                    ))}
-                                </select>
-                            </div>
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Comentario</label>
-                                <textarea
-                                    rows={4}
-                                    value={adjustmentReasonNote}
-                                    onChange={(event) => setAdjustmentReasonNote(event.target.value)}
-                                    placeholder="Opcional. Ej: conteo físico de bodega, corrección post venta, merma detectada..."
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-medium text-slate-700 outline-none focus:border-indigo-300"
-                                />
-                            </div>
-                            <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4 text-sm font-medium text-indigo-700">
-                                Diferencia: {Math.max(0, Math.trunc(Number(adjustmentStockValue || 0))) - (adjustmentItem.stock_qty || 0)} uds
-                            </div>
-                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <button onClick={closeAdjustmentModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button onClick={() => void saveManualStock()} disabled={savingAdjustment} className="rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-lg shadow-indigo-100 disabled:opacity-60">
-                                    {savingAdjustment ? 'Guardando...' : 'Guardar ajuste'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <StockAdjustmentModal
+                    item={adjustmentItem}
+                    stockValue={adjustmentStockValue}
+                    onStockChange={setAdjustmentStockValue}
+                    reasonCode={adjustmentReasonCode}
+                    onReasonCodeChange={setAdjustmentReasonCode}
+                    reasonNote={adjustmentReasonNote}
+                    onReasonNoteChange={setAdjustmentReasonNote}
+                    saving={savingAdjustment}
+                    onClose={closeAdjustmentModal}
+                    onSave={() => void saveManualStock()}
+                />
             )}
 
             {minStockItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2015] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-slate-900 p-5 text-white sm:p-6">
-                            <div>
-                                <p className="text-[11px] font-black uppercase tracking-[0.3em] text-amber-300">Mínimo Operativo</p>
-                                <h3 className="text-lg font-black sm:text-xl">{minStockItem.name}</h3>
-                            </div>
-                            <button onClick={closeMinStockModal} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Nuevo mínimo</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="1"
-                                    value={minStockValue}
-                                    onChange={(event) => setMinStockValue(event.target.value)}
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
-                                />
-                            </div>
-                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <button onClick={closeMinStockModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button onClick={() => void saveMinStock()} disabled={savingMinStock} className="rounded-2xl bg-amber-500 px-5 py-3 font-black text-white shadow-lg shadow-amber-100 disabled:opacity-60">
-                                    {savingMinStock ? 'Guardando...' : 'Guardar mínimo'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <MinStockModal
+                    item={minStockItem}
+                    value={minStockValue}
+                    onChange={setMinStockValue}
+                    saving={savingMinStock}
+                    onClose={closeMinStockModal}
+                    onSave={() => void saveMinStock()}
+                />
             )}
 
             {coverageItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2017] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-md sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-indigo-600 p-5 text-white sm:p-6">
-                            <div>
-                                <p className="text-[11px] font-black uppercase tracking-[0.3em] text-indigo-100">Cobertura Objetivo</p>
-                                <h3 className="text-lg font-black sm:text-xl">{coverageItem.name}</h3>
-                            </div>
-                            <button onClick={closeCoverageModal} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div className="rounded-2xl border border-indigo-100 bg-indigo-50 p-4">
-                                <p className="text-sm font-bold text-indigo-900">SKU: {coverageItem.sku || 'SIN-SKU'}</p>
-                                <p className="mt-1 text-xs text-indigo-700">
-                                    Define cuántos días de stock quieres cubrir para este producto. El sugerido de compra se recalcula usando este valor junto al promedio de venta.
-                                </p>
-                            </div>
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Días objetivo de cobertura</label>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    step="1"
-                                    value={coverageValue}
-                                    onChange={(event) => setCoverageValue(event.target.value)}
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-indigo-300"
-                                />
-                            </div>
-                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <button onClick={closeCoverageModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button onClick={() => void saveCoverageTarget()} disabled={savingCoverage} className="rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-lg shadow-indigo-100 disabled:opacity-60">
-                                    {savingCoverage ? 'Guardando...' : 'Guardar cobertura'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <CoverageTargetModal
+                    item={coverageItem}
+                    value={coverageValue}
+                    onChange={setCoverageValue}
+                    saving={savingCoverage}
+                    onClose={closeCoverageModal}
+                    onSave={() => void saveCoverageTarget()}
+                />
             )}
 
             {receiptItem && canManageStockControls && (
-                <div className="fixed inset-0 z-[2020] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
-                    <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-w-2xl sm:rounded-3xl">
-                        <div className="flex shrink-0 items-center justify-between gap-3 bg-emerald-600 p-5 text-white sm:p-6">
-                            <div>
-                                <p className="text-[11px] font-black uppercase tracking-[0.3em] text-emerald-100">Ingreso Manual</p>
-                                <h3 className="text-lg font-black sm:text-xl">{receiptItem.name}</h3>
-                            </div>
-                            <button onClick={closeReceiptModal} className="rounded-full p-2 transition-all hover:bg-white/20">
-                                <X size={18} />
-                            </button>
-                        </div>
-                        <div className="space-y-5 overflow-y-auto overscroll-contain p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-6">
-                            <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                                <div>
-                                    <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Cantidad a ingresar</label>
-                                    <input
-                                        type="number"
-                                        min="1"
-                                        step="1"
-                                        value={receiptQty}
-                                        onChange={(event) => setReceiptQty(event.target.value)}
-                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-emerald-300"
-                                    />
-                                </div>
-                                <div>
-                                    <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Embarque vinculado (opcional)</label>
-                                    <select
-                                        value={receiptShipmentId}
-                                        onChange={(event) => {
-                                            setReceiptShipmentId(event.target.value);
-                                            setReceiptShipmentItemId('');
-                                        }}
-                                        disabled={loadingReceiptSources}
-                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-emerald-300"
-                                    >
-                                        <option value="">Sin embarque</option>
-                                        {receiptShipments.map((shipment) => (
-                                            <option key={shipment.id} value={shipment.id}>
-                                                {shipment.supplier_name} · {shipment.status} · ETA {formatDate(shipment.eta_date)}
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            </div>
-
-                            {receiptShipmentId && (
-                                <div>
-                                    <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Línea del embarque</label>
-                                    <select
-                                        value={receiptShipmentItemId}
-                                        onChange={(event) => setReceiptShipmentItemId(event.target.value)}
-                                        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-800 outline-none focus:border-emerald-300"
-                                    >
-                                        <option value="">Selecciona la línea correspondiente</option>
-                                        {selectedShipmentItems.map((shipmentItem) => (
-                                            <option key={shipmentItem.id} value={shipmentItem.id}>
-                                                {(shipmentItem.sku_snapshot || 'SIN-SKU')} · {shipmentItem.product_name_snapshot} · {shipmentItem.qty} uds
-                                            </option>
-                                        ))}
-                                    </select>
-                                </div>
-                            )}
-
-                            <div>
-                                <label className="mb-2 block text-xs font-black uppercase tracking-[0.2em] text-slate-400">Observación</label>
-                                <textarea
-                                    rows={4}
-                                    value={receiptReasonNote}
-                                    onChange={(event) => setReceiptReasonNote(event.target.value)}
-                                    placeholder="Opcional. Ej: ingreso parcial de embarque, recepción manual por ajuste físico, etc."
-                                    className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-4 font-medium text-slate-700 outline-none focus:border-emerald-300"
-                                />
-                            </div>
-
-                            <div className="rounded-2xl border border-emerald-100 bg-emerald-50 p-4 text-sm font-medium text-emerald-700">
-                                Este ingreso sumará stock sin depender del cambio de estado del embarque. El embarque sigue sin mover stock automáticamente.
-                            </div>
-
-                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
-                                <button onClick={closeReceiptModal} className="rounded-2xl border border-slate-200 px-5 py-3 font-black text-slate-700">
-                                    Cancelar
-                                </button>
-                                <button onClick={() => void saveReceipt()} disabled={savingReceipt || loadingReceiptSources || (receiptShipmentId !== '' && receiptShipmentItemId === '')} className="rounded-2xl bg-emerald-600 px-5 py-3 font-black text-white shadow-lg shadow-emerald-100 disabled:opacity-60">
-                                    {savingReceipt ? 'Guardando...' : 'Registrar ingreso'}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <StockReceiptModal
+                    item={receiptItem}
+                    qty={receiptQty}
+                    onQtyChange={setReceiptQty}
+                    shipmentId={receiptShipmentId}
+                    onShipmentChange={(value) => {
+                        setReceiptShipmentId(value);
+                        setReceiptShipmentItemId('');
+                    }}
+                    shipmentItemId={receiptShipmentItemId}
+                    onShipmentItemChange={setReceiptShipmentItemId}
+                    note={receiptReasonNote}
+                    onNoteChange={setReceiptReasonNote}
+                    shipments={receiptShipments}
+                    shipmentItems={selectedShipmentItems}
+                    loadingSources={loadingReceiptSources}
+                    saving={savingReceipt}
+                    onClose={closeReceiptModal}
+                    onSave={() => void saveReceipt()}
+                />
             )}
         </div>
     );
