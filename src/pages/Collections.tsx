@@ -7,6 +7,7 @@ import { CollectionUploadRejected, parseCollectionsImportFile, uploadCollections
 import { sendCollectionPaymentEmail } from '../utils/collectionPaymentEmail';
 import { convertHeicToJpeg, isHeicLikeFile, materializeBrowserFile } from '../utils/heic';
 import ClientFormModal from '../components/modals/ClientFormModal';
+import ShowMoreButton from '../components/ShowMoreButton';
 import CollectionClientDetailModal from '../components/modals/CollectionClientDetailModal';
 import {
     buildCollectionsDebtSnapshotFromRows,
@@ -40,6 +41,8 @@ const PAYMENT_PROOFS_BUCKET = 'payment-proofs';
  * de dejar que el numero quede mal en silencio.
  */
 const COLLECTIONS_ROW_LIMIT = 5000;
+// Filas del historial de pagos que se dibujan por tramo.
+const PAID_LIST_STEP = 100;
 const MAX_COLLECTION_PROOF_BYTES = 20 * 1024 * 1024;
 const ALLOWED_COLLECTION_PROOF_TYPES = new Set([
     'application/pdf',
@@ -311,6 +314,17 @@ const Collections = () => {
             }
         });
     }, [paidRows, canFilterBySeller, sellerFilter, searchQuery, searchScope, paidSortField, paidSortDirection]);
+
+    // El historial de pagos se dibuja por tramos (ver ShowMoreButton); al cambiar la busqueda,
+    // el vendedor o el orden se vuelve al primer tramo, antes de dibujar.
+    const [paidVisibleCount, setPaidVisibleCount] = useState(PAID_LIST_STEP);
+    const paidListKey = [sellerFilter, searchQuery, searchScope, paidSortField, paidSortDirection].join('|');
+    const [paidListKeySeen, setPaidListKeySeen] = useState(paidListKey);
+    if (paidListKeySeen !== paidListKey) {
+        setPaidListKeySeen(paidListKey);
+        setPaidVisibleCount(PAID_LIST_STEP);
+    }
+    const visiblePaidRows = useMemo(() => filteredPaidRows.slice(0, paidVisibleCount), [filteredPaidRows, paidVisibleCount]);
 
     const filteredSummary = useMemo(() => {
         const base = !canFilterBySeller || sellerFilter === 'all'
@@ -1641,7 +1655,7 @@ const Collections = () => {
                 </div>
 
                 <div className="md:hidden space-y-3 max-h-[420px] overflow-y-auto">
-                    {filteredPaidRows.map((r) => (
+                    {visiblePaidRows.map((r) => (
                         <div key={r.id} className="border rounded-2xl p-4 space-y-3">
                             <div className="min-w-0">
                                 <p className="text-sm font-black text-gray-900 break-words">{r.client_name}</p>
@@ -1703,7 +1717,7 @@ const Collections = () => {
                             </tr>
                         </thead>
                         <tbody>
-                            {filteredPaidRows.map((r) => (
+                            {visiblePaidRows.map((r) => (
                                 <tr key={r.id} className="border-b last:border-0 align-top">
                                     <td className="py-2 pr-2">{r.client_name}</td>
                                     <td className="py-2 pr-2">{r.client_rut || '-'}</td>
@@ -1732,6 +1746,11 @@ const Collections = () => {
                     </table>
                     </div>
                     </div>
+                    <ShowMoreButton
+                        shown={visiblePaidRows.length}
+                        total={filteredPaidRows.length}
+                        onShowMore={() => setPaidVisibleCount((count) => count + PAID_LIST_STEP)}
+                    />
                 </div>
             </div>
         </div>

@@ -195,3 +195,20 @@ describe('ProductHistoryModal', () => {
         expect(screen.getByText(/No hay movimientos auditados/)).toBeTruthy();
     });
 });
+
+import ShowMoreButton from '../ShowMoreButton';
+
+describe('ShowMoreButton', () => {
+    it('muestra cuantos se ven y pide el siguiente tramo', () => {
+        const onShowMore = vi.fn();
+        render(<ShowMoreButton shown={100} total={4538} onShowMore={onShowMore} />);
+        expect(screen.getByText('Mostrando 100 de 4.538')).toBeTruthy();
+        fireEvent.click(screen.getByText('Mostrar más'));
+        expect(onShowMore).toHaveBeenCalled();
+    });
+
+    it('desaparece cuando ya se ve todo', () => {
+        const { container } = render(<ShowMoreButton shown={40} total={40} onShowMore={vi.fn()} />);
+        expect(container.textContent).toBe('');
+    });
+});

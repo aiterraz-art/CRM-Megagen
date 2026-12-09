@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
     AlertTriangle,
@@ -51,6 +51,7 @@ import {
     buildRotationPlanRow,
 } from '../components/inventory/inventoryHelpers';
 import NewProductModal from '../components/inventory/NewProductModal';
+import ShowMoreButton from '../components/ShowMoreButton';
 import ProductHistoryModal from '../components/inventory/ProductHistoryModal';
 import {
     CoverageTargetModal,
@@ -60,6 +61,9 @@ import {
     StockReceiptModal,
     SupplierAssignmentModal,
 } from '../components/inventory/InventoryItemModals';
+// Cuantas filas se dibujan por tramo en las listas largas.
+const LIST_STEP = 100;
+
 const Inventory = () => {
     const navigate = useNavigate();
     const { hasPermission, profile } = useUser();
@@ -1107,8 +1111,11 @@ const Inventory = () => {
         });
     };
 
+    // El filtro se calcula con la busqueda "diferida": el campo responde al instante y la
+    // lista se actualiza apenas el navegador queda libre.
+    const deferredSearch = useDeferredValue(search);
     const filteredItems = useMemo(() => {
-        const term = search.trim().toLowerCase();
+        const term = deferredSearch.trim().toLowerCase();
         return items.filter((item) => {
             if (stockSupplierFilter === 'none' && item.supplier_id) return false;
             if (stockSupplierFilter !== 'all' && stockSupplierFilter !== 'none' && (item.supplier_id || '') !== stockSupplierFilter) return false;
@@ -1119,7 +1126,18 @@ const Inventory = () => {
                 (item.sku?.toLowerCase() || '').includes(term)
             );
         });
-    }, [items, search, stockSupplierFilter]);
+    }, [items, deferredSearch, stockSupplierFilter]);
+
+    // Las listas largas se dibujan por tramos (ver ShowMoreButton). Al cambiar la busqueda o
+    // un filtro se vuelve al primer tramo; se ajusta durante el render, antes de dibujar.
+    const [stockVisibleCount, setStockVisibleCount] = useState(LIST_STEP);
+    const stockListKey = `${deferredSearch}|${stockSupplierFilter}`;
+    const [stockListKeySeen, setStockListKeySeen] = useState(stockListKey);
+    if (stockListKeySeen !== stockListKey) {
+        setStockListKeySeen(stockListKey);
+        setStockVisibleCount(LIST_STEP);
+    }
+    const visibleStockItems = useMemo(() => filteredItems.slice(0, stockVisibleCount), [filteredItems, stockVisibleCount]);
 
     const filteredRotationMetrics = useMemo(() => {
         return rotationMetrics.filter((metric) => {
@@ -1189,6 +1207,21 @@ const Inventory = () => {
         supplierPlanSafetyValue,
         supplierPlanningEnabled
     ]);
+
+    const [rotationVisibleCount, setRotationVisibleCount] = useState(LIST_STEP);
+    const rotationListKey = [
+        rotationSearch, rotationAlertFilter, rotationCategoryFilter, rotationSupplierFilter,
+        rotationRequestFilter, rotationSalesFilter, rotationPurchaseFilter, rotationOnlyAlerts,
+    ].join('|');
+    const [rotationListKeySeen, setRotationListKeySeen] = useState(rotationListKey);
+    if (rotationListKeySeen !== rotationListKey) {
+        setRotationListKeySeen(rotationListKey);
+        setRotationVisibleCount(LIST_STEP);
+    }
+    const visibleRotationRows = useMemo(
+        () => rotationDisplayRows.slice(0, rotationVisibleCount),
+        [rotationDisplayRows, rotationVisibleCount]
+    );
 
     const supplierPlanningRows = useMemo(
         () => (supplierPlanningEnabled ? rotationDisplayRows.filter((row) => row.item) : []),
@@ -1804,7 +1837,7 @@ const Inventory = () => {
                         <>
                         {/* Vista móvil: tarjetas */}
                         <div className="space-y-3 md:hidden">
-                            {filteredItems.map((item) => (
+                            {visibleStockItems.map((item) => (
                                 <div key={item.id} className="premium-card space-y-3 p-4">
                                     <div className="flex items-start gap-3">
                                         <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-gray-100 bg-gray-50">
@@ -1871,7 +1904,7 @@ const Inventory = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-gray-50">
-                                    {filteredItems.map((item) => (
+                                    {visibleStockItems.map((item) => (
                                         <tr key={item.id} className="group transition-colors hover:bg-gray-50/30">
                                             <td className="px-6 py-5">
                                                 <div className="flex items-center space-x-4">
@@ -1929,6 +1962,11 @@ const Inventory = () => {
                                 </div>
                             )}
                         </div>
+                        <ShowMoreButton
+                            shown={visibleStockItems.length}
+                            total={filteredItems.length}
+                            onShowMore={() => setStockVisibleCount((count) => count + LIST_STEP)}
+                        />
                         </>
                     )}
                 </div>
@@ -2181,7 +2219,7 @@ const Inventory = () => {
                         <>
                         {/* Vista móvil: tarjetas */}
                         <div className="space-y-3 md:hidden">
-                            {rotationDisplayRows.map((row) => {
+                            {visibleRotationRows.map((row) => {
                                 const { metric, supplierName } = row;
                                 return (
                                     <div key={metric.inventory_id} className="premium-card space-y-3 p-4">
@@ -2266,7 +2304,7 @@ const Inventory = () => {
                                     </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100">
-                                    {rotationDisplayRows.map((row) => {
+                                    {visibleRotationRows.map((row) => {
                                         const { metric, supplierName } = row;
                                         const alertClass = getRotationAlertClass(metric.alert_level);
 
@@ -2335,6 +2373,11 @@ const Inventory = () => {
                                 </div>
                             )}
                         </div>
+                        <ShowMoreButton
+                            shown={visibleRotationRows.length}
+                            total={rotationDisplayRows.length}
+                            onShowMore={() => setRotationVisibleCount((count) => count + LIST_STEP)}
+                        />
                         </>
                     )}
                     {warningCount > 0 && (
