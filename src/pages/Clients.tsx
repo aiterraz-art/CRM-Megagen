@@ -219,9 +219,9 @@ const fallbackRutLookup = async (normalizedRut: string, profileId?: string | nul
 /**
  * Lee la tabla de clientes completa, por tramos.
  *
- * PostgREST corta cada respuesta en `max-rows` filas (1000 en el Supabase autoalojado).
- * Con una sola consulta las importaciones masivas no veian a los clientes que quedaban
- * fuera del corte: los trataban como nuevos y el alta chocaba con el RUT ya existente.
+ * Hoy los servidores no fijan `max-rows` en PostgREST, asi que una sola consulta traeria
+ * todo. Se pide por tramos para que las importaciones sigan viendo la cartera completa si
+ * algun dia se configura ese limite (Supabase lo trae en 1000 por defecto en otros entornos).
  */
 const fetchAllClientRows = async <T,>(columns: string): Promise<T[]> => {
     const PAGE_SIZE = 1000;

@@ -231,6 +231,9 @@ type PaymentProofModalDraft = {
     updatedAt: string;
 };
 
+// Cuantos clientes muestra el selector por busqueda.
+const CLIENT_SELECTOR_LIMIT = 50;
+
 const withTimeout = async <T,>(promise: Promise<T>, timeoutMs: number, message: string): Promise<T> => {
     let timeoutId: ReturnType<typeof setTimeout> | null = null;
 
@@ -290,7 +293,11 @@ const Quotations: React.FC = () => {
     const [fetchError, setFetchError] = useState<string | null>(null);
     const [collectionsDebtWarning, setCollectionsDebtWarning] = useState<CollectionsDebtSnapshot | null>(null);
     const [collectionsDebtWarningLoading, setCollectionsDebtWarningLoading] = useState(false);
+    // Resultados del selector de clientes. Antes se descargaba la cartera completa (todas
+    // las columnas, ~1 MB) al abrir el modulo solo para filtrarla en el navegador; ahora se
+    // busca en la base mientras se escribe y se trae una pagina corta.
     const [availableClients, setAvailableClients] = useState<any[]>([]);
+    const [clientOptionsLoading, setClientOptionsLoading] = useState(false);
     const [quotationSearch, setQuotationSearch] = useState('');
     // La busqueda viaja a la base, asi que se espera a que el usuario deje de escribir.
     const [debouncedQuotationSearch, setDebouncedQuotationSearch] = useState('');
@@ -760,15 +767,6 @@ const Quotations: React.FC = () => {
         currentPage
     ]);
 
-    const fetchProducts = useCallback(async () => {
-        // Explicit columns: never fetch potential cost/margin fields to seller UI.
-        const { data } = await supabase
-            .from('inventory')
-            .select('id, sku, name, price, stock_qty, category')
-            .order('name');
-        if (data) setProducts(data);
-    }, []);
-
     const upsertProductsCache = useCallback((incomingProducts: any[]) => {
         if (!Array.isArray(incomingProducts) || incomingProducts.length === 0) return;
 
@@ -784,6 +782,65 @@ const Quotations: React.FC = () => {
             return Array.from(byId.values());
         });
     }, []);
+
+    // `products` ya no es el catalogo completo (~4.500 filas, ~700 KB que ademas se volvian
+    // a bajar en cada apertura del formulario). Es una cache con lo que el formulario
+    // necesita: las sugerencias que llegan mientras se escribe y los productos de los items
+    // ya cargados (cotizacion en edicion o borrador restaurado), que se piden aqui.
+    const productsRef = useRef<any[]>([]);
+    useEffect(() => {
+        productsRef.current = products;
+    }, [products]);
+
+    const ensureProductsForItems = useCallback(async (
+        items: any[],
+        options: { refresh?: boolean; includeUnlinked?: boolean } = {}
+    ) => {
+        const cached = productsRef.current;
+        const cachedIds = new Set(cached.map((product) => product.id));
+        const cachedSkus = new Set(cached.map((product) => String(product.sku || '').toLowerCase()));
+        const cachedNames = new Set(cached.map((product) => String(product.name || '').toLowerCase()));
+        const ids = new Set<string>();
+        const skus = new Set<string>();
+        const names = new Set<string>();
+
+        (items || []).forEach((item) => {
+            if (item?.productId) {
+                if (options.refresh || !cachedIds.has(item.productId)) ids.add(item.productId);
+                return;
+            }
+            // Items sin producto vinculado (cotizaciones antiguas) se resuelven por codigo o
+            // nombre exacto. Solo al cargar el formulario: mientras se escribe, las
+            // sugerencias ya traen los productos que coinciden.
+            if (!options.includeUnlinked) return;
+            const code = String(item?.code || '').trim();
+            const detail = String(item?.detail || '').trim();
+            if (code && (options.refresh || !cachedSkus.has(code.toLowerCase()))) skus.add(code);
+            else if (!code && detail && (options.refresh || !cachedNames.has(detail.toLowerCase()))) names.add(detail);
+        });
+
+        if (ids.size === 0 && skus.size === 0 && names.size === 0) return;
+
+        const columns = 'id, sku, name, price, stock_qty, category';
+        const requests = [
+            ...chunkArray(Array.from(ids), ID_FILTER_CHUNK_SIZE).map((chunk) =>
+                supabase.from('inventory').select(columns).in('id', chunk)),
+            ...chunkArray(Array.from(skus), 50).map((chunk) =>
+                supabase.from('inventory').select(columns).in('sku', chunk)),
+            ...chunkArray(Array.from(names), 25).map((chunk) =>
+                supabase.from('inventory').select(columns).in('name', chunk)),
+        ];
+        const results = await Promise.all(requests);
+        const found: any[] = [];
+        results.forEach(({ data, error }) => {
+            if (error) {
+                console.error('Error loading quotation products:', error);
+                return;
+            }
+            found.push(...(data || []));
+        });
+        upsertProductsCache(found);
+    }, [upsertProductsCache]);
 
     const fetchLiveProductSuggestions = useCallback(async (
         searchValue: string,
@@ -890,11 +947,39 @@ const Quotations: React.FC = () => {
         );
     }, [canAssignQuotationSeller]);
 
-    const fetchClientsForModal = useCallback(async () => {
-        let query = supabase.from('clients').select('*').order('name');
-        if (!canViewAllClients && profile?.id) query = query.eq('created_by', profile.id);
-        const { data } = await query;
-        if (data) setAvailableClients(data);
+    const clientOptionsRequestRef = useRef(0);
+
+    const fetchClientsForModal = useCallback(async (term: string) => {
+        const requestId = ++clientOptionsRequestRef.current;
+        setClientOptionsLoading(true);
+        try {
+            let query = supabase.from('clients').select('*').order('name').limit(CLIENT_SELECTOR_LIMIT);
+            if (!canViewAllClients && profile?.id) query = query.eq('created_by', profile.id);
+            // Los valores van entre comillas porque comas, puntos y parentesis son reservados.
+            const safeTerm = term.replace(/["\\%*]/g, ' ').trim();
+            if (safeTerm) {
+                const rutDigits = safeTerm.replace(/[^0-9kK]/g, '');
+                const filters = [`name.ilike."*${safeTerm}*"`, `rut.ilike."*${safeTerm}*"`];
+                // RUT escrito con puntos: "76.123.456-7" encuentra "76123456-7".
+                if (rutDigits.length >= 3 && rutDigits !== safeTerm) {
+                    const rutPattern = rutDigits.length > 7
+                        ? `${rutDigits.slice(0, -1)}-${rutDigits.slice(-1)}`
+                        : rutDigits;
+                    filters.push(`rut.ilike."*${rutPattern}*"`);
+                }
+                query = query.or(filters.join(','));
+            }
+            const { data, error } = await query;
+            if (requestId !== clientOptionsRequestRef.current) return;
+            if (error) throw error;
+            setAvailableClients(data || []);
+        } catch (error) {
+            if (requestId !== clientOptionsRequestRef.current) return;
+            console.error('Error searching clients for quotation:', error);
+            setAvailableClients([]);
+        } finally {
+            if (requestId === clientOptionsRequestRef.current) setClientOptionsLoading(false);
+        }
     }, [canViewAllClients, profile?.id]);
 
     const handleCreateExternalSeller = useCallback(async () => {
@@ -955,15 +1040,31 @@ const Quotations: React.FC = () => {
     }, [fetchQuotations]);
 
     useEffect(() => {
-        fetchClientsForModal();
-        fetchProducts();
         void fetchAvailableSellers();
-    }, [fetchAvailableSellers, fetchClientsForModal, fetchProducts, permissions]);
+    }, [fetchAvailableSellers, permissions]);
 
+    // El selector consulta la base solo mientras esta abierto, con espera entre teclas.
     useEffect(() => {
-        if (!isItemModalOpen) return;
-        void fetchProducts();
-    }, [fetchProducts, isItemModalOpen]);
+        if (!isClientModalOpen) return;
+        const timeoutId = window.setTimeout(() => {
+            void fetchClientsForModal(clientSelectorSearch.trim());
+        }, clientSelectorSearch.trim() ? 300 : 0);
+        return () => window.clearTimeout(timeoutId);
+    }, [clientSelectorSearch, fetchClientsForModal, isClientModalOpen]);
+
+    // Al abrir el formulario se refrescan precio y stock de los productos de sus items
+    // (antes se bajaba el catalogo entero en cada apertura). Despues, solo se piden los
+    // productos que falten en la cache, p. ej. al restaurar un borrador.
+    const itemModalProductsLoadedRef = useRef(false);
+    useEffect(() => {
+        if (!isItemModalOpen) {
+            itemModalProductsLoadedRef.current = false;
+            return;
+        }
+        const isFirstLoad = !itemModalProductsLoadedRef.current;
+        itemModalProductsLoadedRef.current = true;
+        void ensureProductsForItems(formItems, { refresh: isFirstLoad, includeUnlinked: isFirstLoad });
+    }, [ensureProductsForItems, formItems, isItemModalOpen]);
 
     useEffect(() => {
         return () => {
@@ -1041,9 +1142,37 @@ const Quotations: React.FC = () => {
         }
     }, [isItemModalOpen, selectedClient, selectedSourceVisitId, formItems, formComments, paymentTerms, editingQuotation, selectedSellerId, profile?.id]);
 
+    // Credito, politica de descuentos y nombre del cliente se leen frescos de la base al
+    // elegirlo: el cliente puede venir de otra pantalla o de un borrador guardado.
+    const [freshSelectedClient, setFreshSelectedClient] = useState<any | null>(null);
     useEffect(() => {
-        if (!selectedClient?.id || availableClients.length === 0) return;
-        const freshClient = availableClients.find((client) => client.id === selectedClient.id);
+        const clientId = selectedClient?.id;
+        if (!clientId) {
+            setFreshSelectedClient(null);
+            return;
+        }
+        let cancelled = false;
+        void supabase
+            .from('clients')
+            .select('*')
+            .eq('id', clientId)
+            .maybeSingle()
+            .then(({ data, error }) => {
+                if (cancelled) return;
+                if (error) {
+                    console.error('Error refreshing selected client:', error);
+                    return;
+                }
+                setFreshSelectedClient(data || null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [selectedClient?.id]);
+
+    useEffect(() => {
+        if (!selectedClient?.id || !freshSelectedClient) return;
+        const freshClient = freshSelectedClient.id === selectedClient.id ? freshSelectedClient : null;
         if (!freshClient) return;
 
         if (freshClient !== selectedClient) {
@@ -1064,7 +1193,7 @@ const Quotations: React.FC = () => {
                 ? prev
                 : nextPaymentTerms
         ));
-    }, [availableClients, selectedClient]);
+    }, [freshSelectedClient, selectedClient]);
 
     useEffect(() => {
         let cancelled = false;
@@ -2762,7 +2891,7 @@ const Quotations: React.FC = () => {
                                     <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
                                     <input
                                         type="text"
-                                        placeholder="Buscar cliente por nombre..."
+                                        placeholder="Buscar cliente por nombre o RUT..."
                                         className="w-full pl-12 pr-4 py-3 bg-gray-50 border border-transparent rounded-2xl focus:ring-2 focus:ring-indigo-500 outline-none transition-all font-medium text-base"
                                         value={clientSelectorSearch}
                                         onChange={(e) => setClientSelectorSearch(e.target.value)}
@@ -2771,7 +2900,6 @@ const Quotations: React.FC = () => {
                                 </div>
                                 <div className="max-h-[50dvh] sm:max-h-64 overflow-y-auto overscroll-contain space-y-2 pr-1">
                                     {availableClients
-                                        .filter(c => c.name.toLowerCase().includes(clientSelectorSearch.toLowerCase()))
                                         .map(client => (
                                             <button
                                                 key={client.id}
@@ -2786,10 +2914,20 @@ const Quotations: React.FC = () => {
                                             </button>
                                         ))
                                     }
-                                    {availableClients.filter(c => c.name.toLowerCase().includes(clientSelectorSearch.toLowerCase())).length === 0 && (
+                                    {clientOptionsLoading && availableClients.length === 0 && (
+                                        <div className="text-center py-8 text-gray-400">
+                                            <p className="text-sm font-medium animate-pulse">Buscando clientes...</p>
+                                        </div>
+                                    )}
+                                    {!clientOptionsLoading && availableClients.length === 0 && (
                                         <div className="text-center py-8 text-gray-400">
                                             <p className="text-sm font-medium">No se encontraron clientes.</p>
                                         </div>
+                                    )}
+                                    {availableClients.length >= CLIENT_SELECTOR_LIMIT && (
+                                        <p className="text-center text-xs font-medium text-gray-400 py-2">
+                                            Mostrando los primeros {CLIENT_SELECTOR_LIMIT}. Escribe el nombre o RUT para acotar.
+                                        </p>
                                     )}
                                 </div>
                             </div>
