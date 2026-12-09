@@ -1,0 +1,19 @@
+{
+  "_comment": "Bases donde se aplican las migraciones de supabase/migrations. 'skip' lista archivos que no corresponden a esa base (por ejemplo, datos propios de la otra empresa). La conexion usa la llave SSH de quien ejecuta el comando; las claves de la base se leen dentro del contenedor.",
+  "sshHost": "root@100.66.33.103",
+  "targets": [
+    {
+      "name": "megagen",
+      "container": "supabase-db-gg84880okgos44c48kk8ssww",
+      "skip": [
+        "20260921000005_add_3dental_course_service_products.sql",
+        "20260921000006_configure_3dental_courses_without_stock_control.sql"
+      ]
+    },
+    {
+      "name": "3dental",
+      "container": "supabase-db-t44go80wko0os4gk44wssg00",
+      "skip": []
+    }
+  ]
+}
