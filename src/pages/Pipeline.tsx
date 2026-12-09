@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
@@ -40,6 +40,36 @@ interface Quotation {
 }
 
 const DEFAULT_QUOTATION_LOSS_DAYS = 3;
+
+// Las columnas cerradas (ganado / perdido) acumulan toda la historia: se muestran las mas
+// recientes y se amplian bajo demanda. Conteos y montos llegan completos del resumen.
+const CLOSED_PAGE_SIZE = 50;
+const CLOSED_STATUSES_BY_STAGE: Record<'won' | 'lost', string[]> = {
+    won: ['approved'],
+    lost: ['rejected', 'cancelled'],
+};
+const QUOTATION_COLUMNS = `
+    id,
+    client_id,
+    seller_id,
+    seller_catalog_id,
+    seller_name_snapshot,
+    total_amount,
+    status,
+    sent_at,
+    lost_reason,
+    comments,
+    created_at,
+    folio,
+    clients (name)
+`;
+
+type PipelineSummary = {
+    stages: Record<string, { count: number; total: number }>;
+    won_month: number;
+    pending_lost_reasons: number;
+    sellers: Array<{ id: string; name: string }>;
+};
 const QuotationTemplate = lazy(() => import('../components/QuotationTemplate'));
 
 const normalizeStage = (stage: string | null | undefined): string => {
@@ -89,8 +119,8 @@ const Pipeline = () => {
     const [quotations, setQuotations] = useState<Quotation[]>([]);
     const [loading, setLoading] = useState(true);
     const [fetchError, setFetchError] = useState<string | null>(null);
-    const [stats, setStats] = useState({ totalPipeline: 0, wonMonth: 0, openQuotes: 0 });
-    const [supportsStageColumn, setSupportsStageColumn] = useState(true);
+    const [summary, setSummary] = useState<PipelineSummary | null>(null);
+    const [closedLimits, setClosedLimits] = useState({ won: CLOSED_PAGE_SIZE, lost: CLOSED_PAGE_SIZE });
     const [sellerFilter, setSellerFilter] = useState<string>('all');
     const [dateFrom, setDateFrom] = useState('');
     const [dateTo, setDateTo] = useState('');
@@ -101,78 +131,79 @@ const Pipeline = () => {
     const [selectedLostPreview, setSelectedLostPreview] = useState<any | null>(null);
     const [loadingLostPreviewId, setLoadingLostPreviewId] = useState<string | null>(null);
     const canViewAllPipeline = hasPermission('VIEW_ALL_TEAM_STATS');
+    // El monto minimo se escribe tecla a tecla: se espera a que el usuario termine.
+    const [debouncedMinAmount, setDebouncedMinAmount] = useState('');
+    useEffect(() => {
+        const timeoutId = window.setTimeout(() => setDebouncedMinAmount(minAmount), 400);
+        return () => window.clearTimeout(timeoutId);
+    }, [minAmount]);
+
+    const hasLoadedRef = useRef(false);
+    const fetchSeqRef = useRef(0);
 
     useEffect(() => {
-        fetchPipeline();
-    }, [profile?.id, effectiveRole, canViewAllPipeline]);
+        void fetchPipeline({ silent: hasLoadedRef.current });
+    }, [profile?.id, effectiveRole, canViewAllPipeline, sellerFilter, dateFrom, dateTo, debouncedMinAmount, closedLimits]);
 
-    const fetchPipeline = async () => {
+    const fetchPipeline = async (options: { silent?: boolean; skipExpire?: boolean } = {}) => {
+        const requestSeq = ++fetchSeqRef.current;
+        const isStale = () => requestSeq !== fetchSeqRef.current;
         try {
-            setLoading(true);
+            if (!options.silent) setLoading(true);
             setFetchError(null);
-            try {
-                await supabase.rpc('expire_stale_sent_quotations', { p_days: null });
-            } catch (expireError) {
-                console.warn('No se pudo ejecutar expiración automática de cotizaciones enviadas:', expireError);
+            if (!options.skipExpire) {
+                try {
+                    await supabase.rpc('expire_stale_sent_quotations', { p_days: null });
+                } catch (expireError) {
+                    console.warn('No se pudo ejecutar expiración automática de cotizaciones enviadas:', expireError);
+                }
             }
-            let queryWithStage = supabase
-                .from('quotations')
-                .select(`
-                    id, 
-                    client_id, 
-                    seller_id,
-                    seller_catalog_id,
-                    seller_name_snapshot,
-                    total_amount, 
-                    stage, 
-                    status,
-                    sent_at,
-                    lost_reason,
-                    comments,
-                    created_at, 
-                    folio,
-                    clients (name)
-                `);
 
             // Visibility rule: only admin/jefe can see all. Others see only their quotations.
-            if (!canViewAllPipeline && profile?.id) {
-                queryWithStage = queryWithStage.eq('seller_id', profile.id);
-            }
+            const scopeSellerId = !canViewAllPipeline && profile?.id ? profile.id : null;
+            const filterSellerId = canViewAllPipeline && sellerFilter !== 'all' ? sellerFilter : null;
+            const fromIso = dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : null;
+            const toIso = dateTo ? new Date(`${dateTo}T23:59:59`).toISOString() : null;
+            const minAmountNumber = Number(debouncedMinAmount || 0);
+            const now = new Date();
+            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
+            const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
 
-            const primary = await queryWithStage.order('created_at', { ascending: false });
-            let data: any[] | null = primary.data as any[] | null;
-            let error: any = primary.error;
-            let usingStage = true;
+            // Los filtros de la pantalla se aplican en la base, igual para las tres columnas.
+            const buildQuery = () => {
+                let query = supabase.from('quotations').select(QUOTATION_COLUMNS);
+                if (scopeSellerId) query = query.eq('seller_id', scopeSellerId);
+                if (filterSellerId) query = query.eq('seller_id', filterSellerId);
+                if (fromIso) query = query.gte('created_at', fromIso);
+                if (toIso) query = query.lte('created_at', toIso);
+                if (minAmountNumber > 0) query = query.gte('total_amount', minAmountNumber);
+                return query.order('created_at', { ascending: false });
+            };
 
-            if (error && String(error.message || '').toLowerCase().includes('column quotations.stage does not exist')) {
-                let queryWithStatus = supabase
-                    .from('quotations')
-                    .select(`
-                        id,
-                        client_id,
-                        seller_id,
-                        seller_catalog_id,
-                        seller_name_snapshot,
-                        total_amount,
-                        status,
-                        sent_at,
-                        lost_reason,
-                        comments,
-                        created_at,
-                        folio,
-                        clients (name)
-                    `);
-                if (!canViewAllPipeline && profile?.id) {
-                    queryWithStatus = queryWithStatus.eq('seller_id', profile.id);
-                }
-                const retry = await queryWithStatus.order('created_at', { ascending: false });
-                data = retry.data;
-                error = retry.error;
-                usingStage = false;
-            }
+            const [openRes, wonRes, lostRes, summaryRes] = await Promise.all([
+                // Abiertas: todo lo que no esta cerrado (incluye estado vacio), son pocas.
+                buildQuery().or(`status.is.null,status.not.in.(${[...CLOSED_STATUSES_BY_STAGE.won, ...CLOSED_STATUSES_BY_STAGE.lost].join(',')})`),
+                buildQuery().in('status', CLOSED_STATUSES_BY_STAGE.won).limit(closedLimits.won),
+                buildQuery().in('status', CLOSED_STATUSES_BY_STAGE.lost).limit(closedLimits.lost),
+                supabase.rpc('get_pipeline_summary' as any, {
+                    p_scope_seller_id: scopeSellerId,
+                    p_seller_id: filterSellerId,
+                    p_from: fromIso,
+                    p_to: toIso,
+                    p_min_amount: minAmountNumber > 0 ? minAmountNumber : null,
+                    p_month_start: monthStart,
+                    p_month_end: monthEnd,
+                    p_pending_seller_id: effectiveRole === 'seller' && profile?.id ? profile.id : null,
+                } as any),
+            ]);
 
-            if (error) throw error;
-            setSupportsStageColumn(usingStage);
+            if (isStale()) return;
+            if (openRes.error) throw openRes.error;
+            if (wonRes.error) throw wonRes.error;
+            if (lostRes.error) throw lostRes.error;
+            if (summaryRes.error) throw summaryRes.error;
+
+            const data = [...(openRes.data || []), ...(wonRes.data || []), ...(lostRes.data || [])] as any[];
 
             const sellerIds = Array.from(new Set(((data || []) as any[]).map((q) => q.seller_id).filter(Boolean)));
             const sellerCatalogIds = Array.from(new Set(((data || []) as any[]).map((q) => q.seller_catalog_id).filter(Boolean)));
@@ -197,19 +228,23 @@ const Pipeline = () => {
                 });
             }
 
+            if (isStale()) return;
             const normalizedQuotes = ((data || []) as any[]).map((q) => ({
                 ...q,
-                stage: usingStage ? normalizeStage(q.stage) : stageFromStatus(q.status),
+                stage: stageFromStatus(q.status),
                 seller_name: q.seller_name_snapshot || (q.seller_catalog_id ? catalogSellersById[q.seller_catalog_id] : null) || (q.seller_id ? sellersById[q.seller_id] || 'Vendedor' : 'Sin vendedor'),
                 autoLostByNoResponse: stageFromStatus(q.status) === 'lost' && hasAutoLostNoResponse(q.comments)
             }));
             setQuotations(normalizedQuotes as Quotation[]);
+            setSummary(summaryRes.data as unknown as PipelineSummary);
+            hasLoadedRef.current = true;
 
         } catch (error: any) {
+            if (isStale()) return;
             console.error('Error fetching pipeline:', error);
             setFetchError(error?.message || 'No se pudo cargar el embudo.');
         } finally {
-            setLoading(false);
+            if (!isStale()) setLoading(false);
         }
     };
 
@@ -223,10 +258,8 @@ const Pipeline = () => {
         );
         setQuotations(updatedQuotations);
 
-        // API Call
-        const updatePayload: any = supportsStageColumn
-            ? { stage: newStage, status: statusFromStage(newStage) }
-            : { status: statusFromStage(newStage) };
+        // API Call. La tabla no tiene columna `stage`: la etapa se deriva del estado.
+        const updatePayload: any = { status: statusFromStage(newStage) };
         updatePayload.lost_reason = newStage === 'lost' ? lostReason : null;
         if (newStage === 'sent') {
             updatePayload.sent_at = new Date().toISOString();
@@ -247,6 +280,8 @@ const Pipeline = () => {
             return false;
         }
         notifyLostReasonUpdated();
+        // Conteos y montos salen del resumen de la base: se recalculan sin parpadeo.
+        void fetchPipeline({ silent: true, skipExpire: true });
         return true;
     };
 
@@ -369,42 +404,23 @@ const Pipeline = () => {
         }, {} as Record<string, Quotation[]>);
     }, [quotations, sellerFilter, dateFrom, dateTo, minAmount, canViewAllPipeline]);
 
-    const sellerOptions = useMemo(() => {
-        const map = new Map<string, string>();
-        quotations.forEach((q) => {
-            if (q.seller_id) map.set(q.seller_id, q.seller_name || 'Vendedor');
-        });
-        return Array.from(map.entries()).map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name));
-    }, [quotations]);
+    // Vendedores, aviso de motivos pendientes e indicadores salen del resumen de la base,
+    // porque la pantalla ya no tiene cargadas todas las cotizaciones cerradas.
+    const sellerOptions = useMemo(
+        () => [...(summary?.sellers || [])].sort((a, b) => a.name.localeCompare(b.name)),
+        [summary]
+    );
 
-    const pendingLostReasonCount = useMemo(() => {
-        if (effectiveRole !== 'seller' || !profile?.id) return 0;
-        return quotations.filter(
-            (quote) =>
-                quote.seller_id === profile.id
-                && normalizeStage(quote.stage) === 'lost'
-                && !hasLostReason(quote.lost_reason)
-        ).length;
-    }, [effectiveRole, profile?.id, quotations]);
+    const pendingLostReasonCount = effectiveRole === 'seller' && profile?.id
+        ? Number(summary?.pending_lost_reasons || 0)
+        : 0;
 
-    useEffect(() => {
-        const filteredQuotes = Object.values(quotesByStage).flat();
-        const now = new Date();
-        const currentMonth = now.getMonth();
-        const currentYear = now.getFullYear();
-        const openPipeline = filteredQuotes
-            .filter((q) => q.stage !== 'won' && q.stage !== 'lost')
-            .reduce((sum, q) => sum + Number(q.total_amount || 0), 0);
-        const wonThisMonth = filteredQuotes
-            .filter((q) => {
-                if (q.stage !== 'won') return false;
-                const createdAt = new Date(q.created_at);
-                return createdAt.getMonth() === currentMonth && createdAt.getFullYear() === currentYear;
-            })
-            .reduce((sum, q) => sum + Number(q.total_amount || 0), 0);
-        const openQuotes = filteredQuotes.filter((q) => q.stage !== 'won' && q.stage !== 'lost').length;
-        setStats({ totalPipeline: openPipeline, wonMonth: wonThisMonth, openQuotes });
-    }, [quotesByStage]);
+    const stageSummary = (stageId: string) => summary?.stages?.[stageId] || { count: 0, total: 0 };
+    const stats = {
+        totalPipeline: Number(stageSummary('new').total) + Number(stageSummary('sent').total),
+        wonMonth: Number(summary?.won_month || 0),
+        openQuotes: Number(stageSummary('new').count) + Number(stageSummary('sent').count),
+    };
 
     const formatCurrency = (amount: number) => {
         return new Intl.NumberFormat('es-CL', {
@@ -527,7 +543,10 @@ const Pipeline = () => {
                 <div className="flex snap-x snap-mandatory gap-4 h-[calc(100dvh-220px)] overflow-x-auto pb-4 md:grid md:grid-cols-4 md:snap-none md:h-[calc(100vh-250px)]">
                     {STAGES.map(stage => {
                         const stageItems = quotesByStage[stage.id] || [];
-                        const stageTotal = stageItems.reduce((sum, q) => sum + (q.total_amount || 0), 0);
+                        const stageTotal = Number(stageSummary(stage.id).total);
+                        const stageCount = Number(stageSummary(stage.id).count);
+                        const isClosedStage = stage.id === 'won' || stage.id === 'lost';
+                        const hasMoreClosed = isClosedStage && stageItems.length < stageCount;
 
                         return (
                             <div key={stage.id} className="flex flex-col h-full w-[82vw] max-w-[320px] shrink-0 snap-start md:w-auto md:max-w-none md:shrink bg-gray-50/50 rounded-2xl border border-gray-100/50">
@@ -535,7 +554,7 @@ const Pipeline = () => {
                                 <div className={`p-3 rounded-t-2xl border-b ${stage.color} bg-white/50 backdrop-blur-sm sticky top-0 z-10`}>
                                     <div className="flex justify-between items-center mb-1">
                                         <h3 className="font-black text-gray-700 text-[12px] uppercase tracking-wide">{stage.title}</h3>
-                                        <span className="bg-white px-2 py-0.5 rounded-md text-[10px] font-bold shadow-sm">{stageItems.length}</span>
+                                        <span className="bg-white px-2 py-0.5 rounded-md text-[10px] font-bold shadow-sm">{stageCount}</span>
                                     </div>
                                     <p className="text-right font-black text-gray-500 text-[11px]">{formatCurrency(stageTotal)}</p>
                                 </div>
@@ -623,6 +642,18 @@ const Pipeline = () => {
                                                 </div>
                                             )}
                                             {provided.placeholder}
+                                            {hasMoreClosed && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => setClosedLimits((current) => ({
+                                                        ...current,
+                                                        [stage.id]: current[stage.id as 'won' | 'lost'] + CLOSED_PAGE_SIZE,
+                                                    }))}
+                                                    className="w-full rounded-md border border-dashed border-gray-200 bg-white py-2 text-[10px] font-black uppercase tracking-widest text-gray-500 hover:bg-gray-50"
+                                                >
+                                                    Ver más ({stageItems.length} de {stageCount})
+                                                </button>
+                                            )}
                                         </div>
                                     )}
                                 </Droppable>

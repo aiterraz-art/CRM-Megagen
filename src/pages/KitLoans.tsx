@@ -21,10 +21,12 @@ import { useUser } from '../contexts/UserContext';
 import { usePersistentFormState } from '../hooks/usePersistentFormState';
 import { Database } from '../types/supabase';
 import { checkGPSConnection } from '../utils/gps';
+import { buildIlikeOrFilter } from '../utils/postgrestSearch';
 
 type LoanKitRow = Database['public']['Tables']['loan_kits']['Row'];
 type KitLoanRequestRow = Database['public']['Tables']['kit_loan_requests']['Row'];
-type ClientRow = Database['public']['Tables']['clients']['Row'];
+type ClientRow = Pick<Database['public']['Tables']['clients']['Row'], 'id' | 'name' | 'address' | 'lat' | 'lng' | 'rut' | 'comuna' | 'office'>;
+const KIT_CLIENT_COLUMNS = 'id, name, address, lat, lng, rut, comuna, office';
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
 type KitStatus = LoanKitRow['status'];
@@ -151,7 +153,11 @@ const KitLoans: React.FC = () => {
     const [processingAction, setProcessingAction] = useState(false);
     const [kits, setKits] = useState<LoanKitRow[]>([]);
     const [requests, setRequests] = useState<KitLoanRequestRow[]>([]);
-    const [clients, setClients] = useState<ClientRow[]>([]);
+    // Sugerencias del buscador de clientes y ficha del cliente elegido. Antes se bajaba la
+    // cartera entera al abrir el modulo para filtrarla en el navegador.
+    const [filteredClients, setFilteredClients] = useState<ClientRow[]>([]);
+    const [selectedClientRow, setSelectedClientRow] = useState<ClientRow | null>(null);
+    const clientSearchRequestRef = useRef(0);
     const [profiles, setProfiles] = useState<ProfileRow[]>([]);
     const [kitSearch, setKitSearch] = useState('');
     const [requestSearch, setRequestSearch] = useState('');
@@ -182,7 +188,6 @@ const KitLoans: React.FC = () => {
     const [clientSuggestionsOpen, setClientSuggestionsOpen] = useState(false);
 
     const profilesById = useMemo(() => new globalThis.Map(profiles.map((row) => [row.id, row])), [profiles]);
-    const clientsById = useMemo(() => new globalThis.Map(clients.map((row) => [row.id, row])), [clients]);
     const kitsById = useMemo(() => new globalThis.Map(kits.map((row) => [row.id, row])), [kits]);
 
     const defaultTab = canManageKitLoans ? 'requests' : 'available';
@@ -194,21 +199,19 @@ const KitLoans: React.FC = () => {
     const fetchKitLoanData = async () => {
         setLoading(true);
         try {
-            const [kitsRes, requestsRes, clientsRes, profilesRes] = await Promise.all([
+            // La cartera ya no se descarga completa: el formulario busca clientes en la base.
+            const [kitsRes, requestsRes, profilesRes] = await Promise.all([
                 supabase.from('loan_kits').select('*').order('kit_name'),
                 supabase.from('kit_loan_requests').select('*').order('requested_at', { ascending: false }),
-                supabase.from('clients').select('id, name, address, lat, lng, rut, comuna, office').order('name'),
                 supabase.from('profiles').select('id, full_name, email, role, status').order('full_name')
             ]);
 
             if (kitsRes.error) throw kitsRes.error;
             if (requestsRes.error) throw requestsRes.error;
-            if (clientsRes.error) throw clientsRes.error;
             if (profilesRes.error) throw profilesRes.error;
 
             setKits((kitsRes.data || []) as LoanKitRow[]);
             setRequests((requestsRes.data || []) as KitLoanRequestRow[]);
-            setClients((clientsRes.data || []) as ClientRow[]);
             setProfiles((profilesRes.data || []) as ProfileRow[]);
         } catch (error: any) {
             console.error('Error loading kit loans module:', error);
@@ -273,19 +276,61 @@ const KitLoans: React.FC = () => {
         });
     }, [kitSearch, kits]);
 
-    const filteredClients = useMemo(() => {
-        const term = requestForm.clientSearch.trim().toLowerCase();
-        if (!term) return clients.slice(0, 8);
-        return clients
-            .filter((client) => [client.name, client.rut, client.address, client.comuna, client.office]
-                .filter(Boolean)
-                .join(' ')
-                .toLowerCase()
-                .includes(term))
-            .slice(0, 8);
-    }, [clients, requestForm.clientSearch]);
+    // Se consulta solo con la lista de sugerencias abierta, con espera entre teclas.
+    useEffect(() => {
+        if (!clientSuggestionsOpen) return;
+        const term = requestForm.clientSearch.trim();
+        const requestId = ++clientSearchRequestRef.current;
+        const timeoutId = window.setTimeout(async () => {
+            let query = supabase
+                .from('clients')
+                .select(KIT_CLIENT_COLUMNS)
+                .order('name')
+                .limit(8);
+            const filter = buildIlikeOrFilter(['name', 'rut', 'address', 'comuna', 'office'], term);
+            if (filter) query = query.or(filter);
+            const { data, error } = await query;
+            if (requestId !== clientSearchRequestRef.current) return;
+            if (error) {
+                console.error('Error searching kit loan clients:', error);
+                setFilteredClients([]);
+                return;
+            }
+            setFilteredClients((data || []) as ClientRow[]);
+        }, term ? 250 : 0);
+        return () => window.clearTimeout(timeoutId);
+    }, [clientSuggestionsOpen, requestForm.clientSearch]);
 
-    const selectedClient = requestForm.clientId ? clientsById.get(requestForm.clientId) || null : null;
+    // Un borrador restaurado solo guarda el id del cliente: su ficha se pide aparte.
+    useEffect(() => {
+        const clientId = requestForm.clientId;
+        if (!clientId) {
+            setSelectedClientRow(null);
+            return;
+        }
+        if (selectedClientRow?.id === clientId) return;
+        let cancelled = false;
+        void supabase
+            .from('clients')
+            .select(KIT_CLIENT_COLUMNS)
+            .eq('id', clientId)
+            .maybeSingle()
+            .then(({ data, error }) => {
+                if (cancelled) return;
+                if (error) {
+                    console.error('Error loading kit loan client:', error);
+                    return;
+                }
+                setSelectedClientRow((data as ClientRow | null) || null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [requestForm.clientId, selectedClientRow?.id]);
+
+    const selectedClient = requestForm.clientId && selectedClientRow?.id === requestForm.clientId
+        ? selectedClientRow
+        : null;
     const activeRequests = useMemo(
         () => requests.filter((request) => request.status === 'pending_dispatch' || request.status === 'delivered'),
         [requests]
@@ -332,6 +377,7 @@ const KitLoans: React.FC = () => {
         : deliveredLoans[0] || null;
 
     const handleSelectClient = (client: ClientRow) => {
+        setSelectedClientRow(client);
         setRequestForm((current) => ({
             ...current,
             clientId: client.id,
