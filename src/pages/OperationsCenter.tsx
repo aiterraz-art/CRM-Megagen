@@ -6,6 +6,7 @@ import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, DollarSign, ShieldC
 import { formatPaymentTermsFromCreditDays, getClientCreditDays } from '../utils/credit';
 import { getApprovalReason, getApprovalRequestedItems, readDiscountApprovalPayload } from '../utils/discountApproval';
 import { buildQuotationPreviewData } from '../utils/quotationPreview';
+import { getQuotationMaxDiscountPct } from '../utils/quotationDiscountApprovalFlow';
 import { convertQuotationAfterDiscountApproval, type ApprovedDiscountConversionResult } from '../utils/approvedDiscountOrderConversion';
 import { CollectionUploadRejected, parseCollectionsImportFile, uploadCollectionsSnapshot } from '../utils/collectionsImport';
 
@@ -479,8 +480,27 @@ const OperationsCenter = () => {
         });
     };
 
+    // Tope de descuento que este usuario puede aprobar (null = libre). La base aplica la misma regla.
+    const myDiscountApprovalCap = profile?.max_discount_approval_pct == null ? null : Number(profile.max_discount_approval_pct);
+
+    const getRequestedDiscountPct = (approval: any) => Math.max(
+        Number(approval?.payloadData?.max_discount_pct || 0),
+        getQuotationMaxDiscountPct(approval?.quotation?.items || [])
+    );
+
+    const exceedsMyDiscountCap = (approval: any) =>
+        approval?.approval_type === 'extra_discount'
+        && myDiscountApprovalCap !== null
+        && getRequestedDiscountPct(approval) > myDiscountApprovalCap;
+
     const approveRequest = async (id: string, approve: boolean) => {
         if (!hasPermission('MANAGE_APPROVALS')) return notify.warning('Sin permisos para aprobaciones.');
+        if (approve) {
+            const target = approvals.find((a) => a.id === id);
+            if (target && exceedsMyDiscountCap(target)) {
+                return notify.warning(`El descuento solicitado (${getRequestedDiscountPct(target).toFixed(2)}%) supera tu tope de aprobación (${myDiscountApprovalCap!.toFixed(2)}%). Debe aprobarlo alguien con un tope mayor.`);
+            }
+        }
         // Evita doble clic: cada solicitud se procesa una sola vez a la vez.
         if (approvalsInFlightRef.current.has(id)) return;
         approvalsInFlightRef.current.add(id);
@@ -763,13 +783,20 @@ const OperationsCenter = () => {
                         </div>
                     )}
                     {!archived && approval.status === 'pending' && !progressStep && (
-                        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                        <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0 sm:flex-wrap sm:justify-end">
+                            {exceedsMyDiscountCap(approval) && (
+                                <p className="col-span-2 sm:w-full text-[11px] font-bold text-amber-700 sm:text-right">
+                                    Supera tu tope ({myDiscountApprovalCap!.toFixed(2)}%)
+                                </p>
+                            )}
                             <button
                                 onClick={(e) => {
                                     e.stopPropagation();
                                     approveRequest(approval.id, true);
                                 }}
-                                className="text-xs font-bold px-3 py-2.5 sm:py-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 active:scale-95 transition"
+                                disabled={exceedsMyDiscountCap(approval)}
+                                title={exceedsMyDiscountCap(approval) ? 'El descuento supera tu tope de aprobación' : undefined}
+                                className="text-xs font-bold px-3 py-2.5 sm:py-1.5 rounded-lg bg-emerald-100 text-emerald-700 hover:bg-emerald-200 active:scale-95 transition disabled:cursor-not-allowed disabled:opacity-40 disabled:hover:bg-emerald-100 disabled:active:scale-100"
                             >
                                 Aprobar
                             </button>

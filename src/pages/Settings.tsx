@@ -88,6 +88,8 @@ const Settings: React.FC = () => {
     const [tempRole, setTempRole] = useState<string>('');
     const [tempStatus, setTempStatus] = useState<string>('');
     const [tempSupervisor, setTempSupervisor] = useState<string | null>(null);
+    // Tope de descuento que puede aprobar; vacio = libre.
+    const [tempMaxDiscount, setTempMaxDiscount] = useState<string>('');
     const [rolePerms, setRolePerms] = useState<Record<string, string[]>>({});
     const [savingPerms, setSavingPerms] = useState(false);
     const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
@@ -188,12 +190,19 @@ const Settings: React.FC = () => {
     const handleSave = async (id: string) => {
         try {
             const statusToPersist = tempStatus === 'disabled' ? 'disabled' : tempStatus;
+            const rawMaxDiscount = tempMaxDiscount.trim().replace(',', '.');
+            const maxDiscountToPersist = rawMaxDiscount === '' ? null : Number(rawMaxDiscount);
+            if (maxDiscountToPersist !== null && (!Number.isFinite(maxDiscountToPersist) || maxDiscountToPersist < 0 || maxDiscountToPersist > 100)) {
+                notify.warning('El tope de descuento debe ser un número entre 0 y 100, o quedar vacío (libre).');
+                return;
+            }
             const noRowsUpdatedMessage = 'No se pudo actualizar el usuario. Revisa permisos de edición o políticas de seguridad.';
             let { data: updatedRows, error } = await supabase.from('profiles').update({
                 role: tempRole,
                 status: statusToPersist,
-                supervisor_id: tempSupervisor || null
-            }).eq('id', id).select('id');
+                supervisor_id: tempSupervisor || null,
+                max_discount_approval_pct: maxDiscountToPersist
+            } as any).eq('id', id).select('id');
 
             if (!error && (!updatedRows || updatedRows.length === 0)) {
                 notify.error(noRowsUpdatedMessage);
@@ -791,6 +800,27 @@ const Settings: React.FC = () => {
         </select>
     );
 
+    const renderMaxDiscountInput = () => (
+        <div className="relative">
+            <input
+                type="number"
+                min={0}
+                max={100}
+                step="0.5"
+                inputMode="decimal"
+                value={tempMaxDiscount}
+                onChange={(e) => setTempMaxDiscount(e.target.value)}
+                placeholder="Libre"
+                className={`${editSelectClass} pr-8`}
+                title="Descuento máximo que puede aprobar. Vacío = sin tope."
+            />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">%</span>
+        </div>
+    );
+
+    const getMaxDiscountLabel = (user: Profile) =>
+        user.max_discount_approval_pct == null ? 'Libre' : `${Number(user.max_discount_approval_pct).toLocaleString('es-CL', { maximumFractionDigits: 2 })}%`;
+
     const getSupervisorLabel = (user: Profile) => {
         const supervisor = users.find(u => u.id === user.supervisor_id);
         return supervisor?.full_name || supervisor?.email || '-';
@@ -811,6 +841,7 @@ const Settings: React.FC = () => {
                         setTempRole(normalizeRole(user.role) || 'seller');
                         setTempStatus(user.status || 'active');
                         setTempSupervisor(user.supervisor_id || null);
+                        setTempMaxDiscount(user.max_discount_approval_pct == null ? '' : String(user.max_discount_approval_pct));
                     }}
                     disabled={user.email === ownerEmail}
                     className={`${base} text-indigo-600 hover:text-indigo-800 ${asButtons ? 'bg-indigo-50' : 'order-last'}`}
@@ -959,6 +990,10 @@ const Settings: React.FC = () => {
                                                 <span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-gray-400">Supervisor / Jefe</span>
                                                 {renderSupervisorSelect(user)}
                                             </label>
+                                            <label className="block">
+                                                <span className="mb-1 block text-[10px] font-black uppercase tracking-widest text-gray-400">Tope aprobación descuento (vacío = libre)</span>
+                                                {renderMaxDiscountInput()}
+                                            </label>
                                             <div className="grid grid-cols-2 gap-3 pt-1">
                                                 <button onClick={() => setEditingId(null)} className="py-3 rounded-xl bg-gray-100 text-gray-500 font-black text-[10px] uppercase tracking-widest">Cancelar</button>
                                                 <button onClick={() => handleSave(user.id)} className="py-3 bg-indigo-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 flex items-center justify-center gap-2 active:scale-95 transition-all"><Save size={14} /> Guardar</button>
@@ -968,6 +1003,9 @@ const Settings: React.FC = () => {
                                         <>
                                             <p className="text-xs font-bold text-gray-500">
                                                 <span className="text-gray-400">Supervisor: </span>{getSupervisorLabel(user)}
+                                            </p>
+                                            <p className="text-xs font-bold text-gray-500">
+                                                <span className="text-gray-400">Tope aprob. descuento: </span>{getMaxDiscountLabel(user)}
                                             </p>
                                             <div className="grid grid-cols-2 gap-2">
                                                 {renderUserActionButtons(user, true)}
@@ -987,14 +1025,15 @@ const Settings: React.FC = () => {
                                     <th className="px-8 py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest">Rol</th>
                                     <th className="px-8 py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest">Estado</th>
                                     <th className="px-8 py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest">Supervisor / Jefe</th>
+                                    <th className="px-8 py-4 text-left text-xs font-black text-gray-400 uppercase tracking-widest" title="Descuento máximo que puede aprobar">Tope Desc.</th>
                                     <th className="px-8 py-4 text-right text-xs font-black text-gray-400 uppercase tracking-widest">Acciones</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-gray-100">
                                 {loading ? (
-                                    <tr><td colSpan={5} className="p-20 text-center text-gray-400 font-bold uppercase tracking-widest animate-pulse">Sincronizando...</td></tr>
+                                    <tr><td colSpan={6} className="p-20 text-center text-gray-400 font-bold uppercase tracking-widest animate-pulse">Sincronizando...</td></tr>
                                 ) : filteredUsers.length === 0 ? (
-                                    <tr><td colSpan={5} className="p-20 text-center text-gray-400 font-bold">Sin resultados.</td></tr>
+                                    <tr><td colSpan={6} className="p-20 text-center text-gray-400 font-bold">Sin resultados.</td></tr>
                                 ) : (
                                     filteredUsers.map(user => (
                                         <tr key={user.id} className="hover:bg-gray-50/50 transition-colors group">
@@ -1016,6 +1055,11 @@ const Settings: React.FC = () => {
                                             <td className="px-8 py-6">
                                                 {editingId === user.id ? renderSupervisorSelect(user) : (
                                                     <span className="text-xs font-bold text-gray-500">{getSupervisorLabel(user)}</span>
+                                                )}
+                                            </td>
+                                            <td className="px-8 py-6 w-32">
+                                                {editingId === user.id ? renderMaxDiscountInput() : (
+                                                    <span className={`text-xs font-bold ${user.max_discount_approval_pct == null ? 'text-gray-400' : 'text-amber-700'}`}>{getMaxDiscountLabel(user)}</span>
                                                 )}
                                             </td>
                                             <td className="px-8 py-6 text-right">

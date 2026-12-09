@@ -16,6 +16,8 @@ export type Profile = Database['public']['Tables']['profiles']['Row'] & {
     supervisor_id?: string | null;
     status?: string | null;
     full_name?: string | null;
+    // Descuento maximo (%) que puede aprobar; null = sin tope.
+    max_discount_approval_pct?: number | null;
 };
 
 interface UserContextType {
