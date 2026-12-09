@@ -1,8 +1,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import { flushSync } from 'react-dom';
-import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
+import { loadPdfCaptureLibs } from './lazyLibs';
 import { canvasToPdfImage, getSafeRenderScale } from './pdfCanvas';
 import type { QuotationPreviewData } from './quotationPreview';
 import QuotationDocumentContent from '../components/QuotationDocumentContent';
@@ -52,6 +51,7 @@ export const generateQuotationPdfBlob = async (data: QuotationPreviewData): Prom
         await waitForNextPaint();
         await waitForImages(mountNode);
 
+        const { jsPDF, html2canvas } = await loadPdfCaptureLibs();
         const canvas = await html2canvas(mountNode, {
             scale: getSafeRenderScale(mountNode, 1000),
             useCORS: true,

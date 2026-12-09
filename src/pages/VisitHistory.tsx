@@ -19,7 +19,7 @@ import { differenceInMinutes, format, parseISO } from 'date-fns';
 import { es } from 'date-fns/locale';
 import { Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { APIProvider } from '@vis.gl/react-google-maps';
-import * as XLSX from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import { isProspectStatus } from '../utils/prospect';
 import { Database } from '../types/supabase';
 import ClientFormModal from '../components/modals/ClientFormModal';
@@ -821,7 +821,8 @@ const VisitHistory = () => {
         });
     };
 
-    const handleExportExcel = () => {
+    const handleExportExcel = async () => {
+        const XLSX = await loadXlsx();
         if (filteredVisits.length === 0) {
             notify.warning('No hay visitas para exportar con los filtros actuales.');
             return;

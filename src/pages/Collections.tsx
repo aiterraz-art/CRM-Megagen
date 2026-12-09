@@ -1,5 +1,5 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from 'react';
-import { utils, writeFile } from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import { Upload, Download, DollarSign, Paperclip, Eye } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
@@ -573,7 +573,8 @@ const Collections = () => {
         fetchAssignableSellers();
     }, [canAssignSeller]);
 
-    const downloadTemplate = () => {
+    const downloadTemplate = async () => {
+        const { utils, writeFile } = await loadXlsx();
         if (!canDownloadTemplate) {
             notify.warning('Solo usuarios con gestión de cobranzas pueden descargar la plantilla.');
             return;
@@ -588,7 +589,8 @@ const Collections = () => {
         writeFile(wb, 'plantilla_cobranzas_erp.xlsx');
     };
 
-    const downloadCurrent = () => {
+    const downloadCurrent = async () => {
+        const { utils, writeFile } = await loadXlsx();
         const exportRows = filteredRows.map((row) => ({
             seller_email: row.seller_email || '',
             seller_name: row.seller_name || '',
@@ -622,7 +624,8 @@ const Collections = () => {
         setPaidSortDirection('desc');
     };
 
-    const downloadRejected = () => {
+    const downloadRejected = async () => {
+        const { utils, writeFile } = await loadXlsx();
         if (rejectedRows.length === 0) return;
         const ws = utils.json_to_sheet(rejectedRows);
         const wb = utils.book_new();
@@ -649,7 +652,7 @@ const Collections = () => {
             }
 
             const buffer = await file.arrayBuffer();
-            const parsed = parseCollectionsImportFile(buffer);
+            const parsed = await parseCollectionsImportFile(buffer);
             if (parsed.valid.length === 0) {
                 throw new Error('No se encontraron filas válidas. Verifica que el archivo corresponda al formato del ERP o a la plantilla histórica.');
             }

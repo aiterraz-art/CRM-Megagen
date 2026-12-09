@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { read, utils, writeFile } from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import {
     Building2,
     CalendarClock,
@@ -682,7 +682,8 @@ const Dispatch: React.FC = () => {
         setProofDrafts({});
     };
 
-    const handleDownloadImportTemplate = () => {
+    const handleDownloadImportTemplate = async () => {
+        const { read, utils, writeFile } = await loadXlsx();
         const worksheet = utils.aoa_to_sheet([
             ['numero_factura', 'numero_pedido_crm', 'direccion'],
             ['FAC-100234', '100234', 'Av. Apoquindo 3000, Las Condes, Santiago, Chile'],
@@ -693,7 +694,8 @@ const Dispatch: React.FC = () => {
         writeFile(workbook, 'plantilla_rutas_despacho.xlsx');
     };
 
-    const handleDownloadImportErrors = () => {
+    const handleDownloadImportErrors = async () => {
+        const { read, utils, writeFile } = await loadXlsx();
         if (importErrors.length === 0) return;
         const worksheet = utils.aoa_to_sheet([
             ['fila', 'numero_factura', 'numero_pedido_crm', 'direccion', 'error'],
@@ -705,6 +707,7 @@ const Dispatch: React.FC = () => {
     };
 
     const handleFileUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const { read, utils, writeFile } = await loadXlsx();
         const file = event.target.files?.[0];
         if (!file) return;
 

@@ -2,7 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { supabase } from '../services/supabase';
 import { useNavigate } from 'react-router-dom';
 import { Search, Plus, X, FileText, Upload, AlertCircle, Users, RefreshCw, CheckCircle2, Download } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import { useUser } from '../contexts/UserContext';
 import { ID_FILTER_CHUNK_SIZE, chunkArray } from '../utils/chunk';
 import { APIProvider, Map, AdvancedMarker, Pin, useMapsLibrary, useMap } from '@vis.gl/react-google-maps';
@@ -717,6 +717,7 @@ const ClientsContent = () => {
         const reader = new FileReader();
 
         reader.onload = async (evt) => {
+            const XLSX = await loadXlsx();
             try {
                 const bstr = evt.target?.result;
                 const wb = XLSX.read(bstr, { type: 'binary' });
@@ -967,6 +968,7 @@ const ClientsContent = () => {
         const reader = new FileReader();
 
         reader.onload = async (evt) => {
+            const XLSX = await loadXlsx();
             try {
                 const bstr = evt.target?.result;
                 const wb = XLSX.read(bstr, { type: 'binary' });
@@ -1304,7 +1306,8 @@ const ClientsContent = () => {
         reader.readAsBinaryString(file);
     };
 
-    const downloadTemplate = () => {
+    const downloadTemplate = async () => {
+        const XLSX = await loadXlsx();
         const headers = ['Nombre', 'Rut', 'Giro', 'Dirección', 'Oficina', 'Comuna', 'Teléfono', 'Email', 'Contacto', 'Vendedor', 'Días de Crédito', 'Notas'];
         const data = [
             ['Exemplo Dental Ltda', '76.123.456-7', 'Clinica Dental', 'Av Providencia 1234, Providencia', 'Oficina 402', 'Providencia', '+56912345678', 'contacto@clinica.cl', 'Juan Perez', profile?.email || 'vendedor@empresa.cl', 30, 'Cliente nuevo importado masivamente']
@@ -1316,7 +1319,8 @@ const ClientsContent = () => {
         XLSX.writeFile(wb, 'plantilla_clientes_crm.xlsx');
     };
 
-    const downloadUpdateTemplate = () => {
+    const downloadUpdateTemplate = async () => {
+        const XLSX = await loadXlsx();
         const headers = ['ID', 'Nombre', 'Rut', 'Giro', 'Dirección', 'Oficina', 'Comuna', 'Teléfono', 'Email', 'Contacto', 'Vendedor', 'Días de Crédito', 'Notas'];
         const data = [
             ['', '', '76.123.456-7', '', '', '', '', '', '', '', profile?.email || 'vendedor@empresa.cl', '', 'Completa solo las columnas que quieras actualizar']
@@ -1386,6 +1390,7 @@ const ClientsContent = () => {
     );
 
     const downloadCreditDaysList = async () => {
+        const XLSX = await loadXlsx();
         if (clientStats.total === 0) {
             notify.warning('No hay clientes cargados en esta vista para exportar.');
             return;
@@ -1418,6 +1423,7 @@ const ClientsContent = () => {
     };
 
     const exportClientsList = async () => {
+        const XLSX = await loadXlsx();
         if (clientStats.total === 0) {
             notify.warning('No hay clientes visibles para exportar.');
             return;
@@ -1494,6 +1500,7 @@ const ClientsContent = () => {
         const reader = new FileReader();
 
         reader.onload = async (evt) => {
+            const XLSX = await loadXlsx();
             try {
                 const bstr = evt.target?.result;
                 const wb = XLSX.read(bstr, { type: 'binary' });

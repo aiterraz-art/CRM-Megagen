@@ -16,7 +16,7 @@ import {
     TrendingUp,
     X
 } from 'lucide-react';
-import * as XLSX from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import { usePersistentFormState } from '../hooks/usePersistentFormState';
@@ -498,7 +498,8 @@ const Inventory = () => {
         fileInputRef.current?.click();
     };
 
-    const downloadStockTemplate = () => {
+    const downloadStockTemplate = async () => {
+        const XLSX = await loadXlsx();
         const rows = [{ SKU: 'SKU-001', Nombre: 'Implante Demo', Cantidad: 25 }];
         const worksheet = XLSX.utils.json_to_sheet(rows, { header: ['SKU', 'Nombre', 'Cantidad'] });
         const workbook = XLSX.utils.book_new();
@@ -506,7 +507,8 @@ const Inventory = () => {
         XLSX.writeFile(workbook, 'plantilla_importador_stock.xlsx');
     };
 
-    const downloadPricingTemplate = () => {
+    const downloadPricingTemplate = async () => {
+        const XLSX = await loadXlsx();
         const rows = [{ SKU: 'SKU-001', 'Precio Neto Venta': 15990 }];
         const worksheet = XLSX.utils.json_to_sheet(rows, { header: ['SKU', 'Precio Neto Venta'] });
         const workbook = XLSX.utils.book_new();
@@ -515,6 +517,7 @@ const Inventory = () => {
     };
 
     const downloadProductCatalog = async () => {
+        const XLSX = await loadXlsx();
         const { data, error } = await (supabase.from('inventory_price_catalog') as any)
             .select('sku, product_name, price')
             .order('product_name', { ascending: true });
@@ -556,6 +559,7 @@ const Inventory = () => {
     };
 
     const handleFileChange = async (event: React.ChangeEvent<HTMLInputElement>) => {
+        const XLSX = await loadXlsx();
         const file = event.target.files?.[0];
         if (!file || !importType) return;
         if (!canUploadInventory) {
@@ -1199,7 +1203,8 @@ const Inventory = () => {
     const supplierPlanningTotalUnits = supplierPlanningSuggestedRows.reduce((accumulator, row) => accumulator + row.displayedSuggestedQty, 0);
     const supplierPlanningEstimatedAmount = supplierPlanningSuggestedRows.reduce((accumulator, row) => accumulator + row.estimatedLineCost, 0);
 
-    const downloadSupplierPurchasePlan = () => {
+    const downloadSupplierPurchasePlan = async () => {
+        const XLSX = await loadXlsx();
         if (!selectedRotationSupplier) {
             notify.warning('Selecciona un proveedor específico para preparar el pedido.');
             return;

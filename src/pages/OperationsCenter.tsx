@@ -1,5 +1,5 @@
 import { ChangeEvent, Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
-import { utils, writeFile } from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import { Activity, AlertTriangle, Bot, CheckCircle2, Clock3, DollarSign, ShieldCheck, Wrench, Upload, Download, Loader2, X } from 'lucide-react';
@@ -573,7 +573,8 @@ const OperationsCenter = () => {
         fetchData();
     };
 
-    const downloadCollectionsTemplate = () => {
+    const downloadCollectionsTemplate = async () => {
+        const { utils, writeFile } = await loadXlsx();
         const ws = utils.aoa_to_sheet([
             ['Codigo Cliente', 'Nombre', 'Docto', 'Serie', 'Numero', 'Vencimiento', '( > 90 ) $', '(61 - 90) $', '(31 - 60) $', '( 0 - 30) $', 'Saldo $'],
             ['76.123.456-7', 'Clinica Norte', 'FVAELECT', '', '100234', '2026-03-01', '0', '0', '0', '1500000', '1500000'],
@@ -584,7 +585,8 @@ const OperationsCenter = () => {
         writeFile(wb, 'plantilla_cobranzas_erp.xlsx');
     };
 
-    const downloadCurrentCollections = () => {
+    const downloadCurrentCollections = async () => {
+        const { utils, writeFile } = await loadXlsx();
         const exportRows = collectionsRows.map((row) => ({
             seller_email: row.seller_email || '',
             seller_name: row.seller_name || '',
@@ -606,7 +608,8 @@ const OperationsCenter = () => {
         writeFile(wb, 'cobranzas_activas.xlsx');
     };
 
-    const downloadRejectedRows = () => {
+    const downloadRejectedRows = async () => {
+        const { utils, writeFile } = await loadXlsx();
         if (collectionsRejectedRows.length === 0) return;
         const ws = utils.json_to_sheet(collectionsRejectedRows);
         const wb = utils.book_new();
@@ -633,7 +636,7 @@ const OperationsCenter = () => {
             }
 
             const buffer = await file.arrayBuffer();
-            const parsed = parseCollectionsImportFile(buffer);
+            const parsed = await parseCollectionsImportFile(buffer);
             if (parsed.valid.length === 0) {
                 throw new Error('No se encontraron filas válidas. Verifica que el archivo corresponda al formato del ERP o a la plantilla histórica.');
             }

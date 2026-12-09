@@ -1,4 +1,5 @@
-import { read, utils } from 'xlsx';
+import type * as XLSX from 'xlsx';
+import { loadXlsx } from './lazyLibs';
 
 export type CollectionUploadRow = {
     seller_email: string | null;
@@ -468,7 +469,10 @@ const separarDocumentosRepetidos = (
     return { valid: conservados, rejected: [...rejected, ...repetidos] };
 };
 
-export const parseCollectionsImportFile = (buffer: ArrayBuffer) => {
+/** Lee el Excel de cobranzas (formato ERP o completo). La libreria de Excel se carga al usarla. */
+export const parseCollectionsImportFile = async (buffer: ArrayBuffer) => parseCollectionsWorkbook(await loadXlsx(), buffer);
+
+const parseCollectionsWorkbook = ({ read, utils }: typeof XLSX, buffer: ArrayBuffer) => {
     const workbook = read(buffer, { type: 'array', cellDates: true });
     const sheetName = workbook.SheetNames[0];
     if (!sheetName) throw new Error('No se encontró hoja válida en el archivo.');

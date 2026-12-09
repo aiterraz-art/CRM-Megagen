@@ -3,7 +3,7 @@ import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import { Users, TrendingUp, Calendar, MapPin, ChevronRight, LayoutDashboard, Clock, CheckCircle2, AlertCircle, Plus, X, Download } from 'lucide-react';
 import { Link, Navigate } from 'react-router-dom';
-import * as XLSX from 'xlsx';
+import { loadXlsx } from '../utils/lazyLibs';
 import { grossToNet } from '../utils/amounts';
 
 import { notify, confirmAction } from '../utils/feedback';
@@ -305,6 +305,7 @@ const TeamStats = () => {
     };
 
     const exportSellerManagementReport = async () => {
+        const XLSX = await loadXlsx();
         const sellerIds = getSelectedSellerIds();
         if (sellerIds.length === 0) {
             notify.warning('No hay vendedores disponibles para exportar en tu alcance.');
@@ -503,6 +504,7 @@ const TeamStats = () => {
     };
 
     const exportClientsIntelligenceReport = async () => {
+        const XLSX = await loadXlsx();
         const sellerIds = getSelectedSellerIds();
         if (sellerIds.length === 0) {
             notify.warning('No hay vendedores disponibles para exportar en tu alcance.');
@@ -677,6 +679,7 @@ const TeamStats = () => {
     };
 
     const exportDataLakeReport = async () => {
+        const XLSX = await loadXlsx();
         const sellerIds = getSelectedSellerIds();
         if (sellerIds.length === 0) {
             notify.warning('No hay vendedores disponibles para exportar en tu alcance.');

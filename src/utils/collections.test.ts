@@ -89,8 +89,8 @@ describe('normalizeHeader', () => {
 describe('parseCollectionsImportFile: formato ERP', () => {
     const header = ['Código Cliente', 'Nombre', 'Docto', 'Número', 'Vencimiento', 'Mayor 90', '61-90', '31-60', '0-30'];
 
-    it('detecta la cabecera aunque haya filas de titulo antes y suma los tramos', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('detecta la cabecera aunque haya filas de titulo antes y suma los tramos', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             ['Informe de cuentas por cobrar'],
             [],
             header,
@@ -106,14 +106,13 @@ describe('parseCollectionsImportFile: formato ERP', () => {
         expect(result.valid[1]).toMatchObject({ due_date: '2026-12-01', amount: 45500 });
     });
 
-    it('rechaza la carga si falta un tramo de antiguedad', () => {
+    it('rechaza la carga si falta un tramo de antiguedad', async () => {
         const sinTramo = header.filter((column) => column !== '0-30');
-        expect(() => parseCollectionsImportFile(workbookFrom([sinTramo, ['1-9', 'X', 'FAV', '1', '01/01/2026', 0, 0, 1000]])))
-            .toThrow(/0 a 30 días/);
+        await expect(parseCollectionsImportFile(workbookFrom([sinTramo, ['1-9', 'X', 'FAV', '1', '01/01/2026', 0, 0, 1000]]))).rejects.toThrow(/0 a 30 días/);
     });
 
-    it('rechaza filas sin monto o con fecha imposible, indicando la fila de Excel', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('rechaza filas sin monto o con fecha imposible, indicando la fila de Excel', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             header,
             ['1-9', 'Clinica', 'FAV', '2001', '31/02/2026', 0, 0, 0, 5000],
             ['1-9', 'Clinica', 'FAV', '2002', '10/03/2026', 0, 0, 0, 0],
@@ -125,8 +124,8 @@ describe('parseCollectionsImportFile: formato ERP', () => {
         ]);
     });
 
-    it('informa los documentos repetidos con la fila real de Excel', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('informa los documentos repetidos con la fila real de Excel', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             ['Informe'],
             header,
             ['1-9', 'Clinica', 'FAV', '3001', '10/03/2026', 0, 0, 0, 5000],
@@ -143,8 +142,8 @@ describe('parseCollectionsImportFile: formato ERP', () => {
 describe('parseCollectionsImportFile: formato completo', () => {
     const header = ['Cliente', 'RUT', 'Documento', 'Vencimiento', 'Monto', 'Saldo', 'Estado', 'Email vendedor'];
 
-    it('interpreta montos con distintas convenciones y normaliza el email', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('interpreta montos con distintas convenciones y normaliza el email', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             header,
             ['Clinica A', '1-9', 'F1', '2026-11-30', '$1.234.567', '', 'pending', ' Vendedor@Clinica.CL '],
             ['Clinica B', '1-9', 'F2', '2026-11-30', '1234.56', '', '', ''],
@@ -157,8 +156,8 @@ describe('parseCollectionsImportFile: formato completo', () => {
         expect(result.valid[0].seller_email).toBe('vendedor@clinica.cl');
     });
 
-    it('un saldo en cero se respeta y uno vacio toma el monto', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('un saldo en cero se respeta y uno vacio toma el monto', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             header,
             ['Clinica A', '1-9', 'F1', '2026-11-30', 50000, 0, 'paid', ''],
             ['Clinica B', '1-9', 'F2', '2026-11-30', 50000, '', '', ''],
@@ -166,8 +165,8 @@ describe('parseCollectionsImportFile: formato completo', () => {
         expect(result.valid.map((row) => [row.outstanding_amount, row.status])).toEqual([[0, 'paid'], [50000, 'pending']]);
     });
 
-    it('rechaza estados desconocidos y saldos negativos', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('rechaza estados desconocidos y saldos negativos', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             header,
             ['Clinica A', '1-9', 'F1', '2026-11-30', 50000, '', 'cobrado', ''],
             ['Clinica B', '1-9', 'F2', '2026-11-30', 50000, -10, '', ''],
@@ -179,8 +178,8 @@ describe('parseCollectionsImportFile: formato completo', () => {
         ]);
     });
 
-    it('un archivo sin filas se rechaza', () => {
-        expect(() => parseCollectionsImportFile(workbookFrom([header]))).toThrow('El archivo no contiene datos.');
+    it('un archivo sin filas se rechaza', async () => {
+        await expect(parseCollectionsImportFile(workbookFrom([header]))).rejects.toThrow('El archivo no contiene datos.');
     });
 });
 
@@ -205,8 +204,8 @@ describe('buildCollectionsRpcRows', () => {
 });
 
 describe('documentos repetidos en formato completo', () => {
-    it('indica las filas de Excel aunque haya filas rechazadas entre medio', () => {
-        const result = parseCollectionsImportFile(workbookFrom([
+    it('indica las filas de Excel aunque haya filas rechazadas entre medio', async () => {
+        const result = await parseCollectionsImportFile(workbookFrom([
             ['Cliente', 'RUT', 'Documento', 'Vencimiento', 'Monto'],
             ['Clinica A', '1-9', 'F1', '2026-11-30', 1000],
             ['', '1-9', 'F2', '2026-11-30', 1000],
