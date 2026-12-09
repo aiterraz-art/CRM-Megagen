@@ -280,7 +280,9 @@ export interface Database {
             }
             kit_loan_requests: {
                 Row: {
+                    cancel_note: string | null
                     cancelled_at: string | null
+                    cancelled_by: string | null
                     client_id: string
                     client_name_snapshot: string
                     delivered_at: string | null
@@ -290,14 +292,17 @@ export interface Database {
                     delivery_lng_snapshot: number
                     delivery_note: string | null
                     due_at: string | null
+                    extension_count: number
                     id: string
                     kit_id: string
                     kit_name_snapshot: string
                     kit_number_snapshot: string
+                    last_extended_at: string | null
                     request_note: string | null
                     requested_at: string
                     requested_days: number
                     requester_id: string
+                    return_condition: string | null
                     return_note: string | null
                     returned_at: string | null
                     returned_by: string | null
@@ -305,7 +310,9 @@ export interface Database {
                     updated_at: string
                 }
                 Insert: {
+                    cancel_note?: string | null
                     cancelled_at?: string | null
+                    cancelled_by?: string | null
                     client_id: string
                     client_name_snapshot: string
                     delivered_at?: string | null
@@ -315,14 +322,17 @@ export interface Database {
                     delivery_lng_snapshot: number
                     delivery_note?: string | null
                     due_at?: string | null
+                    extension_count?: number
                     id?: string
                     kit_id: string
                     kit_name_snapshot: string
                     kit_number_snapshot: string
+                    last_extended_at?: string | null
                     request_note?: string | null
                     requested_at?: string
                     requested_days: number
                     requester_id: string
+                    return_condition?: string | null
                     return_note?: string | null
                     returned_at?: string | null
                     returned_by?: string | null
@@ -330,7 +340,9 @@ export interface Database {
                     updated_at?: string
                 }
                 Update: {
+                    cancel_note?: string | null
                     cancelled_at?: string | null
+                    cancelled_by?: string | null
                     client_id?: string
                     client_name_snapshot?: string
                     delivered_at?: string | null
@@ -340,14 +352,17 @@ export interface Database {
                     delivery_lng_snapshot?: number
                     delivery_note?: string | null
                     due_at?: string | null
+                    extension_count?: number
                     id?: string
                     kit_id?: string
                     kit_name_snapshot?: string
                     kit_number_snapshot?: string
+                    last_extended_at?: string | null
                     request_note?: string | null
                     requested_at?: string
                     requested_days?: number
                     requester_id?: string
+                    return_condition?: string | null
                     return_note?: string | null
                     returned_at?: string | null
                     returned_by?: string | null

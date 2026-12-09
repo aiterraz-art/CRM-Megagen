@@ -33,7 +33,8 @@ type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 type KitStatus = LoanKitRow['status'];
 type KitLoanStatus = KitLoanRequestRow['status'];
 type KitLoansTab = 'available' | 'requests' | 'map' | 'history';
-type RequestActionType = 'deliver' | 'return';
+type RequestActionType = 'deliver' | 'return' | 'cancel' | 'extend';
+type ReturnCondition = 'ok' | 'damaged' | 'incomplete';
 
 const GOOGLE_MAPS_API_KEY = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 const SANTIAGO_CENTER = { lat: -33.4489, lng: -70.6693 };
@@ -119,26 +120,101 @@ const isValidCoordinates = (lat: number | null | undefined, lng: number | null |
     return Number(lat) >= -90 && Number(lat) <= 90 && Number(lng) >= -180 && Number(lng) <= 180;
 };
 
-const getDaysRemaining = (request: KitLoanRequestRow) => {
+type LoanTiming = { daysLeft: number; overdue: boolean };
+
+const startOfLocalDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+
+// Días de calendario hasta el vencimiento, para que el día en que vence diga "Vence hoy"
+// y no "1 día restante". Vencido es haber pasado la hora exacta de due_at.
+const getLoanTiming = (request: KitLoanRequestRow): LoanTiming | null => {
     if (request.status !== 'delivered' || !request.due_at) return null;
-    const now = Date.now();
-    const dueAt = new Date(request.due_at).getTime();
-    const diff = dueAt - now;
-    return Math.ceil(diff / (1000 * 60 * 60 * 24));
+    const dueAt = new Date(request.due_at);
+    const daysLeft = Math.round((startOfLocalDay(dueAt) - startOfLocalDay(new Date())) / 86_400_000);
+    return { daysLeft, overdue: dueAt.getTime() <= Date.now() };
 };
 
-const getRemainingTone = (daysRemaining: number | null) => {
-    if (daysRemaining === null) return 'text-slate-500';
-    if (daysRemaining <= 0) return 'text-rose-600';
-    if (daysRemaining <= 3) return 'text-amber-600';
+const formatLoanTiming = (timing: LoanTiming | null) => {
+    if (!timing) return '';
+    if (timing.overdue) {
+        return timing.daysLeft < 0 ? `Vencido hace ${-timing.daysLeft} día(s)` : 'Vencido hoy';
+    }
+    if (timing.daysLeft === 0) return 'Vence hoy';
+    if (timing.daysLeft === 1) return 'Vence mañana';
+    return `${timing.daysLeft} días restantes`;
+};
+
+const formatLoanTimingShort = (timing: LoanTiming | null) => {
+    if (!timing) return '';
+    if (timing.overdue) return 'Vencido';
+    return timing.daysLeft === 0 ? 'Hoy' : `${timing.daysLeft} d`;
+};
+
+const getTimingTone = (timing: LoanTiming | null) => {
+    if (!timing) return 'text-slate-500';
+    if (timing.overdue) return 'text-rose-600';
+    if (timing.daysLeft <= 3) return 'text-amber-600';
     return 'text-emerald-600';
 };
 
-const getMarkerTone = (daysRemaining: number | null) => {
-    if (daysRemaining === null) return '#6366f1';
-    if (daysRemaining <= 0) return '#e11d48';
-    if (daysRemaining <= 3) return '#f59e0b';
+const getMarkerTone = (timing: LoanTiming | null) => {
+    if (!timing) return '#6366f1';
+    if (timing.overdue) return '#e11d48';
+    if (timing.daysLeft <= 3) return '#f59e0b';
     return '#10b981';
+};
+
+const RETURN_CONDITION_LABELS: Record<string, string> = {
+    ok: 'En buen estado',
+    damaged: 'Con daño',
+    incomplete: 'Incompleto'
+};
+
+const ACTION_COPY: Record<RequestActionType, { eyebrow: string; title: string; noteLabel: string; notePlaceholder: string; submit: string }> = {
+    deliver: {
+        eyebrow: 'Entrega',
+        title: 'Confirmar entrega de kit',
+        noteLabel: 'Nota de entrega',
+        notePlaceholder: 'Observaciones de la entrega al cliente.',
+        submit: 'Marcar entregado'
+    },
+    return: {
+        eyebrow: 'Devolución',
+        title: 'Confirmar devolución de kit',
+        noteLabel: 'Nota de devolución',
+        notePlaceholder: 'Observaciones del retorno del kit.',
+        submit: 'Marcar devuelto'
+    },
+    cancel: {
+        eyebrow: 'Cancelación',
+        title: 'Cancelar solicitud de kit',
+        noteLabel: 'Motivo',
+        notePlaceholder: 'Por qué se cancela la solicitud (opcional).',
+        submit: 'Cancelar solicitud'
+    },
+    extend: {
+        eyebrow: 'Extensión',
+        title: 'Extender préstamo de kit',
+        noteLabel: '',
+        notePlaceholder: '',
+        submit: 'Extender plazo'
+    }
+};
+
+type KitLoanPushEvent ='created' | 'delivered' | 'returned' | 'cancelled' | 'extended';
+
+// El aviso no bloquea la pantalla: si falla, el préstamo ya quedó guardado igual.
+const sendKitLoanPush = (requestId: string, event: KitLoanPushEvent) => {
+    void supabase.functions.invoke('send-kit-loan-push', {
+        body: {
+            request_id: requestId,
+            event,
+            icon: import.meta.env.VITE_COMPANY_LOGO || '/logo_megagen.png'
+        }
+    }).then(({ error }) => {
+        if (error) console.warn('No se pudo enviar el aviso del préstamo de kit:', error.message);
+    }).catch((error: any) => {
+        console.warn('Error inesperado enviando el aviso del préstamo de kit:', error?.message || error);
+    });
 };
 
 const KitLoans: React.FC = () => {
@@ -169,6 +245,8 @@ const KitLoans: React.FC = () => {
     const [selectedMapRequestId, setSelectedMapRequestId] = useState<string | null>(null);
     const [requestAction, setRequestAction] = useState<{ request: KitLoanRequestRow; type: RequestActionType } | null>(null);
     const [actionNote, setActionNote] = useState('');
+    const [actionExtraDays, setActionExtraDays] = useState(3);
+    const [returnCondition, setReturnCondition] = useState<ReturnCondition>('ok');
     const [kitForm, setKitForm] = useState(createEmptyKitForm());
     const [requestForm, setRequestForm, requestDraft] = usePersistentFormState(
         profile?.id ? `kit-loans:request:${profile.id}` : null,
@@ -364,18 +442,27 @@ const KitLoans: React.FC = () => {
     }, [activeRequests, profilesById, requestSearch, requestStatusFilter]);
 
     const deliveredLoans = useMemo(
-        () => requests.filter((request) => request.status === 'delivered' && isValidCoordinates(request.delivery_lat_snapshot, request.delivery_lng_snapshot)),
+        () => requests.filter((request) => request.status === 'delivered'),
         [requests]
+    );
+    // El mapa solo puede dibujar los que tienen coordenadas; los contadores usan todos.
+    const mappableLoans = useMemo(
+        () => deliveredLoans.filter((request) => isValidCoordinates(request.delivery_lat_snapshot, request.delivery_lng_snapshot)),
+        [deliveredLoans]
     );
 
     const overdueCount = useMemo(
-        () => deliveredLoans.filter((request) => (getDaysRemaining(request) ?? 1) <= 0).length,
+        () => deliveredLoans.filter((request) => getLoanTiming(request)?.overdue).length,
         [deliveredLoans]
     );
 
     const mapSelectedRequest = selectedMapRequestId
-        ? deliveredLoans.find((request) => request.id === selectedMapRequestId) || null
-        : deliveredLoans[0] || null;
+        ? mappableLoans.find((request) => request.id === selectedMapRequestId) || null
+        : mappableLoans[0] || null;
+
+    const canCancelRequest = (request: KitLoanRequestRow) =>
+        request.status === 'pending_dispatch'
+        && (canManageKitLoans || (canRequestKitLoans && request.requester_id === profile?.id));
 
     const handleSelectClient = (client: ClientRow) => {
         setSelectedClientRow(client);
@@ -406,7 +493,7 @@ const KitLoans: React.FC = () => {
     const handleSaveKit = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!profile?.id || !canManageKitLoans) {
-            notify.warning('No tienes permisos para registrar kits.');
+            notify.warning(`No tienes permisos para registrar kits.`);
             return;
         }
 
@@ -414,7 +501,7 @@ const KitLoans: React.FC = () => {
         const kitNumber = kitForm.kitNumber.trim();
 
         if (!kitName || !kitNumber) {
-            notify.warning('Nombre y número del kit son obligatorios.');
+            notify.warning(`Nombre del kit y número del kit son obligatorios.`);
             return;
         }
 
@@ -477,13 +564,13 @@ const KitLoans: React.FC = () => {
     const handleSaveRequest = async (event: React.FormEvent) => {
         event.preventDefault();
         if (!profile?.id || !canRequestKitLoans) {
-            notify.warning('No tienes permisos para solicitar kits.');
+            notify.warning(`No tienes permisos para solicitar kits.`);
             return;
         }
 
         const selectedKit = requestForm.kitId ? kitsById.get(requestForm.kitId) || null : null;
         if (!selectedKit || selectedKit.status !== 'available') {
-            notify.warning('Debes seleccionar un kit disponible.');
+            notify.warning(`Debes seleccionar un kit disponible.`);
             return;
         }
 
@@ -524,8 +611,13 @@ const KitLoans: React.FC = () => {
                 status: 'pending_dispatch'
             };
 
-            const { error } = await supabase.from('kit_loan_requests').insert(payload);
+            const { data: created, error } = await supabase
+                .from('kit_loan_requests')
+                .insert(payload)
+                .select('id')
+                .single();
             if (error) throw error;
+            if (created?.id) sendKitLoanPush(created.id, 'created');
 
             setShowRequestModal(false);
             requestDraft.clear();
@@ -542,45 +634,53 @@ const KitLoans: React.FC = () => {
 
     const openRequestActionModal = (request: KitLoanRequestRow, type: RequestActionType) => {
         setRequestAction({ request, type });
-        setActionNote(type === 'deliver' ? request.delivery_note || '' : request.return_note || '');
-    };
-
-    const handleCancelRequest = async (request: KitLoanRequestRow) => {
-        if (!canManageKitLoans) return;
-        const confirmed = await confirmAction(`¿Cancelar la solicitud del kit ${request.kit_number_snapshot}?`);
-        if (!confirmed) return;
-
-        setProcessingAction(true);
-        try {
-            const { error } = await supabase
-                .from('kit_loan_requests')
-                .update({ status: 'cancelled' })
-                .eq('id', request.id);
-            if (error) throw error;
-            await fetchKitLoanData();
-        } catch (error: any) {
-            console.error('Error cancelling request:', error);
-            notify.error(`Error cancelando solicitud: ${error.message}`);
-        } finally {
-            setProcessingAction(false);
-        }
+        setActionNote(type === 'deliver' ? request.delivery_note || '' : type === 'return' ? request.return_note || '' : '');
+        setActionExtraDays(3);
+        setReturnCondition('ok');
     };
 
     const handleSubmitRequestAction = async (event: React.FormEvent) => {
         event.preventDefault();
-        if (!requestAction || !canManageKitLoans) return;
+        if (!requestAction) return;
+        const { request, type } = requestAction;
+        const note = actionNote.trim();
+
+        if (type === 'cancel' ? !canCancelRequest(request) : !canManageKitLoans) {
+            notify.warning('No tienes permisos para esta acción.');
+            return;
+        }
+        if (type === 'return' && returnCondition !== 'ok' && !note) {
+            notify.warning('Describe el daño o lo que falta del kit.');
+            return;
+        }
+        if (type === 'extend' && (!Number.isInteger(actionExtraDays) || actionExtraDays <= 0 || actionExtraDays > 90)) {
+            notify.warning('La extensión debe ser de 1 a 90 días.');
+            return;
+        }
 
         setProcessingAction(true);
         try {
-            const payload = requestAction.type === 'deliver'
-                ? { status: 'delivered', delivery_note: actionNote.trim() || null }
-                : { status: 'returned', return_note: actionNote.trim() || null };
+            let error: { message: string } | null = null;
+            let pushEvent: KitLoanPushEvent;
 
-            const { error } = await supabase
-                .from('kit_loan_requests')
-                .update(payload)
-                .eq('id', requestAction.request.id);
+            if (type === 'cancel') {
+                ({ error } = await supabase.rpc('cancel_kit_loan_request', { p_request_id: request.id, p_note: note || null }));
+                pushEvent = 'cancelled';
+            } else if (type === 'extend') {
+                ({ error } = await supabase.rpc('extend_kit_loan', { p_request_id: request.id, p_extra_days: actionExtraDays }));
+                pushEvent = 'extended';
+            } else {
+                const payload = type === 'deliver'
+                    ? { status: 'delivered', delivery_note: note || null }
+                    : { status: 'returned', return_note: note || null, return_condition: returnCondition };
+                ({ error } = await supabase
+                    .from('kit_loan_requests')
+                    .update(payload)
+                    .eq('id', request.id));
+                pushEvent = type === 'deliver' ? 'delivered' : 'returned';
+            }
             if (error) throw error;
+            sendKitLoanPush(request.id, pushEvent);
 
             setRequestAction(null);
             setActionNote('');
@@ -595,7 +695,7 @@ const KitLoans: React.FC = () => {
 
     if (!canViewKitLoans) {
         return (
-            <div className="max-w-3xl mx-auto premium-card p-10 text-center">
+            <div className="max-w-3xl mx-auto premium-card p-6 sm:p-10 text-center">
                 <AlertTriangle className="mx-auto mb-4 text-amber-500" size={36} />
                 <h2 className="text-2xl font-black text-slate-900 mb-2">Sin acceso al módulo de kits</h2>
                 <p className="text-slate-500 font-medium">Tu perfil no tiene permisos para ver préstamos de kits.</p>
@@ -604,20 +704,20 @@ const KitLoans: React.FC = () => {
     }
 
     return (
-        <div className="max-w-7xl mx-auto space-y-8">
+        <div className="max-w-7xl mx-auto space-y-6 sm:space-y-8">
             <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-                <div>
+                <div className="min-w-0">
                     <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">Módulo de Kits</p>
-                    <h1 className="text-4xl font-black tracking-tight text-slate-900">Préstamo y seguimiento de kits clínicos</h1>
+                    <h1 className="text-2xl sm:text-4xl font-black tracking-tight text-slate-900">Préstamo y seguimiento de kits clínicos</h1>
                     <p className="text-slate-500 font-medium mt-2">
                         Gestiona kits prestables, solicitudes del equipo y seguimiento GPS de los préstamos activos.
                     </p>
                 </div>
-                <div className="flex flex-wrap gap-3">
+                <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                     {canRequestKitLoans && (
                         <button
                             onClick={() => openCreateRequestModal()}
-                            className="inline-flex items-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl bg-indigo-600 px-5 py-3 font-black text-white shadow-lg shadow-indigo-100 transition-all hover:bg-indigo-700"
                         >
                             <Plus size={18} />
                             Nueva solicitud
@@ -626,7 +726,7 @@ const KitLoans: React.FC = () => {
                     {canManageKitLoans && (
                         <button
                             onClick={() => openCreateKitModal()}
-                            className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-800 shadow-sm transition-all hover:bg-slate-50"
+                            className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-800 shadow-sm transition-all hover:bg-slate-50"
                         >
                             <Package size={18} />
                             Registrar kit
@@ -634,7 +734,7 @@ const KitLoans: React.FC = () => {
                     )}
                     <button
                         onClick={() => void fetchKitLoanData()}
-                        className="inline-flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-700 shadow-sm transition-all hover:bg-slate-50"
+                        className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-700 shadow-sm transition-all hover:bg-slate-50"
                     >
                         <RefreshCw size={18} />
                         Actualizar
@@ -642,47 +742,47 @@ const KitLoans: React.FC = () => {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-                <div className="premium-card border-l-4 border-l-emerald-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Disponibles</p>
-                            <h3 className="text-3xl font-black text-slate-900">{kits.filter((kit) => kit.status === 'available').length}</h3>
+            <div className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-4">
+                <div className="premium-card border-l-4 border-l-emerald-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Disponibles</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{kits.filter((kit) => kit.status === 'available').length}</h3>
                         </div>
-                        <div className="rounded-2xl bg-emerald-50 p-3 text-emerald-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-emerald-50 p-3 text-emerald-600">
                             <Package size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-amber-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Pendientes despacho</p>
-                            <h3 className="text-3xl font-black text-slate-900">{requests.filter((request) => request.status === 'pending_dispatch').length}</h3>
+                <div className="premium-card border-l-4 border-l-amber-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Pendientes despacho</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{requests.filter((request) => request.status === 'pending_dispatch').length}</h3>
                         </div>
-                        <div className="rounded-2xl bg-amber-50 p-3 text-amber-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-amber-50 p-3 text-amber-600">
                             <ClipboardList size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-indigo-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Prestados</p>
-                            <h3 className="text-3xl font-black text-slate-900">{deliveredLoans.length}</h3>
+                <div className="premium-card border-l-4 border-l-indigo-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Prestados</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{deliveredLoans.length}</h3>
                         </div>
-                        <div className="rounded-2xl bg-indigo-50 p-3 text-indigo-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-indigo-50 p-3 text-indigo-600">
                             <Truck size={24} />
                         </div>
                     </div>
                 </div>
-                <div className="premium-card border-l-4 border-l-rose-500 p-6">
-                    <div className="flex items-start justify-between">
-                        <div>
-                            <p className="text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Vencidos</p>
-                            <h3 className="text-3xl font-black text-slate-900">{overdueCount}</h3>
+                <div className="premium-card border-l-4 border-l-rose-500 p-4 sm:p-6">
+                    <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                            <p className="text-[10px] sm:text-xs font-black uppercase tracking-widest text-slate-400 mb-1">Vencidos</p>
+                            <h3 className="text-2xl sm:text-3xl font-black text-slate-900">{overdueCount}</h3>
                         </div>
-                        <div className="rounded-2xl bg-rose-50 p-3 text-rose-600">
+                        <div className="hidden sm:block shrink-0 rounded-2xl bg-rose-50 p-3 text-rose-600">
                             <Clock3 size={24} />
                         </div>
                     </div>
@@ -691,16 +791,16 @@ const KitLoans: React.FC = () => {
 
             <div className="rounded-3xl border border-slate-200 bg-white p-2 shadow-sm">
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
-                    <button onClick={() => setActiveTab('available')} className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'available' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
+                    <button onClick={() => setActiveTab('available')} className={`rounded-2xl px-2 sm:px-4 py-3 text-sm font-black transition-all ${activeTab === 'available' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
                         Disponibles
                     </button>
-                    <button onClick={() => setActiveTab('requests')} className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'requests' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
+                    <button onClick={() => setActiveTab('requests')} className={`rounded-2xl px-2 sm:px-4 py-3 text-sm font-black transition-all ${activeTab === 'requests' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
                         Solicitudes
                     </button>
-                    <button onClick={() => setActiveTab('map')} className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'map' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
+                    <button onClick={() => setActiveTab('map')} className={`rounded-2xl px-2 sm:px-4 py-3 text-sm font-black transition-all ${activeTab === 'map' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
                         Mapa de préstamos
                     </button>
-                    <button onClick={() => setActiveTab('history')} className={`rounded-2xl px-4 py-3 text-sm font-black transition-all ${activeTab === 'history' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
+                    <button onClick={() => setActiveTab('history')} className={`rounded-2xl px-2 sm:px-4 py-3 text-sm font-black transition-all ${activeTab === 'history' ? 'bg-slate-900 text-white shadow-lg' : 'text-slate-500 hover:bg-slate-50'}`}>
                         Historial
                     </button>
                 </div>
@@ -713,8 +813,8 @@ const KitLoans: React.FC = () => {
                         <input
                             value={kitSearch}
                             onChange={(event) => setKitSearch(event.target.value)}
-                            placeholder="Buscar por nombre, número o nota del kit..."
-                            className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+                            placeholder={`Buscar por nombre, número o nota del kit...`}
+                            className="w-full rounded-2xl border border-slate-200 bg-white py-3 sm:py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
                         />
                     </div>
 
@@ -725,7 +825,7 @@ const KitLoans: React.FC = () => {
                             ))}
                         </div>
                     ) : filteredKits.length === 0 ? (
-                        <div className="premium-card p-10 text-center">
+                        <div className="premium-card p-6 sm:p-10 text-center">
                             <Package className="mx-auto mb-4 text-slate-300" size={36} />
                             <h3 className="text-xl font-black text-slate-900 mb-2">No hay kits para los filtros actuales</h3>
                             <p className="text-slate-500 font-medium">Prueba cambiando el texto de búsqueda.</p>
@@ -735,15 +835,15 @@ const KitLoans: React.FC = () => {
                             {filteredKits.map((kit) => {
                                 const activeRequest = activeRequestByKitId.get(kit.id);
                                 const requester = activeRequest ? profilesById.get(activeRequest.requester_id) : null;
-                                const remainingDays = activeRequest ? getDaysRemaining(activeRequest) : null;
+                                const timing = activeRequest ? getLoanTiming(activeRequest) : null;
                                 return (
-                                    <div key={kit.id} className="premium-card flex flex-col gap-4 p-6">
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div>
+                                    <div key={kit.id} className="premium-card flex flex-col gap-4 p-4 sm:p-6">
+                                        <div className="flex items-start justify-between gap-3 sm:gap-4">
+                                            <div className="min-w-0">
                                                 <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Kit {kit.kit_number}</p>
-                                                <h3 className="mt-2 text-2xl font-black text-slate-900">{kit.kit_name}</h3>
+                                                <h3 className="mt-2 text-xl sm:text-2xl font-black text-slate-900 break-words">{kit.kit_name}</h3>
                                             </div>
-                                            <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${KIT_STATUS_STYLES[kit.status as KitStatus]}`}>
+                                            <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${KIT_STATUS_STYLES[kit.status as KitStatus]}`}>
                                                 {KIT_STATUS_LABELS[kit.status as KitStatus]}
                                             </span>
                                         </div>
@@ -751,14 +851,12 @@ const KitLoans: React.FC = () => {
                                         <div className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">
                                             {activeRequest ? (
                                                 <>
-                                                    <p className="font-bold text-slate-800">Cliente: {activeRequest.client_name_snapshot}</p>
+                                                    <p className="font-bold text-slate-800 break-words">Cliente: {activeRequest.client_name_snapshot}</p>
                                                     <p className="mt-1">Solicitante: {getProfileLabel(requester)}</p>
                                                     <p className="mt-1">Estado préstamo: {REQUEST_STATUS_LABELS[activeRequest.status as KitLoanStatus]}</p>
                                                     {activeRequest.status === 'delivered' && (
-                                                        <p className={`mt-2 font-black ${getRemainingTone(remainingDays)}`}>
-                                                            {remainingDays !== null && remainingDays > 0
-                                                                ? `${remainingDays} día(s) restantes`
-                                                                : 'Préstamo vencido'}
+                                                        <p className={`mt-2 font-black ${getTimingTone(timing)}`}>
+                                                            {formatLoanTiming(timing)}
                                                         </p>
                                                     )}
                                                 </>
@@ -778,7 +876,7 @@ const KitLoans: React.FC = () => {
                                             {canRequestKitLoans && kit.status === 'available' && (
                                                 <button
                                                     onClick={() => openCreateRequestModal(kit)}
-                                                    className="rounded-2xl bg-indigo-600 px-4 py-2 text-sm font-black text-white transition-all hover:bg-indigo-700"
+                                                    className="flex-1 sm:flex-none rounded-2xl bg-indigo-600 px-4 py-2.5 sm:py-2 text-sm font-black text-white transition-all hover:bg-indigo-700"
                                                 >
                                                     Solicitar préstamo
                                                 </button>
@@ -816,14 +914,14 @@ const KitLoans: React.FC = () => {
                             <input
                                 value={requestSearch}
                                 onChange={(event) => setRequestSearch(event.target.value)}
-                                placeholder="Buscar por kit, cliente, dirección o vendedor..."
-                                className="w-full rounded-2xl border border-slate-200 bg-white py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+                                placeholder={`Buscar por kit, cliente, dirección o vendedor...`}
+                                className="w-full rounded-2xl border border-slate-200 bg-white py-3 sm:py-4 pl-12 pr-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
                             />
                         </div>
                         <select
                             value={requestStatusFilter}
                             onChange={(event) => setRequestStatusFilter(event.target.value as 'all' | KitLoanStatus)}
-                            className="rounded-2xl border border-slate-200 bg-white px-4 py-4 font-bold text-slate-700 outline-none focus:border-indigo-300"
+                            className="rounded-2xl border border-slate-200 bg-white px-4 py-3 sm:py-4 font-bold text-slate-700 outline-none focus:border-indigo-300"
                         >
                             <option value="all">Todos los estados activos</option>
                             <option value="pending_dispatch">Pendientes despacho</option>
@@ -838,7 +936,7 @@ const KitLoans: React.FC = () => {
                             ))}
                         </div>
                     ) : filteredActiveRequests.length === 0 ? (
-                        <div className="premium-card p-10 text-center">
+                        <div className="premium-card p-6 sm:p-10 text-center">
                             <ClipboardList className="mx-auto mb-4 text-slate-300" size={36} />
                             <h3 className="text-xl font-black text-slate-900 mb-2">No hay solicitudes activas para los filtros actuales</h3>
                             <p className="text-slate-500 font-medium">Prueba cambiando el estado o el texto de búsqueda.</p>
@@ -848,16 +946,17 @@ const KitLoans: React.FC = () => {
                             {filteredActiveRequests.map((request) => {
                                 const requester = profilesById.get(request.requester_id);
                                 const deliveredBy = request.delivered_by ? profilesById.get(request.delivered_by) : null;
-                                const remainingDays = getDaysRemaining(request);
+                                const timing = getLoanTiming(request);
+                                const showCancel = canCancelRequest(request);
                                 return (
-                                    <div key={request.id} className="premium-card space-y-4 p-6">
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div>
+                                    <div key={request.id} className="premium-card space-y-4 p-4 sm:p-6">
+                                        <div className="flex items-start justify-between gap-3 sm:gap-4">
+                                            <div className="min-w-0">
                                                 <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Kit {request.kit_number_snapshot}</p>
-                                                <h3 className="mt-2 text-2xl font-black text-slate-900">{request.kit_name_snapshot}</h3>
-                                                <p className="mt-2 text-sm font-medium text-slate-500">Cliente: {request.client_name_snapshot}</p>
+                                                <h3 className="mt-2 text-xl sm:text-2xl font-black text-slate-900 break-words">{request.kit_name_snapshot}</h3>
+                                                <p className="mt-2 text-sm font-medium text-slate-500 break-words">Cliente: {request.client_name_snapshot}</p>
                                             </div>
-                                            <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${REQUEST_STATUS_STYLES[request.status as KitLoanStatus]}`}>
+                                            <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${REQUEST_STATUS_STYLES[request.status as KitLoanStatus]}`}>
                                                 {REQUEST_STATUS_LABELS[request.status as KitLoanStatus]}
                                             </span>
                                         </div>
@@ -871,11 +970,18 @@ const KitLoans: React.FC = () => {
                                             <div className="rounded-2xl bg-slate-50 p-4">
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Plazo</p>
                                                 <p className="mt-1 font-bold text-slate-800">{request.requested_days} día(s)</p>
-                                                <p className="mt-1 text-xs text-slate-400">Vence: {formatDate(request.due_at)}</p>
+                                                <p className="mt-1 text-xs text-slate-400">
+                                                    {request.due_at ? `Vence: ${formatDate(request.due_at)}` : 'Corre desde la entrega'}
+                                                </p>
+                                                {request.extension_count > 0 && (
+                                                    <p className="mt-1 text-xs font-bold text-indigo-600">
+                                                        Extendido {request.extension_count} vez/veces · {formatDate(request.last_extended_at)}
+                                                    </p>
+                                                )}
                                             </div>
                                             <div className="rounded-2xl bg-slate-50 p-4 md:col-span-2">
                                                 <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Dirección confirmada</p>
-                                                <p className="mt-1 font-medium text-slate-700">{request.delivery_address_snapshot}</p>
+                                                <p className="mt-1 font-medium text-slate-700 break-words">{request.delivery_address_snapshot}</p>
                                                 <p className="mt-1 text-xs text-slate-400">GPS {request.delivery_lat_snapshot.toFixed(5)}, {request.delivery_lng_snapshot.toFixed(5)}</p>
                                             </div>
                                         </div>
@@ -887,40 +993,46 @@ const KitLoans: React.FC = () => {
                                                     <p className="mt-2"><span className="font-black text-slate-800">Entregado:</span> {formatDateTime(request.delivered_at)}</p>
                                                     <p className="mt-1"><span className="font-black text-slate-800">Despachado por:</span> {getProfileLabel(deliveredBy)}</p>
                                                     {request.delivery_note && <p className="mt-2"><span className="font-black text-slate-800">Nota de entrega:</span> {request.delivery_note}</p>}
-                                                    <p className={`mt-2 font-black ${getRemainingTone(remainingDays)}`}>
-                                                        {remainingDays !== null && remainingDays > 0
-                                                            ? `${remainingDays} día(s) restantes de préstamo`
-                                                            : 'Préstamo vencido'}
+                                                    <p className={`mt-2 font-black ${getTimingTone(timing)}`}>
+                                                        {formatLoanTiming(timing)}
                                                     </p>
                                                 </>
                                             )}
                                         </div>
 
-                                        {canManageKitLoans && (
+                                        {(canManageKitLoans || showCancel) && (
                                             <div className="flex flex-wrap gap-2">
-                                                {request.status === 'pending_dispatch' && (
+                                                {canManageKitLoans && request.status === 'pending_dispatch' && (
+                                                    <button
+                                                        onClick={() => openRequestActionModal(request, 'deliver')}
+                                                        className="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-black text-white transition-all hover:bg-emerald-700"
+                                                    >
+                                                        Marcar entregado
+                                                    </button>
+                                                )}
+                                                {showCancel && (
+                                                    <button
+                                                        onClick={() => openRequestActionModal(request, 'cancel')}
+                                                        className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-black text-rose-700 transition-all hover:bg-rose-100"
+                                                    >
+                                                        Cancelar solicitud
+                                                    </button>
+                                                )}
+                                                {canManageKitLoans && request.status === 'delivered' && (
                                                     <>
                                                         <button
-                                                            onClick={() => openRequestActionModal(request, 'deliver')}
-                                                            className="rounded-2xl bg-emerald-600 px-4 py-2 text-sm font-black text-white transition-all hover:bg-emerald-700"
+                                                            onClick={() => openRequestActionModal(request, 'return')}
+                                                            className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-black text-indigo-700 transition-all hover:bg-indigo-100"
                                                         >
-                                                            Marcar entregado
+                                                            Marcar devuelto
                                                         </button>
                                                         <button
-                                                            onClick={() => void handleCancelRequest(request)}
-                                                            className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-black text-rose-700 transition-all hover:bg-rose-100"
+                                                            onClick={() => openRequestActionModal(request, 'extend')}
+                                                            className="rounded-2xl border border-slate-200 bg-white px-4 py-2 text-sm font-black text-slate-800 transition-all hover:bg-slate-50"
                                                         >
-                                                            Cancelar solicitud
+                                                            Extender plazo
                                                         </button>
                                                     </>
-                                                )}
-                                                {request.status === 'delivered' && (
-                                                    <button
-                                                        onClick={() => openRequestActionModal(request, 'return')}
-                                                        className="rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-2 text-sm font-black text-indigo-700 transition-all hover:bg-indigo-100"
-                                                    >
-                                                        Marcar devuelto
-                                                    </button>
                                                 )}
                                             </div>
                                         )}
@@ -936,34 +1048,34 @@ const KitLoans: React.FC = () => {
                 <div className="grid grid-cols-1 gap-6 xl:grid-cols-[360px,1fr]">
                     <div className="space-y-4">
                         <div>
-                            <h2 className="text-2xl font-black text-slate-900">Kits actualmente prestados</h2>
-                            <p className="text-slate-500 font-medium">Mapa vivo a partir del GPS confirmado en la entrega al cliente.</p>
+                            <h2 className="text-xl sm:text-2xl font-black text-slate-900">Kits clínicos actualmente prestados</h2>
+                            <p className="text-slate-500 font-medium">Ubicación que confirmó el vendedor al solicitar el préstamo.</p>
                         </div>
-                        {deliveredLoans.length === 0 ? (
-                            <div className="premium-card p-8 text-center">
+                        {mappableLoans.length === 0 ? (
+                            <div className="premium-card p-6 sm:p-8 text-center">
                                 <MapPin className="mx-auto mb-4 text-slate-300" size={36} />
                                 <h3 className="text-xl font-black text-slate-900 mb-2">No hay kits prestados</h3>
                                 <p className="text-slate-500 font-medium">Aparecerán aquí una vez que un admin o facturador marque una entrega.</p>
                             </div>
                         ) : (
-                            deliveredLoans.map((request) => {
+                            mappableLoans.map((request) => {
                                 const requester = profilesById.get(request.requester_id);
-                                const remainingDays = getDaysRemaining(request);
+                                const timing = getLoanTiming(request);
                                 const isSelected = selectedMapRequestId === request.id;
                                 return (
                                     <button
                                         key={request.id}
                                         onClick={() => setSelectedMapRequestId(request.id)}
-                                        className={`w-full rounded-[2rem] border p-5 text-left transition-all ${isSelected ? 'border-indigo-300 bg-indigo-50 shadow-lg shadow-indigo-100' : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'}`}
+                                        className={`w-full rounded-[2rem] border p-4 sm:p-5 text-left transition-all ${isSelected ? 'border-indigo-300 bg-indigo-50 shadow-lg shadow-indigo-100' : 'border-slate-200 bg-white hover:border-slate-300 hover:shadow-sm'}`}
                                     >
                                         <div className="flex items-start justify-between gap-4">
-                                            <div>
+                                            <div className="min-w-0">
                                                 <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Kit {request.kit_number_snapshot}</p>
                                                 <p className="mt-2 text-xl font-black text-slate-900">{request.kit_name_snapshot}</p>
                                                 <p className="mt-2 text-sm font-medium text-slate-600">{request.client_name_snapshot}</p>
                                             </div>
-                                            <div className={`rounded-2xl px-3 py-2 text-xs font-black ${getRemainingTone(remainingDays)} bg-white`}>
-                                                {remainingDays !== null && remainingDays > 0 ? `${remainingDays} d` : 'Vencido'}
+                                            <div className={`shrink-0 rounded-2xl px-3 py-2 text-xs font-black ${getTimingTone(timing)} bg-white`}>
+                                                {formatLoanTimingShort(timing)}
                                             </div>
                                         </div>
                                         <p className="mt-3 text-sm text-slate-500">Vendedor: {getProfileLabel(requester)}</p>
@@ -978,7 +1090,7 @@ const KitLoans: React.FC = () => {
                     <div className="premium-card overflow-hidden p-0">
                         {GOOGLE_MAPS_API_KEY ? (
                             <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
-                                <div className="h-[70vh] min-h-[520px] w-full overflow-hidden rounded-[2rem]">
+                                <div className="h-[55vh] min-h-[360px] sm:h-[70vh] sm:min-h-[520px] w-full overflow-hidden rounded-[2rem]">
                                     <Map
                                         mapId="KIT_LOANS_MAP"
                                         center={mapSelectedRequest ? { lat: Number(mapSelectedRequest.delivery_lat_snapshot), lng: Number(mapSelectedRequest.delivery_lng_snapshot) } : SANTIAGO_CENTER}
@@ -986,15 +1098,15 @@ const KitLoans: React.FC = () => {
                                         gestureHandling="greedy"
                                         disableDefaultUI={false}
                                     >
-                                        {deliveredLoans.map((request) => {
-                                            const remainingDays = getDaysRemaining(request);
+                                        {mappableLoans.map((request) => {
+                                            const timing = getLoanTiming(request);
                                             return (
                                                 <AdvancedMarker
                                                     key={request.id}
                                                     position={{ lat: Number(request.delivery_lat_snapshot), lng: Number(request.delivery_lng_snapshot) }}
                                                     onClick={() => setSelectedMapRequestId(request.id)}
                                                 >
-                                                    <Pin background={getMarkerTone(remainingDays)} glyphColor="#ffffff" borderColor="#ffffff" />
+                                                    <Pin background={getMarkerTone(timing)} glyphColor="#ffffff" borderColor="#ffffff" />
                                                 </AdvancedMarker>
                                             );
                                         })}
@@ -1010,10 +1122,8 @@ const KitLoans: React.FC = () => {
                                                     <p className="mt-1">Vendedor: {getProfileLabel(profilesById.get(mapSelectedRequest.requester_id))}</p>
                                                     <p className="mt-1">Entrega: {formatDate(mapSelectedRequest.delivered_at)}</p>
                                                     <p className="mt-1">Vence: {formatDate(mapSelectedRequest.due_at)}</p>
-                                                    <p className={`mt-2 font-black ${getRemainingTone(getDaysRemaining(mapSelectedRequest))}`}>
-                                                        {(getDaysRemaining(mapSelectedRequest) ?? 1) > 0
-                                                            ? `${getDaysRemaining(mapSelectedRequest)} día(s) restantes`
-                                                            : 'Préstamo vencido'}
+                                                    <p className={`mt-2 font-black ${getTimingTone(getLoanTiming(mapSelectedRequest))}`}>
+                                                        {formatLoanTiming(getLoanTiming(mapSelectedRequest))}
                                                     </p>
                                                 </div>
                                             </InfoWindow>
@@ -1022,7 +1132,7 @@ const KitLoans: React.FC = () => {
                                 </div>
                             </APIProvider>
                         ) : (
-                            <div className="flex h-[70vh] min-h-[520px] items-center justify-center p-8 text-center">
+                            <div className="flex h-[55vh] min-h-[360px] sm:h-[70vh] sm:min-h-[520px] items-center justify-center p-6 sm:p-8 text-center">
                                 <div>
                                     <AlertTriangle className="mx-auto mb-4 text-amber-500" size={36} />
                                     <h3 className="text-xl font-black text-slate-900 mb-2">Falta Google Maps API Key</h3>
@@ -1043,7 +1153,7 @@ const KitLoans: React.FC = () => {
                             ))}
                         </div>
                     ) : historyRequests.length === 0 ? (
-                        <div className="premium-card p-10 text-center">
+                        <div className="premium-card p-6 sm:p-10 text-center">
                             <ShieldCheck className="mx-auto mb-4 text-slate-300" size={36} />
                             <h3 className="text-xl font-black text-slate-900 mb-2">Aún no hay historial de kits</h3>
                             <p className="text-slate-500 font-medium">Aquí aparecerán los préstamos devueltos y las solicitudes canceladas.</p>
@@ -1053,15 +1163,18 @@ const KitLoans: React.FC = () => {
                             {historyRequests.map((request) => {
                                 const requester = profilesById.get(request.requester_id);
                                 const returnedBy = request.returned_by ? profilesById.get(request.returned_by) : null;
+                                const deliveredBy = request.delivered_by ? profilesById.get(request.delivered_by) : null;
+                                const cancelledBy = request.cancelled_by ? profilesById.get(request.cancelled_by) : null;
+                                const conditionLabel = request.return_condition ? RETURN_CONDITION_LABELS[request.return_condition] : null;
                                 return (
-                                    <div key={request.id} className="premium-card space-y-4 p-6">
-                                        <div className="flex items-start justify-between gap-4">
-                                            <div>
+                                    <div key={request.id} className="premium-card space-y-4 p-4 sm:p-6">
+                                        <div className="flex items-start justify-between gap-3 sm:gap-4">
+                                            <div className="min-w-0">
                                                 <p className="text-[11px] font-black uppercase tracking-[0.25em] text-slate-400">Kit {request.kit_number_snapshot}</p>
-                                                <h3 className="mt-2 text-2xl font-black text-slate-900">{request.kit_name_snapshot}</h3>
-                                                <p className="mt-2 text-sm font-medium text-slate-600">Cliente: {request.client_name_snapshot}</p>
+                                                <h3 className="mt-2 text-xl sm:text-2xl font-black text-slate-900 break-words">{request.kit_name_snapshot}</h3>
+                                                <p className="mt-2 text-sm font-medium text-slate-600 break-words">Cliente: {request.client_name_snapshot}</p>
                                             </div>
-                                            <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${REQUEST_STATUS_STYLES[request.status as KitLoanStatus]}`}>
+                                            <span className={`inline-flex shrink-0 rounded-full border px-3 py-1 text-xs font-black uppercase tracking-wide ${REQUEST_STATUS_STYLES[request.status as KitLoanStatus]}`}>
                                                 {REQUEST_STATUS_LABELS[request.status as KitLoanStatus]}
                                             </span>
                                         </div>
@@ -1077,14 +1190,42 @@ const KitLoans: React.FC = () => {
                                                 <p className="mt-1 font-bold text-slate-800">
                                                     {request.status === 'returned' ? formatDateTime(request.returned_at) : formatDateTime(request.cancelled_at)}
                                                 </p>
-                                                {request.status === 'returned' && (
-                                                    <p className="mt-1 text-xs text-slate-400">Devuelto por {getProfileLabel(returnedBy)}</p>
+                                                {request.status === 'returned' ? (
+                                                    <p className="mt-1 text-xs text-slate-400">Recibido por {getProfileLabel(returnedBy)}</p>
+                                                ) : (
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        {cancelledBy ? `Cancelado por ${getProfileLabel(cancelledBy)}` : 'Cancelado'}
+                                                    </p>
+                                                )}
+                                                {conditionLabel && (
+                                                    <p className={`mt-1 text-xs font-black ${request.return_condition === 'ok' ? 'text-emerald-600' : 'text-rose-600'}`}>
+                                                        {conditionLabel}
+                                                    </p>
                                                 )}
                                             </div>
+                                            {request.delivered_at && (
+                                                <div className="rounded-2xl bg-slate-50 p-4 md:col-span-2">
+                                                    <p className="text-[10px] font-black uppercase tracking-widest text-slate-400">Préstamo</p>
+                                                    <p className="mt-1 font-bold text-slate-800">
+                                                        {formatDate(request.delivered_at)} → {formatDate(request.returned_at)} · {request.requested_days} día(s) acordados
+                                                        {request.extension_count > 0 ? ` (${request.extension_count} extensión/es)` : ''}
+                                                    </p>
+                                                    <p className="mt-1 text-xs text-slate-400">
+                                                        Despachado por {getProfileLabel(deliveredBy)}
+                                                        {request.returned_at && request.due_at && new Date(request.returned_at) > new Date(request.due_at) ? ' · devuelto con atraso' : ''}
+                                                    </p>
+                                                </div>
+                                            )}
                                         </div>
 
+                                        {request.delivery_note && (
+                                            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600"><span className="font-black text-slate-800">Nota de entrega:</span> {request.delivery_note}</p>
+                                        )}
                                         {request.return_note && (
-                                            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600">{request.return_note}</p>
+                                            <p className="rounded-2xl bg-slate-50 p-4 text-sm text-slate-600"><span className="font-black text-slate-800">Nota de devolución:</span> {request.return_note}</p>
+                                        )}
+                                        {request.cancel_note && (
+                                            <p className="rounded-2xl bg-rose-50/60 p-4 text-sm text-slate-600"><span className="font-black text-slate-800">Motivo de cancelación:</span> {request.cancel_note}</p>
                                         )}
                                     </div>
                                 );
@@ -1095,20 +1236,20 @@ const KitLoans: React.FC = () => {
             )}
 
             {showKitModal && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-950/60 sm:p-4 backdrop-blur-sm">
                     <div className="absolute inset-0" onClick={() => setShowKitModal(false)} />
-                    <div className="relative z-10 flex w-full max-w-2xl max-h-[90vh] flex-col overflow-hidden rounded-[2.5rem] bg-white shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-slate-100 px-8 py-6">
-                            <div>
+                    <div className="relative z-10 flex w-full max-w-2xl max-h-[92dvh] sm:max-h-[90vh] flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2.5rem] bg-white shadow-2xl">
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-8 sm:py-6">
+                            <div className="min-w-0">
                                 <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">{editingKit ? 'Editar' : 'Nuevo'}</p>
-                                <h2 className="text-3xl font-black tracking-tight text-slate-900">{editingKit ? 'Editar kit' : 'Registrar kit prestable'}</h2>
+                                <h2 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900">{editingKit ? `Editar kit` : `Registrar kit prestable`}</h2>
                             </div>
-                            <button onClick={() => setShowKitModal(false)} className="rounded-full bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-700">
+                            <button onClick={() => setShowKitModal(false)} className="shrink-0 rounded-full bg-slate-100 p-2 sm:p-3 text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-700">
                                 <X size={24} />
                             </button>
                         </div>
                         <form onSubmit={handleSaveKit} className="flex min-h-0 flex-1 flex-col">
-                            <div className="flex-1 space-y-6 overflow-y-auto px-8 py-8">
+                            <div className="flex-1 space-y-5 sm:space-y-6 overflow-y-auto overscroll-contain px-5 py-5 sm:px-8 sm:py-8">
                                 <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                                     <div>
                                         <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Nombre del kit</label>
@@ -1140,12 +1281,12 @@ const KitLoans: React.FC = () => {
                                     />
                                 </div>
                             </div>
-                            <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-8 py-6">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end border-t border-slate-100 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-8 sm:py-6">
                                 <button type="button" onClick={() => setShowKitModal(false)} className="rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-700 transition-all hover:bg-slate-50">
                                     Cancelar
                                 </button>
                                 <button type="submit" disabled={savingKit} className="rounded-2xl bg-indigo-600 px-6 py-3 font-black text-white transition-all hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
-                                    {savingKit ? 'Guardando...' : editingKit ? 'Guardar cambios' : 'Crear kit'}
+                                    {savingKit ? 'Guardando...' : editingKit ? 'Guardar cambios' : `Crear kit`}
                                 </button>
                             </div>
                         </form>
@@ -1154,21 +1295,21 @@ const KitLoans: React.FC = () => {
             )}
 
             {showRequestModal && (
-                <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[70] flex items-end sm:items-center justify-center bg-slate-950/60 sm:p-4 backdrop-blur-sm">
                     <div className="absolute inset-0" onClick={() => setShowRequestModal(false)} />
-                    <div className="relative z-10 flex w-full max-w-5xl max-h-[92vh] flex-col overflow-hidden rounded-[2.5rem] bg-white shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-slate-100 px-8 py-6">
-                            <div>
+                    <div className="relative z-10 flex w-full max-w-5xl max-h-[92dvh] flex-col overflow-hidden rounded-t-[2rem] sm:rounded-[2.5rem] bg-white shadow-2xl">
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-8 sm:py-6">
+                            <div className="min-w-0">
                                 <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">Nueva</p>
-                                <h2 className="text-3xl font-black tracking-tight text-slate-900">Solicitud de préstamo de kit</h2>
+                                <h2 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900">Solicitud de préstamo de kit</h2>
                             </div>
-                            <button onClick={() => setShowRequestModal(false)} className="rounded-full bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-700">
+                            <button onClick={() => setShowRequestModal(false)} className="shrink-0 rounded-full bg-slate-100 p-2 sm:p-3 text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-700">
                                 <X size={24} />
                             </button>
                         </div>
                         <form onSubmit={handleSaveRequest} className="flex min-h-0 flex-1 flex-col">
-                            <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 xl:grid-cols-[420px,1fr]">
-                                <div className="space-y-6 overflow-y-auto border-b border-slate-100 px-8 py-8 xl:border-b-0 xl:border-r">
+                            <div className="grid min-h-0 flex-1 grid-cols-1 gap-0 overflow-y-auto overscroll-contain xl:overflow-visible xl:grid-cols-[420px,1fr]">
+                                <div className="space-y-5 sm:space-y-6 overflow-y-auto border-b border-slate-100 px-5 py-5 sm:px-8 sm:py-8 xl:border-b-0 xl:border-r">
                                     <div>
                                         <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Kit disponible</label>
                                         <select
@@ -1214,7 +1355,7 @@ const KitLoans: React.FC = () => {
                                                             onClick={() => handleSelectClient(client)}
                                                             className="w-full rounded-2xl px-4 py-3 text-left transition-all hover:bg-slate-50"
                                                         >
-                                                            <p className="font-black text-slate-900">{client.name}</p>
+                                                            <p className="font-black text-slate-900 break-words">{client.name}</p>
                                                             <p className="mt-1 text-xs text-slate-500">{[client.rut, client.address, client.comuna].filter(Boolean).join(' · ') || 'Sin dirección registrada'}</p>
                                                         </button>
                                                     ))}
@@ -1276,7 +1417,7 @@ const KitLoans: React.FC = () => {
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-wrap gap-3">
+                                    <div className="grid grid-cols-1 gap-2 sm:flex sm:flex-wrap sm:gap-3">
                                         {selectedClient && isValidCoordinates(selectedClient.lat, selectedClient.lng) && (
                                             <button
                                                 type="button"
@@ -1296,9 +1437,15 @@ const KitLoans: React.FC = () => {
                                             onClick={() => void handleUseCurrentGPS()}
                                             className="rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-black text-slate-700 transition-all hover:bg-slate-50"
                                         >
-                                            Usar GPS actual
+                                            Usar mi ubicación actual
                                         </button>
                                     </div>
+                                    <p className="-mt-3 text-xs font-medium text-slate-500">
+                                        {selectedClient && !isValidCoordinates(selectedClient.lat, selectedClient.lng)
+                                            ? 'Este cliente no tiene GPS registrado: marca la clínica en el mapa. '
+                                            : ''}
+                                        Usa tu ubicación actual solo si estás en la clínica del cliente.
+                                    </p>
 
                                     <div>
                                         <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Nota comercial</label>
@@ -1312,18 +1459,18 @@ const KitLoans: React.FC = () => {
                                     </div>
                                 </div>
 
-                                <div className="flex min-h-0 flex-col overflow-hidden px-8 py-8">
+                                <div className="flex min-h-0 flex-col overflow-hidden px-5 py-5 sm:px-8 sm:py-8">
                                     <div className="mb-4 flex items-center justify-between gap-4">
-                                        <div>
+                                        <div className="min-w-0">
                                             <p className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Confirmación GPS</p>
                                             <p className="mt-2 text-sm font-medium text-slate-500">Haz click en el mapa para ajustar el punto exacto del préstamo.</p>
                                         </div>
-                                        <div className="rounded-2xl bg-slate-50 px-4 py-3 text-right text-xs font-black uppercase tracking-wide text-slate-400">
+                                        <div className="shrink-0 rounded-2xl bg-slate-50 px-4 py-3 text-right text-xs font-black uppercase tracking-wide text-slate-400">
                                             <p>{requestForm.lat?.toFixed(5) || '--'}</p>
                                             <p>{requestForm.lng?.toFixed(5) || '--'}</p>
                                         </div>
                                     </div>
-                                    <div className="min-h-[360px] flex-1 overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-50">
+                                    <div className="min-h-[300px] sm:min-h-[360px] flex-1 overflow-hidden rounded-[2rem] border border-slate-200 bg-slate-50">
                                         {GOOGLE_MAPS_API_KEY ? (
                                             <APIProvider apiKey={GOOGLE_MAPS_API_KEY}>
                                                 <Map
@@ -1361,7 +1508,7 @@ const KitLoans: React.FC = () => {
                                     </div>
                                 </div>
                             </div>
-                            <div className="flex items-center justify-end gap-3 border-t border-slate-100 px-8 py-6">
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end border-t border-slate-100 px-5 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:px-8 sm:py-6">
                                 <button type="button" onClick={() => setShowRequestModal(false)} className="rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-700 transition-all hover:bg-slate-50">
                                     Cancelar
                                 </button>
@@ -1375,48 +1522,96 @@ const KitLoans: React.FC = () => {
             )}
 
             {requestAction && (
-                <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-sm">
+                <div className="fixed inset-0 z-[80] flex items-end sm:items-center justify-center bg-slate-950/60 sm:p-4 backdrop-blur-sm">
                     <div className="absolute inset-0" onClick={() => setRequestAction(null)} />
-                    <div className="relative z-10 flex w-full max-w-2xl flex-col overflow-hidden rounded-[2.5rem] bg-white shadow-2xl">
-                        <div className="flex items-center justify-between border-b border-slate-100 px-8 py-6">
-                            <div>
-                                <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">{requestAction.type === 'deliver' ? 'Entrega' : 'Devolución'}</p>
-                                <h2 className="text-3xl font-black tracking-tight text-slate-900">
-                                    {requestAction.type === 'deliver' ? 'Confirmar entrega de kit' : 'Confirmar devolución de kit'}
+                    <div className="relative z-10 flex w-full max-w-2xl max-h-[92dvh] flex-col overflow-y-auto overscroll-contain rounded-t-[2rem] sm:rounded-[2.5rem] bg-white shadow-2xl">
+                        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:px-8 sm:py-6">
+                            <div className="min-w-0">
+                                <p className="text-xs font-black uppercase tracking-[0.3em] text-indigo-500 mb-2">{ACTION_COPY[requestAction.type].eyebrow}</p>
+                                <h2 className="text-xl sm:text-3xl font-black tracking-tight text-slate-900">
+                                    {ACTION_COPY[requestAction.type].title}
                                 </h2>
                             </div>
-                            <button onClick={() => setRequestAction(null)} className="rounded-full bg-slate-100 p-3 text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-700">
+                            <button onClick={() => setRequestAction(null)} className="shrink-0 rounded-full bg-slate-100 p-2 sm:p-3 text-slate-500 transition-all hover:bg-slate-200 hover:text-slate-700">
                                 <X size={24} />
                             </button>
                         </div>
-                        <form onSubmit={handleSubmitRequestAction} className="space-y-6 px-8 py-8">
-                            <div className="rounded-[2rem] bg-slate-50 p-5 text-sm text-slate-600">
+                        <form onSubmit={handleSubmitRequestAction} className="space-y-5 sm:space-y-6 px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:px-8 sm:py-8">
+                            <div className="rounded-[2rem] bg-slate-50 p-4 sm:p-5 text-sm text-slate-600 break-words">
                                 <p className="font-black text-slate-900">{requestAction.request.kit_name_snapshot} · {requestAction.request.kit_number_snapshot}</p>
                                 <p className="mt-2">Cliente: {requestAction.request.client_name_snapshot}</p>
                                 <p className="mt-1">Dirección: {requestAction.request.delivery_address_snapshot}</p>
+                                {requestAction.type === 'deliver' && (
+                                    <p className="mt-1">Plazo: {requestAction.request.requested_days} día(s) desde hoy</p>
+                                )}
+                                {requestAction.type === 'extend' && (
+                                    <p className="mt-1">Vence actualmente: {formatDate(requestAction.request.due_at)}</p>
+                                )}
                             </div>
-                            <div>
-                                <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">
-                                    {requestAction.type === 'deliver' ? 'Nota de entrega' : 'Nota de devolución'}
-                                </label>
-                                <textarea
-                                    value={actionNote}
-                                    onChange={(event) => setActionNote(event.target.value)}
-                                    rows={5}
-                                    placeholder={requestAction.type === 'deliver' ? 'Observaciones de la entrega al cliente.' : 'Observaciones del retorno del kit.'}
-                                    className="mt-3 w-full rounded-[2rem] border border-slate-200 px-5 py-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
-                                />
-                            </div>
-                            <div className="flex items-center justify-end gap-3">
+                            {requestAction.type === 'extend' && (
+                                <div>
+                                    <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Días adicionales</label>
+                                    <input
+                                        type="number"
+                                        min={1}
+                                        max={90}
+                                        value={actionExtraDays}
+                                        onChange={(event) => setActionExtraDays(Math.trunc(Number(event.target.value)) || 0)}
+                                        className="mt-3 w-full rounded-2xl border border-slate-200 px-5 py-4 font-black text-slate-800 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+                                    />
+                                    {requestAction.request.due_at && actionExtraDays > 0 && (
+                                        <p className="mt-2 text-sm font-bold text-indigo-600">
+                                            Nuevo vencimiento: {formatDate(new Date(new Date(requestAction.request.due_at).getTime() + actionExtraDays * 86_400_000).toISOString())}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+                            {requestAction.type === 'return' && (
+                                <div>
+                                    <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">Estado del kit</label>
+                                    <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+                                        {(['ok', 'damaged', 'incomplete'] as ReturnCondition[]).map((condition) => (
+                                            <button
+                                                key={condition}
+                                                type="button"
+                                                onClick={() => setReturnCondition(condition)}
+                                                className={`rounded-2xl border px-4 py-3 text-sm font-black transition-all ${returnCondition === condition
+                                                    ? condition === 'ok' ? 'border-emerald-300 bg-emerald-50 text-emerald-700' : 'border-rose-300 bg-rose-50 text-rose-700'
+                                                    : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50'}`}
+                                            >
+                                                {RETURN_CONDITION_LABELS[condition]}
+                                            </button>
+                                        ))}
+                                    </div>
+                                </div>
+                            )}
+                            {requestAction.type !== 'extend' && (
+                                <div>
+                                    <label className="text-xs font-black uppercase tracking-[0.25em] text-slate-400">
+                                        {ACTION_COPY[requestAction.type].noteLabel}
+                                        {requestAction.type === 'return' && returnCondition !== 'ok' ? ' (obligatoria)' : ''}
+                                    </label>
+                                    <textarea
+                                        value={actionNote}
+                                        onChange={(event) => setActionNote(event.target.value)}
+                                        rows={5}
+                                        placeholder={requestAction.type === 'return' && returnCondition !== 'ok'
+                                            ? 'Describe el daño o los elementos que faltan.'
+                                            : ACTION_COPY[requestAction.type].notePlaceholder}
+                                        className="mt-3 w-full rounded-[2rem] border border-slate-200 px-5 py-4 font-medium text-slate-700 outline-none transition-all focus:border-indigo-300 focus:ring-2 focus:ring-indigo-100"
+                                    />
+                                </div>
+                            )}
+                            <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-end">
                                 <button type="button" onClick={() => setRequestAction(null)} className="rounded-2xl border border-slate-200 bg-white px-5 py-3 font-black text-slate-700 transition-all hover:bg-slate-50">
-                                    Cancelar
+                                    Volver
                                 </button>
-                                <button type="submit" disabled={processingAction} className="rounded-2xl bg-indigo-600 px-6 py-3 font-black text-white transition-all hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
-                                    {processingAction
-                                        ? 'Guardando...'
-                                        : requestAction.type === 'deliver'
-                                            ? 'Marcar entregado'
-                                            : 'Marcar devuelto'}
+                                <button
+                                    type="submit"
+                                    disabled={processingAction}
+                                    className={`rounded-2xl px-6 py-3 font-black text-white transition-all disabled:cursor-not-allowed disabled:opacity-60 ${requestAction.type === 'cancel' ? 'bg-rose-600 hover:bg-rose-700' : 'bg-indigo-600 hover:bg-indigo-700'}`}
+                                >
+                                    {processingAction ? 'Guardando...' : ACTION_COPY[requestAction.type].submit}
                                 </button>
                             </div>
                         </form>
