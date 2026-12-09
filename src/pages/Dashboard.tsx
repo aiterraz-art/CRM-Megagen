@@ -32,14 +32,6 @@ const hasMeaningfulZone = (value: unknown) => {
     return true;
 };
 
-const getLatestIsoDate = (...values: Array<string | null | undefined>) => values
-    .filter(Boolean)
-    .reduce<string | null>((latest, current) => {
-        if (!current) return latest;
-        if (!latest) return current;
-        return new Date(current).getTime() > new Date(latest).getTime() ? current : latest;
-    }, null);
-
 /**
  * Ventana en la que un cliente todavia se considera recuperable.
  *
@@ -221,7 +213,12 @@ const Dashboard = () => {
         previousMonthToDateSalesNet: 0
     });
     const [selectedVisitForEvidence, setSelectedVisitForEvidence] = useState<any | null>(null);
-    const [neglectedClients, setNeglectedClients] = useState<any[]>([]);
+    // Clientes "enfriandose": cuantos son y el de mayor facturacion.
+    const [atRiskSummary, setAtRiskSummary] = useState<{
+        count: number;
+        warningDays: number;
+        top: { name: string; lifetimeAmount: number; daysSinceLastVisit: number } | null;
+    }>({ count: 0, warningDays: 15, top: null });
     // Cartera sin trabajar: no es lo mismo que un cliente que se esta enfriando.
     const [neverContactedCount, setNeverContactedCount] = useState(0);
     const [dormantCount, setDormantCount] = useState(0);
@@ -440,37 +437,25 @@ const Dashboard = () => {
 
             const loadNeglectedClients = async () => {
                 if (!profile) return;
-                // C. Neglected Clients
-                // Un cliente archivado ya no es cartera: no debe aparecer como descuidado
-                // ni engrosar los indicadores de la pantalla.
-                let clientsQuery = supabase.from('clients').select('id, name').is('archived_at', null);
-                if (!hasPermission('VIEW_ALL_CLIENTS')) {
-                    clientsQuery = clientsQuery.eq('created_by', profile.id);
-                }
                 /**
-                 * La cartera y su ultima actividad se piden juntas.
+                 * Seguimiento de cartera, calculado en la base (get_client_followup_summary).
                  *
-                 * La ultima actividad de cada cliente se resuelve en la base. Antes se traia el
-                 * historial completo de visitas, pedidos, cotizaciones, llamadas, correos y
-                 * WhatsApp en seis consultas que enviaban los identificadores de todos los
-                 * clientes dentro de la URL; con casi mil clientes la URL superaba los 34 KB y
-                 * el servidor la rechazaba.
+                 * El panel responde "a quien estoy a punto de perder": clientes con actividad
+                 * previa que llevan entre el umbral de alerta y RECOVERABLE_WINDOW_DAYS dias sin
+                 * contacto, ordenados por facturacion historica. Antes se descargaba la ultima
+                 * actividad de toda la cartera (~280 KB por carga) solo para mostrar estos
+                 * cuatro datos; ahora llegan ya calculados, con la misma regla.
                  */
                 const [
-                    { data: allClients },
-                    { data: followupSettingsRow },
-                    { data: activityRows, error: activityError },
+                    { data: followupSummary, error: followupError },
                     { data: reactivationRows }
                 ] = await Promise.all([
-                    clientsQuery,
-                    supabase
-                        .from('client_followup_settings')
-                        .select('active_warning_days')
-                        .eq('id', 'default')
-                        .maybeSingle(),
-                    supabase
-                        .from('vw_client_last_activity')
-                        .select('client_id, last_visit_at, last_order_at, last_quotation_at, last_call_at, last_email_at, last_whatsapp_at, lifetime_amount'),
+                    supabase.rpc('get_client_followup_summary' as any, {
+                        p_actor_id: profile.id,
+                        // Un cliente archivado ya no es cartera; sin VIEW_ALL_CLIENTS solo la propia.
+                        p_view_all: hasPermission('VIEW_ALL_CLIENTS'),
+                        p_window_days: RECOVERABLE_WINDOW_DAYS
+                    } as any),
                     supabase.rpc('search_reactivation_cases_paged', {
                         p_actor_id: profile.id,
                         p_view_all: false,
@@ -482,78 +467,29 @@ const Dashboard = () => {
                     } as any)
                 ]);
 
-                if (allClients) {
-                    if (activityError) throw activityError;
+                const resumenReactivacion = (reactivationRows || []) as any[];
+                setReactivationSummary({
+                    open: Number(resumenReactivacion[0]?.open_count || 0),
+                    wonMonth: Number(resumenReactivacion[0]?.won_month_count || 0),
+                    wonAmount: Number(resumenReactivacion[0]?.won_month_amount || 0)
+                });
 
-                    const resumenReactivacion = (reactivationRows || []) as any[];
-                    setReactivationSummary({
-                        open: Number(resumenReactivacion[0]?.open_count || 0),
-                        wonMonth: Number(resumenReactivacion[0]?.won_month_count || 0),
-                        wonAmount: Number(resumenReactivacion[0]?.won_month_amount || 0)
-                    });
-
-                    const warningDays = Number(followupSettingsRow?.active_warning_days || 15);
-                    const now = new Date();
-                    const lastActivityByClient = new Map<string, string | null>();
-
-                    const lifetimeAmountByClient = new Map<string, number>();
-
-                    (activityRows || []).forEach((row: any) => {
-                        if (!row?.client_id) return;
-                        lastActivityByClient.set(
-                            row.client_id,
-                            getLatestIsoDate(
-                                row.last_visit_at,
-                                row.last_order_at,
-                                row.last_quotation_at,
-                                row.last_call_at,
-                                row.last_email_at,
-                                row.last_whatsapp_at
-                            )
-                        );
-                        lifetimeAmountByClient.set(row.client_id, Number(row.lifetime_amount || 0));
-                    });
-
-                    const clientsWithActivity = allClients.map(client => {
-                        const lastActivityAt = lastActivityByClient.get(client.id) || null;
-                        const lastDate = lastActivityAt ? new Date(lastActivityAt) : null;
-                        const days = lastDate
-                            ? Math.floor((now.getTime() - lastDate.getTime()) / (1000 * 60 * 60 * 24))
-                            : null;
-                        return {
-                            ...client,
-                            daysSinceLastVisit: days ?? 999,
-                            lastVisitDate: lastDate,
-                            lifetimeAmount: lifetimeAmountByClient.get(client.id) || 0,
-                            hasEverBeenContacted: lastDate !== null
-                        };
-                    });
-
-                    /**
-                     * El panel responde "a quien estoy a punto de perder", no "a quien tengo
-                     * abandonado". Por eso exige que el cliente haya tenido actividad antes y
-                     * acota la ventana: fuera de ella ya no se trata de seguimiento.
-                     *
-                     * Se ordena por facturacion historica, de modo que arriba queden los
-                     * clientes cuyo silencio cuesta mas dinero.
-                     */
-                    const atRisk = clientsWithActivity
-                        .filter(client => (
-                            client.hasEverBeenContacted
-                            && client.daysSinceLastVisit >= warningDays
-                            && client.daysSinceLastVisit <= RECOVERABLE_WINDOW_DAYS
-                        ))
-                        .sort((a, b) => (
-                            b.lifetimeAmount - a.lifetimeAmount
-                            || b.daysSinceLastVisit - a.daysSinceLastVisit
-                        ));
-
-                    setNeglectedClients(atRisk);
-                    setNeverContactedCount(clientsWithActivity.filter(client => !client.hasEverBeenContacted).length);
-                    setDormantCount(clientsWithActivity.filter(client => (
-                        client.hasEverBeenContacted && client.daysSinceLastVisit > RECOVERABLE_WINDOW_DAYS
-                    )).length);
-                }
+                if (followupError) throw followupError;
+                const summary = (followupSummary || {}) as any;
+                const top = summary.top_at_risk;
+                setAtRiskSummary({
+                    count: Number(summary.at_risk_count || 0),
+                    warningDays: Number(summary.warning_days || 15),
+                    top: top
+                        ? {
+                            name: String(top.name || ''),
+                            lifetimeAmount: Number(top.lifetime_amount || 0),
+                            daysSinceLastVisit: Number(top.days_since || 0),
+                        }
+                        : null,
+                });
+                setNeverContactedCount(Number(summary.never_contacted_count || 0));
+                setDormantCount(Number(summary.dormant_count || 0));
             };
 
             const loadDailyVisits = async () => {
@@ -1542,9 +1478,9 @@ const Dashboard = () => {
             )}
 
             {/* Clientes en riesgo de perderse, y cartera sin trabajar */}
-            {(neglectedClients.length > 0 || neverContactedCount > 0) && (
+            {(atRiskSummary.count > 0 || neverContactedCount > 0) && (
                 <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 sm:gap-6">
-                    {neglectedClients.length > 0 && (
+                    {atRiskSummary.count > 0 && (
                         <div className="lg:col-span-2 premium-card bg-gradient-to-r from-red-600 to-red-700 text-white p-4 sm:p-6 relative overflow-hidden group shadow-xl shadow-red-200">
                             <div className="absolute top-0 right-0 p-6 opacity-20 group-hover:rotate-12 transition-transform">
                                 <AlertCircle size={60} />
@@ -1552,13 +1488,13 @@ const Dashboard = () => {
                             <div className="relative flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                                 <div className="min-w-0">
                                     <p className="text-[10px] font-black uppercase tracking-[0.2em] mb-1 opacity-80">Estás a punto de perderlos</p>
-                                    <h3 className="text-xl font-black">{neglectedClients.length} cliente(s) enfriándose</h3>
+                                    <h3 className="text-xl font-black">{atRiskSummary.count} cliente(s) enfriándose</h3>
                                     <p className="text-sm font-medium opacity-90 mt-1">
-                                        Compraban y llevan entre 15 y {RECOVERABLE_WINDOW_DAYS} días sin contacto. Ordenados por lo que facturan.
+                                        Compraban y llevan entre {atRiskSummary.warningDays} y {RECOVERABLE_WINDOW_DAYS} días sin contacto. Ordenados por lo que facturan.
                                     </p>
-                                    {neglectedClients[0] && (
+                                    {atRiskSummary.top && (
                                         <p className="text-xs font-bold opacity-80 mt-2 break-words">
-                                            El más valioso: {neglectedClients[0].name} · ${Math.round(neglectedClients[0].lifetimeAmount).toLocaleString('es-CL')} · {neglectedClients[0].daysSinceLastVisit} días
+                                            El más valioso: {atRiskSummary.top.name} · ${Math.round(atRiskSummary.top.lifetimeAmount).toLocaleString('es-CL')} · {atRiskSummary.top.daysSinceLastVisit} días
                                         </p>
                                     )}
                                 </div>
