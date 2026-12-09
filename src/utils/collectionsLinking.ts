@@ -116,7 +116,9 @@ export const buildCollectionsDebtSnapshotFromRows = (rows: any[]): CollectionsDe
             due_date: row.due_date || null,
             issue_date: row.issue_date || null,
             amount: Number(row.amount || 0),
-            outstanding_amount: Number(row.outstanding_amount || row.amount || 0),
+            // Un saldo en cero es un documento pagado: con || se reemplazaba por el monto
+            // original y la deuda de la ficha del cliente quedaba inflada.
+            outstanding_amount: Number(row.outstanding_amount ?? row.amount ?? 0) || 0,
             status: row.status || null,
             aging_days: Number(row.aging_days || 0),
             seller_id: row.seller_id || null,

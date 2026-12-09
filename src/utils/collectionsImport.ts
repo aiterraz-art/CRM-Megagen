@@ -217,10 +217,11 @@ const detectErpHeaderRowIndex = (rows: unknown[][]) => {
 
 const parseErpRows = (rows: unknown[][]) => {
     const valid: CollectionUploadRow[] = [];
+    const validRowNumbers: number[] = [];
     const rejected: CollectionUploadRejected[] = [];
 
     const headerRowIndex = detectErpHeaderRowIndex(rows);
-    if (headerRowIndex < 0) return { valid, rejected, matched: false };
+    if (headerRowIndex < 0) return { valid, validRowNumbers, rejected, matched: false };
 
     const headers = rows[headerRowIndex].map((cell) => normalizeHeader(String(cell ?? '')));
     const headerMap = new Map<string, number>();
@@ -325,13 +326,15 @@ const parseErpRows = (rows: unknown[][]) => {
             status: 'pending',
             notes: null,
         });
+        validRowNumbers.push(excelRowNumber);
     }
 
-    return { valid, rejected, matched: true };
+    return { valid, validRowNumbers, rejected, matched: true };
 };
 
 const parseLegacyRows = (rawRows: Record<string, unknown>[]) => {
     const valid: CollectionUploadRow[] = [];
+    const validRowNumbers: number[] = [];
     const rejected: CollectionUploadRejected[] = [];
 
     rawRows.forEach((row, index) => {
@@ -406,9 +409,10 @@ const parseLegacyRows = (rawRows: Record<string, unknown>[]) => {
             status,
             notes: notesRaw ? String(notesRaw).trim() : null,
         });
+        validRowNumbers.push(index + 2);
     });
 
-    return { valid, rejected };
+    return { valid, validRowNumbers, rejected };
 };
 
 /**
@@ -421,6 +425,7 @@ const parseLegacyRows = (rawRows: Record<string, unknown>[]) => {
  */
 const separarDocumentosRepetidos = (
     valid: CollectionUploadRow[],
+    validRowNumbers: number[],
     rejected: CollectionUploadRejected[]
 ) => {
     const vistos = new Map<string, number>();
@@ -428,6 +433,8 @@ const separarDocumentosRepetidos = (
     const repetidos: CollectionUploadRejected[] = [];
 
     valid.forEach((fila, indice) => {
+        // Fila de Excel, para que quien carga pueda ubicarla en su archivo.
+        const filaExcel = validRowNumbers[indice] ?? indice + 1;
         const clave = String(fila.document_number || '').trim().toLowerCase();
 
         if (!clave) {
@@ -437,13 +444,13 @@ const separarDocumentosRepetidos = (
 
         const primeraAparicion = vistos.get(clave);
         if (primeraAparicion === undefined) {
-            vistos.set(clave, indice + 1);
+            vistos.set(clave, filaExcel);
             conservados.push(fila);
             return;
         }
 
         repetidos.push({
-            row_number: indice + 1,
+            row_number: filaExcel,
             reason: `documento ${fila.document_number} repetido en el archivo (ya aparece en la fila ${primeraAparicion}); solo se carga la primera aparición`,
             client_name: fila.client_name,
             client_rut: fila.client_rut || '',
@@ -470,15 +477,16 @@ export const parseCollectionsImportFile = (buffer: ArrayBuffer) => {
     const matrix = utils.sheet_to_json<(string | number | Date)[]>(worksheet, { header: 1, raw: true, defval: '', blankrows: false });
     const erpResult = parseErpRows(matrix as unknown[][]);
     if (erpResult.matched) {
-        const sinRepetidos = separarDocumentosRepetidos(erpResult.valid, erpResult.rejected);
-        return { ...erpResult, ...sinRepetidos, detectedFormat: 'erp' as const };
+        const { validRowNumbers, ...erpRows } = erpResult;
+        const sinRepetidos = separarDocumentosRepetidos(erpRows.valid, validRowNumbers, erpRows.rejected);
+        return { ...erpRows, ...sinRepetidos, detectedFormat: 'erp' as const };
     }
 
     const rawRows = utils.sheet_to_json<Record<string, unknown>>(worksheet, { defval: '' });
     if (rawRows.length === 0) throw new Error('El archivo no contiene datos.');
 
-    const legacyResult = parseLegacyRows(rawRows);
-    const sinRepetidos = separarDocumentosRepetidos(legacyResult.valid, legacyResult.rejected);
+    const { validRowNumbers, ...legacyResult } = parseLegacyRows(rawRows);
+    const sinRepetidos = separarDocumentosRepetidos(legacyResult.valid, validRowNumbers, legacyResult.rejected);
     return { ...legacyResult, ...sinRepetidos, detectedFormat: 'legacy' as const };
 };
 
