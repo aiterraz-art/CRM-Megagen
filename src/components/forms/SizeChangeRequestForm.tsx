@@ -2,18 +2,18 @@ import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Loader2, Package, Plus, Search, Trash2, User, X } from 'lucide-react';
 import { Database } from '../../types/supabase';
+import { supabase } from '../../services/supabase';
 import { SizeChangeFormDraft } from '../../utils/sizeChangeModalDraft';
+import { buildIlikeOrFilter } from '../../utils/postgrestSearch';
 
-type ClientRow = Database['public']['Tables']['clients']['Row'];
-type InventoryRow = Database['public']['Tables']['inventory']['Row'];
+type ClientRow = Pick<Database['public']['Tables']['clients']['Row'], 'id' | 'name' | 'rut' | 'address' | 'comuna' | 'office' | 'created_by'>;
+type InventoryRow = Pick<Database['public']['Tables']['inventory']['Row'], 'id' | 'sku' | 'name' | 'price' | 'stock_qty' | 'category'>;
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
 type SizeChangeRequestFormProps = {
     isOpen: boolean;
     mode: 'create' | 'edit';
     submitting: boolean;
-    clients: ClientRow[];
-    inventory: InventoryRow[];
     sellerOptions: ProfileRow[];
     currentUserProfile: ProfileRow | null;
     canChooseSeller: boolean;
@@ -54,6 +54,13 @@ type FormLine = {
 
 const formatMoney = (value: number) => `$${Number(value || 0).toLocaleString('es-CL')}`;
 
+// Clientes e inventario ya no llegan completos desde la pagina (~1 MB al abrirla): el
+// formulario busca en la base mientras se escribe y carga por id lo que ya tiene elegido.
+const CLIENT_COLUMNS = 'id, name, rut, address, comuna, office, created_by';
+const PRODUCT_COLUMNS = 'id, sku, name, price, stock_qty, category';
+const SUGGESTION_LIMIT = 8;
+const SEARCH_DEBOUNCE_MS = 250;
+
 const buildEmptyLine = (): FormLine => ({
     localId: crypto.randomUUID(),
     productId: '',
@@ -66,8 +73,6 @@ const SizeChangeRequestForm = ({
     isOpen,
     mode,
     submitting,
-    clients,
-    inventory,
     sellerOptions,
     currentUserProfile,
     canChooseSeller,
@@ -86,6 +91,23 @@ const SizeChangeRequestForm = ({
     const [error, setError] = useState<string | null>(null);
     const [clientSuggestionsOpen, setClientSuggestionsOpen] = useState(false);
     const [activeProductRowId, setActiveProductRowId] = useState<string | null>(null);
+    const [selectedClient, setSelectedClient] = useState<ClientRow | null>(null);
+    const [filteredClients, setFilteredClients] = useState<ClientRow[]>([]);
+    const [productSuggestions, setProductSuggestions] = useState<InventoryRow[]>([]);
+    const [productSuggestionsRowId, setProductSuggestionsRowId] = useState<string | null>(null);
+    // Productos ya elegidos en alguna linea, para mostrar su SKU y precio de sistema.
+    const [productCache, setProductCache] = useState<Map<string, InventoryRow>>(() => new Map());
+    const clientSearchRequestRef = useRef(0);
+    const productSearchRequestRef = useRef(0);
+
+    const cacheProducts = (products: InventoryRow[]) => {
+        if (products.length === 0) return;
+        setProductCache((current) => {
+            const next = new Map(current);
+            products.forEach((product) => next.set(product.id, product));
+            return next;
+        });
+    };
 
     useEffect(() => {
         if (!isOpen) {
@@ -112,9 +134,9 @@ const SizeChangeRequestForm = ({
                     : [buildEmptyLine()]
             );
         } else if (initialRequest) {
-            const selectedClient = clients.find((client) => client.id === initialRequest.clientId);
             setClientId(initialRequest.clientId);
-            setClientSearch(selectedClient?.name || '');
+            // El nombre se completa cuando llega la ficha del cliente (efecto siguiente).
+            setClientSearch('');
             setSellerId(initialRequest.sellerId);
             setRequestComment(initialRequest.requestComment || '');
             setLines(
@@ -140,7 +162,105 @@ const SizeChangeRequestForm = ({
         setClientSuggestionsOpen(false);
         setActiveProductRowId(null);
         hasInitializedWhileOpenRef.current = true;
-    }, [clients, currentUserProfile?.id, initialDraftState, initialRequest, canChooseSeller, isOpen]);
+    }, [currentUserProfile?.id, initialDraftState, initialRequest, canChooseSeller, isOpen]);
+
+    // Ficha del cliente elegido: al editar o restaurar un borrador solo se conoce su id.
+    useEffect(() => {
+        if (!isOpen || !clientId) {
+            setSelectedClient(null);
+            return;
+        }
+        if (selectedClient?.id === clientId) return;
+        let cancelled = false;
+        void supabase
+            .from('clients')
+            .select(CLIENT_COLUMNS)
+            .eq('id', clientId)
+            .maybeSingle()
+            .then(({ data, error: clientError }) => {
+                if (cancelled) return;
+                if (clientError) {
+                    console.error('Error loading size change client:', clientError);
+                    return;
+                }
+                const client = (data as ClientRow | null) || null;
+                setSelectedClient(client);
+                if (client) setClientSearch((current) => current || client.name);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [clientId, isOpen, selectedClient?.id]);
+
+    // Productos de las lineas que aun no estan en la cache (edicion o borrador).
+    const missingProductIds = lines
+        .map((line) => line.productId)
+        .filter((productId) => productId && !productCache.has(productId));
+    const missingProductIdsKey = Array.from(new Set(missingProductIds)).sort().join(',');
+    useEffect(() => {
+        if (!isOpen || !missingProductIdsKey) return;
+        let cancelled = false;
+        void supabase
+            .from('inventory')
+            .select(PRODUCT_COLUMNS)
+            .in('id', missingProductIdsKey.split(','))
+            .then(({ data, error: productsError }) => {
+                if (cancelled) return;
+                if (productsError) {
+                    console.error('Error loading size change products:', productsError);
+                    return;
+                }
+                cacheProducts((data || []) as InventoryRow[]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isOpen, missingProductIdsKey]);
+
+    // Sugerencias de clientes: se consultan solo con la lista abierta, con espera entre teclas.
+    useEffect(() => {
+        if (!isOpen || !clientSuggestionsOpen) return;
+        const term = clientSearch.trim();
+        const requestId = ++clientSearchRequestRef.current;
+        const timeoutId = window.setTimeout(async () => {
+            let query = supabase.from('clients').select(CLIENT_COLUMNS).order('name').limit(SUGGESTION_LIMIT);
+            const filter = buildIlikeOrFilter(['name', 'rut', 'address', 'comuna', 'office'], term);
+            if (filter) query = query.or(filter);
+            const { data, error: searchError } = await query;
+            if (requestId !== clientSearchRequestRef.current) return;
+            if (searchError) {
+                console.error('Error searching size change clients:', searchError);
+                setFilteredClients([]);
+                return;
+            }
+            setFilteredClients((data || []) as ClientRow[]);
+        }, term ? SEARCH_DEBOUNCE_MS : 0);
+        return () => window.clearTimeout(timeoutId);
+    }, [clientSearch, clientSuggestionsOpen, isOpen]);
+
+    // Sugerencias de productos para la linea activa.
+    const activeProductSearch = lines.find((line) => line.localId === activeProductRowId)?.productSearch ?? '';
+    useEffect(() => {
+        if (!isOpen || !activeProductRowId) return;
+        const term = activeProductSearch.trim();
+        const rowId = activeProductRowId;
+        const requestId = ++productSearchRequestRef.current;
+        const timeoutId = window.setTimeout(async () => {
+            let query = supabase.from('inventory').select(PRODUCT_COLUMNS).order('name').limit(SUGGESTION_LIMIT);
+            const filter = buildIlikeOrFilter(['sku', 'name'], term);
+            if (filter) query = query.or(filter);
+            const { data, error: searchError } = await query;
+            if (requestId !== productSearchRequestRef.current) return;
+            if (searchError) {
+                console.error('Error searching size change products:', searchError);
+                setProductSuggestions([]);
+                return;
+            }
+            setProductSuggestions((data || []) as InventoryRow[]);
+            setProductSuggestionsRowId(rowId);
+        }, term ? SEARCH_DEBOUNCE_MS : 0);
+        return () => window.clearTimeout(timeoutId);
+    }, [activeProductRowId, activeProductSearch, isOpen]);
 
     useEffect(() => {
         if (!isOpen || !onDraftChange) return;
@@ -153,29 +273,10 @@ const SizeChangeRequestForm = ({
         });
     }, [clientId, clientSearch, isOpen, lines, onDraftChange, requestComment, sellerId]);
 
-    const selectedClient = useMemo(
-        () => clients.find((client) => client.id === clientId) || null,
-        [clientId, clients]
-    );
-
-    const filteredClients = useMemo(() => {
-        const term = clientSearch.trim().toLowerCase();
-        if (!term) return clients.slice(0, 8);
-        return clients
-            .filter((client) => [client.name, client.rut, client.address, client.comuna, client.office]
-                .filter(Boolean)
-                .join(' ')
-                .toLowerCase()
-                .includes(term))
-            .slice(0, 8);
-    }, [clientSearch, clients]);
-
     const sellerDisplayName = useMemo(() => {
         if (!currentUserProfile) return 'Vendedor';
         return currentUserProfile.full_name?.trim() || currentUserProfile.email?.split('@')[0] || 'Vendedor';
     }, [currentUserProfile]);
-
-    const inventoryById = useMemo(() => new Map(inventory.map((item) => [item.id, item])), [inventory]);
 
     const totalAmount = useMemo(
         () => lines.reduce((sum, line) => sum + (Number(line.qty || 0) * Number(line.unitPrice || 0)), 0),
@@ -186,6 +287,7 @@ const SizeChangeRequestForm = ({
 
     const handleSelectClient = (client: ClientRow) => {
         setClientId(client.id);
+        setSelectedClient(client);
         setClientSearch(client.name);
         setClientSuggestionsOpen(false);
         setError(null);
@@ -201,6 +303,7 @@ const SizeChangeRequestForm = ({
     };
 
     const handleSelectProduct = (localId: string, product: InventoryRow) => {
+        cacheProducts([product]);
         handleLineChange(localId, {
             productId: product.id,
             productSearch: [product.sku, product.name].filter(Boolean).join(' - '),
@@ -392,18 +495,8 @@ const SizeChangeRequestForm = ({
 
                             <div className="space-y-4">
                                 {lines.map((line, index) => {
-                                    const selectedProduct = line.productId ? inventoryById.get(line.productId) || null : null;
-                                    const term = line.productSearch.trim().toLowerCase();
-                                    const suggestions = inventory
-                                        .filter((product) => {
-                                            if (!term) return true;
-                                            return [product.sku, product.name]
-                                                .filter(Boolean)
-                                                .join(' ')
-                                                .toLowerCase()
-                                                .includes(term);
-                                        })
-                                        .slice(0, 8);
+                                    const selectedProduct = line.productId ? productCache.get(line.productId) || null : null;
+                                    const suggestions = productSuggestionsRowId === line.localId ? productSuggestions : [];
 
                                     return (
                                         <div key={line.localId} className="rounded-[1.6rem] border border-gray-200 bg-white p-4 md:p-5">

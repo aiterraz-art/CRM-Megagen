@@ -10,8 +10,6 @@ import { clearSizeChangeModalDraft, loadSizeChangeModalDraft, saveSizeChangeModa
 
 type SizeChangeRequestRow = Database['public']['Tables']['size_change_requests']['Row'];
 type SizeChangeRequestItemRow = Database['public']['Tables']['size_change_request_items']['Row'];
-type ClientRow = Database['public']['Tables']['clients']['Row'];
-type InventoryRow = Database['public']['Tables']['inventory']['Row'];
 type ProfileRow = Database['public']['Tables']['profiles']['Row'];
 
 type RequestTab = 'open' | 'history';
@@ -68,8 +66,6 @@ const SizeChanges: React.FC = () => {
     const [search, setSearch] = useState('');
     const [requests, setRequests] = useState<SizeChangeRequestRow[]>([]);
     const [requestItems, setRequestItems] = useState<SizeChangeRequestItemRow[]>([]);
-    const [clients, setClients] = useState<ClientRow[]>([]);
-    const [inventory, setInventory] = useState<InventoryRow[]>([]);
     const [profiles, setProfiles] = useState<ProfileRow[]>([]);
     const [showFormModal, setShowFormModal] = useState(false);
     const [editingRequest, setEditingRequest] = useState<EnrichedRequest | null>(null);
@@ -165,29 +161,20 @@ const SizeChanges: React.FC = () => {
 
         setLoading(true);
         try {
-            const [requestsRes, itemsRes, profilesRes, clientsRes, inventoryRes] = await Promise.all([
+            // Clientes e inventario ya no se descargan completos: el formulario los busca.
+            const [requestsRes, itemsRes, profilesRes] = await Promise.all([
                 supabase.from('size_change_requests').select('*').order('created_at', { ascending: false }),
                 supabase.from('size_change_request_items').select('*'),
                 supabase.from('profiles').select('id, full_name, email, role, status').order('full_name'),
-                canCreateSizeChanges
-                    ? supabase.from('clients').select('id, name, rut, address, comuna, office, created_by').order('name')
-                    : Promise.resolve({ data: [], error: null }),
-                canCreateSizeChanges
-                    ? supabase.from('inventory').select('id, sku, name, price, stock_qty, created_at, category').order('name')
-                    : Promise.resolve({ data: [], error: null }),
             ]);
 
             if (requestsRes.error) throw requestsRes.error;
             if (itemsRes.error) throw itemsRes.error;
             if (profilesRes.error) throw profilesRes.error;
-            if (clientsRes.error) throw clientsRes.error;
-            if (inventoryRes.error) throw inventoryRes.error;
 
             setRequests((requestsRes.data || []) as SizeChangeRequestRow[]);
             setRequestItems((itemsRes.data || []) as SizeChangeRequestItemRow[]);
             setProfiles((profilesRes.data || []) as ProfileRow[]);
-            setClients((clientsRes.data || []) as ClientRow[]);
-            setInventory((inventoryRes.data || []) as InventoryRow[]);
         } catch (error: any) {
             console.error('Error loading size change requests:', error);
             alert(`Error cargando cambios de medida: ${error.message}`);
@@ -666,8 +653,6 @@ const SizeChanges: React.FC = () => {
                 isOpen={showFormModal}
                 mode={editingRequest ? 'edit' : 'create'}
                 submitting={submitting}
-                clients={clients}
-                inventory={inventory}
                 sellerOptions={sellerOptions}
                 currentUserProfile={profile as ProfileRow | null}
                 canChooseSeller={canManageSizeChanges && canCreateSizeChanges}
