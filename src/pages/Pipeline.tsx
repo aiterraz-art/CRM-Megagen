@@ -1,4 +1,4 @@
-import React, { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useMemo, useState } from 'react';
 import { DragDropContext, Droppable, Draggable, DropResult } from '@hello-pangea/dnd';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
@@ -8,6 +8,16 @@ import { buildQuotationPreviewData } from '../utils/quotationPreview';
 import { hasLostReason, notifyLostReasonUpdated } from '../utils/lostReason';
 
 import { notify } from '../utils/feedback';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+    CLOSED_PAGE_SIZE,
+    pipelineQueryKey,
+    statusFromStage,
+    usePipelineData,
+    type PipelineData,
+    type PipelineParams,
+    type PipelineQuotation as Quotation,
+} from '../hooks/queries/usePipelineData';
 interface PipelineStage {
     id: string;
     title: string;
@@ -21,56 +31,11 @@ const STAGES: PipelineStage[] = [
     { id: 'lost', title: 'Cierre Perdido', color: 'bg-red-50 border-red-200' }
 ];
 
-interface Quotation {
-    id: string;
-    client_id: string;
-    seller_id?: string;
-    seller_catalog_id?: string | null;
-    seller_name?: string;
-    seller_name_snapshot?: string | null;
-    total_amount: number;
-    stage: string;
-    status?: string | null;
-    sent_at?: string | null;
-    comments?: string | null;
-    lost_reason?: string | null;
-    autoLostByNoResponse?: boolean;
-    created_at: string;
-    clients: any; // Supabase can return object or array depending on relationship setup
-    folio: number;
-}
-
 const DEFAULT_QUOTATION_LOSS_DAYS = 3;
 
-// Las columnas cerradas (ganado / perdido) acumulan toda la historia: se muestran las mas
-// recientes y se amplian bajo demanda. Conteos y montos llegan completos del resumen.
-const CLOSED_PAGE_SIZE = 50;
-const CLOSED_STATUSES_BY_STAGE: Record<'won' | 'lost', string[]> = {
-    won: ['approved'],
-    lost: ['rejected', 'cancelled'],
-};
-const QUOTATION_COLUMNS = `
-    id,
-    client_id,
-    seller_id,
-    seller_catalog_id,
-    seller_name_snapshot,
-    total_amount,
-    status,
-    sent_at,
-    lost_reason,
-    comments,
-    created_at,
-    folio,
-    clients (name)
-`;
+// Referencia estable mientras no hay datos.
+const EMPTY_QUOTATIONS: Quotation[] = [];
 
-type PipelineSummary = {
-    stages: Record<string, { count: number; total: number }>;
-    won_month: number;
-    pending_lost_reasons: number;
-    sellers: Array<{ id: string; name: string }>;
-};
 const QuotationTemplate = lazy(() => import('../components/QuotationTemplate'));
 
 const normalizeStage = (stage: string | null | undefined): string => {
@@ -79,28 +44,6 @@ const normalizeStage = (stage: string | null | undefined): string => {
     if (value === 'contacted' || value === 'negotiation' || value === 'sent') return 'sent';
     if (value === 'won' || value === 'lost') return value;
     return 'new';
-};
-
-const stageFromStatus = (status: string | null | undefined): string => {
-    const value = (status || '').toLowerCase().trim();
-    if (!value || value === 'draft') return 'new';
-    if (value === 'sent') return 'sent';
-    if (value === 'approved') return 'won';
-    if (value === 'rejected' || value === 'cancelled') return 'lost';
-    return 'new';
-};
-
-const statusFromStage = (stage: string): string => {
-    if (stage === 'new') return 'draft';
-    if (stage === 'sent') return 'sent';
-    if (stage === 'won') return 'approved';
-    if (stage === 'lost') return 'rejected';
-    return 'draft';
-};
-
-const hasAutoLostNoResponse = (comments: string | null | undefined): boolean => {
-    const normalized = String(comments || '').toLowerCase();
-    return normalized.includes('sin respuesta negociacion perdida');
 };
 
 const extractAutoLostNoResponseMessage = (comments: string | null | undefined, fallbackDays: number): string => {
@@ -117,10 +60,6 @@ type LostReasonDialogState = {
 
 const Pipeline = () => {
     const { profile, effectiveRole, hasPermission } = useUser();
-    const [quotations, setQuotations] = useState<Quotation[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [fetchError, setFetchError] = useState<string | null>(null);
-    const [summary, setSummary] = useState<PipelineSummary | null>(null);
     const [closedLimits, setClosedLimits] = useState({ won: CLOSED_PAGE_SIZE, lost: CLOSED_PAGE_SIZE });
     const [sellerFilter, setSellerFilter] = useState<string>('all');
     const [dateFrom, setDateFrom] = useState('');
@@ -139,118 +78,38 @@ const Pipeline = () => {
         return () => window.clearTimeout(timeoutId);
     }, [minAmount]);
 
-    const hasLoadedRef = useRef(false);
-    const fetchSeqRef = useRef(0);
-
+    const queryClient = useQueryClient();
+    const pipelineParams = useMemo<PipelineParams>(() => ({
+        // Regla de visibilidad: solo quien ve todo el equipo ve todas; el resto, solo las suyas.
+        scopeSellerId: !canViewAllPipeline && profile?.id ? profile.id : null,
+        filterSellerId: canViewAllPipeline && sellerFilter !== 'all' ? sellerFilter : null,
+        dateFrom,
+        dateTo,
+        minAmount: Number(debouncedMinAmount || 0),
+        closedLimits,
+        pendingSellerId: effectiveRole === 'seller' && profile?.id ? profile.id : null,
+    }), [canViewAllPipeline, closedLimits, dateFrom, dateTo, debouncedMinAmount, effectiveRole, profile?.id, sellerFilter]);
+    const currentPipelineKey = pipelineQueryKey(profile?.id, pipelineParams);
+    const pipelineQuery = usePipelineData(profile?.id, pipelineParams);
+    const quotations = pipelineQuery.data?.quotations ?? EMPTY_QUOTATIONS;
+    const summary = pipelineQuery.data?.summary ?? null;
+    // Solo la primera carga muestra la pantalla de espera; los filtros conservan el embudo.
+    const loading = pipelineQuery.isPending;
+    const fetchError = pipelineQuery.error
+        ? ((pipelineQuery.error as { message?: string }).message || 'No se pudo cargar el embudo.')
+        : null;
     useEffect(() => {
-        void fetchPipeline({ silent: hasLoadedRef.current });
-    }, [profile?.id, effectiveRole, canViewAllPipeline, sellerFilter, dateFrom, dateTo, debouncedMinAmount, closedLimits]);
+        if (pipelineQuery.error) console.error('Error fetching pipeline:', pipelineQuery.error);
+    }, [pipelineQuery.error]);
 
-    const fetchPipeline = async (options: { silent?: boolean; skipExpire?: boolean } = {}) => {
-        const requestSeq = ++fetchSeqRef.current;
-        const isStale = () => requestSeq !== fetchSeqRef.current;
-        try {
-            if (!options.silent) setLoading(true);
-            setFetchError(null);
-            if (!options.skipExpire) {
-                try {
-                    await supabase.rpc('expire_stale_sent_quotations', { p_days: null });
-                } catch (expireError) {
-                    console.warn('No se pudo ejecutar expiración automática de cotizaciones enviadas:', expireError);
-                }
-            }
-
-            // Visibility rule: only admin/jefe can see all. Others see only their quotations.
-            const scopeSellerId = !canViewAllPipeline && profile?.id ? profile.id : null;
-            const filterSellerId = canViewAllPipeline && sellerFilter !== 'all' ? sellerFilter : null;
-            const fromIso = dateFrom ? new Date(`${dateFrom}T00:00:00`).toISOString() : null;
-            const toIso = dateTo ? new Date(`${dateTo}T23:59:59`).toISOString() : null;
-            const minAmountNumber = Number(debouncedMinAmount || 0);
-            const now = new Date();
-            const monthStart = new Date(now.getFullYear(), now.getMonth(), 1).toISOString();
-            const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString();
-
-            // Los filtros de la pantalla se aplican en la base, igual para las tres columnas.
-            const buildQuery = () => {
-                let query = supabase.from('quotations').select(QUOTATION_COLUMNS);
-                if (scopeSellerId) query = query.eq('seller_id', scopeSellerId);
-                if (filterSellerId) query = query.eq('seller_id', filterSellerId);
-                if (fromIso) query = query.gte('created_at', fromIso);
-                if (toIso) query = query.lte('created_at', toIso);
-                if (minAmountNumber > 0) query = query.gte('total_amount', minAmountNumber);
-                return query.order('created_at', { ascending: false });
-            };
-
-            const [openRes, wonRes, lostRes, summaryRes] = await Promise.all([
-                // Abiertas: todo lo que no esta cerrado (incluye estado vacio), son pocas.
-                buildQuery().or(`status.is.null,status.not.in.(${[...CLOSED_STATUSES_BY_STAGE.won, ...CLOSED_STATUSES_BY_STAGE.lost].join(',')})`),
-                buildQuery().in('status', CLOSED_STATUSES_BY_STAGE.won).limit(closedLimits.won),
-                buildQuery().in('status', CLOSED_STATUSES_BY_STAGE.lost).limit(closedLimits.lost),
-                supabase.rpc('get_pipeline_summary' as any, {
-                    p_scope_seller_id: scopeSellerId,
-                    p_seller_id: filterSellerId,
-                    p_from: fromIso,
-                    p_to: toIso,
-                    p_min_amount: minAmountNumber > 0 ? minAmountNumber : null,
-                    p_month_start: monthStart,
-                    p_month_end: monthEnd,
-                    p_pending_seller_id: effectiveRole === 'seller' && profile?.id ? profile.id : null,
-                } as any),
-            ]);
-
-            if (isStale()) return;
-            if (openRes.error) throw openRes.error;
-            if (wonRes.error) throw wonRes.error;
-            if (lostRes.error) throw lostRes.error;
-            if (summaryRes.error) throw summaryRes.error;
-
-            const data = [...(openRes.data || []), ...(wonRes.data || []), ...(lostRes.data || [])] as any[];
-
-            const sellerIds = Array.from(new Set(((data || []) as any[]).map((q) => q.seller_id).filter(Boolean)));
-            const sellerCatalogIds = Array.from(new Set(((data || []) as any[]).map((q) => q.seller_catalog_id).filter(Boolean)));
-            let sellersById: Record<string, string> = {};
-            let catalogSellersById: Record<string, string> = {};
-            if (sellerIds.length > 0) {
-                const { data: sellerProfiles } = await supabase
-                    .from('profiles')
-                    .select('id, full_name, email')
-                    .in('id', sellerIds as string[]);
-                (sellerProfiles || []).forEach((s: any) => {
-                    sellersById[s.id] = s.full_name || s.email || 'Vendedor';
-                });
-            }
-            if (sellerCatalogIds.length > 0) {
-                const { data: sellerCatalog } = await supabase
-                    .from('quotation_sellers')
-                    .select('id, name')
-                    .in('id', sellerCatalogIds as string[]);
-                (sellerCatalog || []).forEach((seller: any) => {
-                    catalogSellersById[seller.id] = seller.name || 'Vendedor externo';
-                });
-            }
-
-            if (isStale()) return;
-            const normalizedQuotes = ((data || []) as any[]).map((q) => ({
-                ...q,
-                stage: stageFromStatus(q.status),
-                seller_name: q.seller_name_snapshot || (q.seller_catalog_id ? catalogSellersById[q.seller_catalog_id] : null) || (q.seller_id ? sellersById[q.seller_id] || 'Vendedor' : 'Sin vendedor'),
-                autoLostByNoResponse: stageFromStatus(q.status) === 'lost' && hasAutoLostNoResponse(q.comments)
-            }));
-            setQuotations(normalizedQuotes as Quotation[]);
-            setSummary(summaryRes.data as unknown as PipelineSummary);
-            hasLoadedRef.current = true;
-
-        } catch (error: any) {
-            if (isStale()) return;
-            console.error('Error fetching pipeline:', error);
-            setFetchError(error?.message || 'No se pudo cargar el embudo.');
-        } finally {
-            if (!isStale()) setLoading(false);
-        }
+    const setQuotations = (next: Quotation[]) => {
+        queryClient.setQueryData<PipelineData>(currentPipelineKey, (previous) => (previous ? { ...previous, quotations: next } : previous));
     };
 
     const persistQuotationStage = async (quote: Quotation, newStage: string, lostReason: string | null) => {
-        // Optimistic Update
+        // Actualizacion optimista. Antes se cancela cualquier carga en curso para que su
+        // respuesta (anterior al cambio) no reemplace a la tarjeta ya movida.
+        await queryClient.cancelQueries({ queryKey: currentPipelineKey });
         const previousQuotations = quotations;
         const updatedQuotations = quotations.map(q =>
             q.id === quote.id
@@ -282,7 +141,7 @@ const Pipeline = () => {
         }
         notifyLostReasonUpdated();
         // Conteos y montos salen del resumen de la base: se recalculan sin parpadeo.
-        void fetchPipeline({ silent: true, skipExpire: true });
+        void queryClient.invalidateQueries({ queryKey: ['pipeline'] });
         return true;
     };
 
