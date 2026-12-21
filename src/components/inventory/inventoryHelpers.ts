@@ -252,3 +252,66 @@ export const buildRotationPlanRow = (
         estimatedLineCost: displayedSuggestedQty * Math.max(0, Number(item?.price || 0))
     };
 };
+
+// --- Importación masiva de stock (lote + vista previa) ---------------------------------
+
+export const STOCK_IMPORT_BUCKET = 'inventory-imports';
+
+export type StockImportItem = { sku: string; name: string; stock_qty: number };
+
+/** Producto del archivo que tuvo ventas o anulaciones después de la hora de corte. */
+export type StockImportSaleAfterSnapshot = {
+    sku: string;
+    name: string;
+    file_qty: number;
+    current_stock: number;
+    sold_qty: number;
+    returned_qty: number;
+    /** Ventas menos anulaciones; es lo que se descuenta si se elige descontar. */
+    net_qty: number;
+    folios: string[] | null;
+};
+
+export type StockImportPreview = {
+    processed_count: number;
+    new_count: number;
+    increase_count: number;
+    decrease_count: number;
+    unchanged_count: number;
+    unlisted_zeroed_count: number;
+    sales_after_snapshot: StockImportSaleAfterSnapshot[];
+};
+
+export const isStockImportMovement = (movement: Pick<InventoryMovement, 'source_table' | 'source_id'>) =>
+    movement.source_table === 'inventory_stock_import' && Boolean(movement.source_id);
+
+/** Fecha en el formato que espera un <input type="datetime-local"> (hora local). */
+export const toDateTimeLocalValue = (date: Date) => {
+    if (Number.isNaN(date.getTime())) return '';
+    const pad = (value: number) => String(value).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+};
+
+/** Convierte el valor de un datetime-local (hora local) a ISO, o null si está vacío o es inválido. */
+export const dateTimeLocalToIso = (value: string) => {
+    if (!value) return null;
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? null : date.toISOString();
+};
+
+/** Ruta en Storage del archivo original: stock/<usuario>/<fecha>_<nombre limpio>. */
+export const buildStockImportFilePath = (userId: string, fileName: string, now: Date = new Date()) => {
+    const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
+    const cleanName = fileName
+        .normalize('NFD')
+        .replace(/[̀-ͯ]/g, '')
+        .replace(/[^A-Za-z0-9._-]+/g, '_')
+        .replace(/_+/g, '_')
+        .replace(/^_+|_+$/g, '')
+        .slice(-120) || 'archivo';
+    return `stock/${userId}/${stamp}_${cleanName}`;
+};
+
+/** Stock que quedaría para un producto con ventas posteriores al corte. */
+export const getStockAfterImport = (row: Pick<StockImportSaleAfterSnapshot, 'file_qty' | 'net_qty'>, deduct: boolean) =>
+    deduct ? Math.max(row.file_qty - row.net_qty, 0) : row.file_qty;

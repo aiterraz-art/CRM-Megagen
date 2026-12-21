@@ -27,7 +27,7 @@ type ModalShellProps = {
     children: ReactNode;
 };
 
-const ModalShell = ({ zIndexClass, widthClass, headerClass, eyebrowClass, eyebrow, title, onClose, children }: ModalShellProps) => (
+export const ModalShell = ({ zIndexClass, widthClass, headerClass, eyebrowClass, eyebrow, title, onClose, children }: ModalShellProps) => (
     <div className={`fixed inset-0 ${zIndexClass} flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4`}>
         <div className={`flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl ${widthClass} sm:rounded-3xl`}>
             <div className={`flex shrink-0 items-center justify-between gap-3 ${headerClass} p-5 text-white sm:p-6`}>

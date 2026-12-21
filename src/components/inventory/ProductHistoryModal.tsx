@@ -1,5 +1,5 @@
-import { ClipboardList, History, X } from 'lucide-react';
-import { formatDate, formatDateTime, type InventoryItem, type InventoryMovement } from './inventoryHelpers';
+import { ClipboardList, Download, History, X } from 'lucide-react';
+import { formatDate, formatDateTime, isStockImportMovement, type InventoryItem, type InventoryMovement } from './inventoryHelpers';
 
 type ProductHistoryModalProps = {
     item: InventoryItem;
@@ -7,11 +7,13 @@ type ProductHistoryModalProps = {
     /** Lineas de pedido del producto, con el folio de la cotizacion de origen. */
     sales: any[];
     movements: InventoryMovement[];
+    /** Abre el archivo original de una importación masiva (recibe el id del lote). */
+    onOpenImportFile?: (batchId: string) => void;
     onClose: () => void;
 };
 
 /** Ventas y movimientos auditados de un producto. */
-const ProductHistoryModal = ({ item, loading, sales, movements, onClose }: ProductHistoryModalProps) => (
+const ProductHistoryModal = ({ item, loading, sales, movements, onOpenImportFile, onClose }: ProductHistoryModalProps) => (
     <div className="fixed inset-0 z-[2000] flex items-end justify-center bg-black/60 backdrop-blur-sm sm:items-center sm:p-4">
         <div className="flex max-h-[92dvh] w-full flex-col overflow-hidden rounded-t-[2rem] bg-white shadow-2xl sm:max-h-[85vh] sm:max-w-4xl sm:rounded-3xl">
             <div className="flex shrink-0 items-center justify-between gap-3 bg-gray-900 p-5 text-white sm:p-6">
@@ -98,6 +100,15 @@ const ProductHistoryModal = ({ item, loading, sales, movements, onClose }: Produ
                                                         {movement.reason_code} · {formatDateTime(movement.created_at)}
                                                     </p>
                                                     {movement.reason_note && <p className="mt-2 text-sm text-slate-600">{movement.reason_note}</p>}
+                                                    {onOpenImportFile && isStockImportMovement(movement) && (
+                                                        <button
+                                                            type="button"
+                                                            onClick={() => onOpenImportFile(movement.source_id as string)}
+                                                            className="mt-1 inline-flex items-center gap-1 text-xs font-black text-indigo-600 hover:underline"
+                                                        >
+                                                            <Download size={12} /> Archivo importado
+                                                        </button>
+                                                    )}
                                                 </div>
                                                 <div className="grid grid-cols-3 gap-3 text-center text-sm font-bold text-slate-700">
                                                     <div className="rounded-xl bg-white px-3 py-2">Antes<br />{movement.stock_before}</div>

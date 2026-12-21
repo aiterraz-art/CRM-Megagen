@@ -49,8 +49,16 @@ import {
     getRotationAlertClass,
     parseSupplierPlanDays,
     buildRotationPlanRow,
+    STOCK_IMPORT_BUCKET,
+    type StockImportItem,
+    type StockImportPreview,
+    isStockImportMovement,
+    toDateTimeLocalValue,
+    dateTimeLocalToIso,
+    buildStockImportFilePath,
 } from '../components/inventory/inventoryHelpers';
 import NewProductModal from '../components/inventory/NewProductModal';
+import StockImportPreviewModal from '../components/inventory/StockImportPreviewModal';
 import ShowMoreButton from '../components/ShowMoreButton';
 import ProductHistoryModal from '../components/inventory/ProductHistoryModal';
 import {
@@ -165,6 +173,15 @@ const Inventory = () => {
         setShowNewProductModal(true);
     }, [canManageInventory, newProductDraft.hasRestoredDraft, newProductDraft.restoredIsOpen]);
     const fileInputRef = useRef<HTMLInputElement>(null);
+    // Importación de stock pendiente de confirmar (vista previa).
+    const [stockImportDraft, setStockImportDraft] = useState<{ file: File; items: StockImportItem[] } | null>(null);
+    const [stockImportSnapshot, setStockImportSnapshot] = useState('');
+    const [stockImportPreview, setStockImportPreview] = useState<StockImportPreview | null>(null);
+    const [stockImportPreviewLoading, setStockImportPreviewLoading] = useState(false);
+    const [stockImportPreviewError, setStockImportPreviewError] = useState('');
+    const [stockImportDeduct, setStockImportDeduct] = useState(false);
+    const [confirmingStockImport, setConfirmingStockImport] = useState(false);
+    const stockImportPreviewRequestRef = useRef(0);
 
     const inventoryCategories = useMemo(
         () => Array.from(new Set(items.map((item) => item.category || 'General'))).sort(),
@@ -616,10 +633,13 @@ const Inventory = () => {
                     throw new Error('No se encontraron datos válidos. Este importador requiere columnas: SKU, Nombre y Cantidad.');
                 }
 
-                const { data, error } = await supabase.rpc('replace_inventory_stock_import', { p_items: newItems });
-                if (error) throw error;
-
-                notify.success(`Importador de stock completado. ${data?.processed_count || newItems.length} SKU procesados, ${data?.deleted_count || 0} SKU reemplazados y ${data?.preserved_historical_count || 0} SKU históricos conservados con stock 0.`);
+                // No se carga todavía: se abre la vista previa y se importa al confirmar.
+                setStockImportPreview(null);
+                setStockImportPreviewError('');
+                setStockImportDeduct(false);
+                setStockImportSnapshot(toDateTimeLocalValue(new Date(file.lastModified || Date.now())));
+                setStockImportDraft({ file, items: newItems });
+                return;
             } else {
                 const expectedSkuHeaders = ['sku'];
                 const expectedPriceHeaders = ['precionetoventa', 'precionetodeventa', 'preciounitario'];
@@ -673,6 +693,116 @@ const Inventory = () => {
             if (fileInputRef.current) fileInputRef.current.value = '';
         }
     };
+
+    useEffect(() => {
+        if (!stockImportDraft) return;
+        const requestId = ++stockImportPreviewRequestRef.current;
+        setStockImportPreviewLoading(true);
+        setStockImportPreviewError('');
+
+        void (async () => {
+            const { data, error } = await (supabase.rpc as any)('preview_inventory_stock_import', {
+                p_items: stockImportDraft.items,
+                p_snapshot_at: dateTimeLocalToIso(stockImportSnapshot)
+            });
+            if (requestId !== stockImportPreviewRequestRef.current) return;
+            if (error) {
+                setStockImportPreview(null);
+                setStockImportPreviewError(`No se pudo revisar el archivo: ${error.message}`);
+            } else {
+                setStockImportPreview(data as StockImportPreview);
+            }
+            setStockImportPreviewLoading(false);
+        })();
+    }, [stockImportDraft, stockImportSnapshot]);
+
+    const closeStockImportPreview = () => {
+        stockImportPreviewRequestRef.current += 1;
+        setStockImportDraft(null);
+        setStockImportPreview(null);
+        setStockImportPreviewError('');
+        setStockImportPreviewLoading(false);
+        setStockImportDeduct(false);
+    };
+
+    const confirmStockImport = async () => {
+        if (!stockImportDraft || !profile?.id) return;
+        const { file, items } = stockImportDraft;
+        const snapshotAt = dateTimeLocalToIso(stockImportSnapshot);
+        const deduct = stockImportDeduct && Boolean(snapshotAt) && (stockImportPreview?.sales_after_snapshot.length || 0) > 0;
+
+        setConfirmingStockImport(true);
+        const filePath = buildStockImportFilePath(profile.id, file.name);
+        try {
+            // Primero se guarda el archivo original: si no se puede guardar, no se importa.
+            const { error: uploadError } = await supabase.storage
+                .from(STOCK_IMPORT_BUCKET)
+                .upload(filePath, file, { contentType: file.type || undefined, upsert: false });
+            if (uploadError) throw new Error(`No se pudo guardar el archivo: ${uploadError.message}`);
+
+            const { data, error } = await (supabase.rpc as any)('replace_inventory_stock_import', {
+                p_items: items,
+                p_file_name: file.name,
+                p_file_path: filePath,
+                p_snapshot_at: snapshotAt,
+                p_deduct_sales_after_snapshot: deduct
+            });
+            if (error) {
+                await supabase.storage.from(STOCK_IMPORT_BUCKET).remove([filePath]);
+                throw error;
+            }
+
+            const zeroed = Number(data?.zeroed_unlisted_count || 0);
+            const deductedCount = deduct ? Number(data?.items_with_sales_after_snapshot || 0) : 0;
+            notify.success(
+                `Importación de stock completada. ${data?.processed_count || items.length} SKU en el archivo, ${data?.changed_count || 0} con stock modificado`
+                + (zeroed > 0 ? `, ${zeroed} dejados en 0 por no venir en el archivo` : '')
+                + (deductedCount > 0 ? `, ${deductedCount} con ventas posteriores descontadas` : '')
+                + '.'
+            );
+            closeStockImportPreview();
+            await refreshAll();
+        } catch (error: any) {
+            console.error('Stock import error:', error);
+            notify.error(`Error al importar: ${error.message}`);
+        } finally {
+            setConfirmingStockImport(false);
+        }
+    };
+
+    const openStockImportFile = async (batchId: string) => {
+        try {
+            const { data: batch, error } = await (supabase.from('inventory_stock_import_batches' as any) as any)
+                .select('file_name, file_path')
+                .eq('id', batchId)
+                .maybeSingle();
+            if (error) throw error;
+            if (!batch?.file_path) {
+                notify.warning('Esta importación no tiene el archivo original guardado.');
+                return;
+            }
+            const { data: signed, error: signError } = await supabase.storage
+                .from(STOCK_IMPORT_BUCKET)
+                .createSignedUrl(batch.file_path, 60, { download: batch.file_name || true });
+            if (signError) throw signError;
+            window.open(signed.signedUrl, '_blank', 'noopener');
+        } catch (error: any) {
+            console.error('Error opening stock import file:', error);
+            notify.error(`No se pudo abrir el archivo de la importación: ${error.message}`);
+        }
+    };
+
+    const renderStockImportFileButton = (movement: InventoryMovement) => (
+        isStockImportMovement(movement) ? (
+            <button
+                type="button"
+                onClick={() => void openStockImportFile(movement.source_id as string)}
+                className="mt-1 inline-flex items-center gap-1 text-xs font-black text-indigo-600 hover:underline"
+            >
+                <Download size={12} /> Archivo importado
+            </button>
+        ) : null
+    );
 
     const handleCreateProduct = async (event: React.FormEvent) => {
         event.preventDefault();
@@ -2488,6 +2618,7 @@ const Inventory = () => {
                                     <div className="text-sm text-slate-600">
                                         <p className="font-bold">{movement.reason_code}</p>
                                         {movement.reason_note && <p className="mt-1 break-words text-xs text-slate-400">{movement.reason_note}</p>}
+                                        {renderStockImportFileButton(movement)}
                                     </div>
                                     <p className="break-words text-xs font-bold text-slate-500">
                                         {getMovementUserLabel(movement)} · {getMovementOriginLabel(movement)}
@@ -2534,6 +2665,7 @@ const Inventory = () => {
                                             <td className="px-6 py-5 text-center text-sm text-slate-600">
                                                 <p className="font-bold">{movement.reason_code}</p>
                                                 {movement.reason_note && <p className="mt-1 text-xs text-slate-400">{movement.reason_note}</p>}
+                                                {renderStockImportFileButton(movement)}
                                             </td>
                                             <td className="px-6 py-5 text-center text-sm font-bold text-slate-700">{getMovementUserLabel(movement)}</td>
                                             <td className="px-6 py-5 text-center text-sm font-bold text-slate-700">{getMovementOriginLabel(movement)}</td>
@@ -2583,6 +2715,7 @@ const Inventory = () => {
                     loading={loadingHistory}
                     sales={salesHistoryData}
                     movements={movementHistoryData}
+                    onOpenImportFile={(batchId) => void openStockImportFile(batchId)}
                     onClose={() => setSelectedHistoryItem(null)}
                 />
             )}
@@ -2619,6 +2752,22 @@ const Inventory = () => {
                     saving={savingStockPolicy}
                     onClose={closeStockPolicyModal}
                     onSave={() => void saveStockPolicy()}
+                />
+            )}
+
+            {stockImportDraft && (
+                <StockImportPreviewModal
+                    fileName={stockImportDraft.file.name}
+                    preview={stockImportPreview}
+                    loading={stockImportPreviewLoading}
+                    error={stockImportPreviewError}
+                    snapshotValue={stockImportSnapshot}
+                    onSnapshotChange={setStockImportSnapshot}
+                    deduct={stockImportDeduct}
+                    onDeductChange={setStockImportDeduct}
+                    confirming={confirmingStockImport}
+                    onCancel={closeStockImportPreview}
+                    onConfirm={() => void confirmStockImport()}
                 />
             )}
 

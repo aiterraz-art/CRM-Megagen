@@ -12,6 +12,11 @@ import {
     normalizeSku,
     parseImportedPrice,
     parseSupplierPlanDays,
+    buildStockImportFilePath,
+    dateTimeLocalToIso,
+    getStockAfterImport,
+    isStockImportMovement,
+    toDateTimeLocalValue,
 } from './inventoryHelpers';
 
 describe('parseImportedPrice', () => {
@@ -178,5 +183,37 @@ describe('plan de compra', () => {
     it('un producto sin precio no suma monto estimado', () => {
         const row = buildRotationPlanRow(metric(), null, null, { enabled: false, coverageDays: 30, leadTimeDays: 0, safetyDays: 0 });
         expect(row.estimatedLineCost).toBe(0);
+    });
+});
+
+describe('importación de stock', () => {
+    it('arma la ruta del archivo con usuario, fecha y un nombre seguro', () => {
+        const path = buildStockImportFilePath('user-1', 'Stock Bodega 18-dic (versión 2).xlsx', new Date('2026-12-18T15:15:08.123Z'));
+        expect(path).toBe('stock/user-1/20261218T151508Z_Stock_Bodega_18-dic_version_2_.xlsx');
+    });
+
+    it('usa un nombre por defecto si el archivo no tiene caracteres válidos', () => {
+        expect(buildStockImportFilePath('u', '###', new Date('2026-01-01T00:00:00Z'))).toBe('stock/u/20260101T000000Z_archivo');
+    });
+
+    it('convierte entre datetime-local y ISO sin perder la hora local', () => {
+        const local = toDateTimeLocalValue(new Date(2026, 11, 18, 10, 5));
+        expect(local).toBe('2026-12-18T10:05');
+        expect(new Date(dateTimeLocalToIso(local) as string).getTime()).toBe(new Date(2026, 11, 18, 10, 5).getTime());
+        expect(dateTimeLocalToIso('')).toBeNull();
+        expect(dateTimeLocalToIso('no-es-fecha')).toBeNull();
+    });
+
+    it('descuenta las ventas posteriores solo si se pide, sin bajar de 0', () => {
+        expect(getStockAfterImport({ file_qty: 17, net_qty: 13 }, false)).toBe(17);
+        expect(getStockAfterImport({ file_qty: 17, net_qty: 13 }, true)).toBe(4);
+        expect(getStockAfterImport({ file_qty: 17, net_qty: 20 }, true)).toBe(0);
+        expect(getStockAfterImport({ file_qty: 5, net_qty: -2 }, true)).toBe(7);
+    });
+
+    it('reconoce los movimientos enlazados a un lote de importación', () => {
+        expect(isStockImportMovement({ source_table: 'inventory_stock_import', source_id: 'b1' })).toBe(true);
+        expect(isStockImportMovement({ source_table: 'inventory_stock_import', source_id: null })).toBe(false);
+        expect(isStockImportMovement({ source_table: 'order_items', source_id: 'x' })).toBe(false);
     });
 });
