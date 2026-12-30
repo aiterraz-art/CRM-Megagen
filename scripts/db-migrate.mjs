@@ -10,6 +10,8 @@
  *   npm run db:migrate -- status                     Muestra lo pendiente en cada base.
  *   npm run db:migrate -- apply [--target X] [--yes] Prueba y aplica lo pendiente, en orden.
  *   npm run db:migrate -- apply --dry-run             Solo prueba lo pendiente; no cambia nada.
+ *   npm run db:migrate -- apply --until a.sql         Aplica lo pendiente hasta ese archivo inclusive
+ *        (para dejar en espera una migracion que va despues de publicar la app).
  *   npm run db:migrate -- baseline --except a.sql,b.sql [--target X] [--yes]
  *        Solo una vez: registra como ya aplicadas todas las migraciones existentes menos las
  *        indicadas, sin ejecutarlas (para empezar el registro en una base existente).
@@ -151,9 +153,11 @@ const status = () => {
 const apply = async () => {
     const files = localFiles();
     const by = actor();
+    const until = option('until');
+    if (flag('until') && !files.some((file) => file.name === until)) throw new Error(`--until: no existe ${until || '(falta el archivo)'}`);
     for (const target of selectTargets()) {
         ensureTracking(target);
-        const { pending } = planFor(target, files, readApplied(target));
+        const pending = planFor(target, files, readApplied(target)).pending.filter((file) => !until || file.name <= until);
         if (pending.length === 0) {
             console.log(`\n${target.name}: al dia`);
             continue;
@@ -223,7 +227,7 @@ const main = async () => {
         } else if (command === 'baseline') {
             await baseline();
         } else {
-            console.log('Uso: npm run db:migrate -- status | apply [--target X] [--yes] [--dry-run] | baseline --except a.sql,b.sql [--target X] [--yes]');
+            console.log('Uso: npm run db:migrate -- status | apply [--target X] [--until a.sql] [--yes] [--dry-run] | baseline --except a.sql,b.sql [--target X] [--yes]');
             process.exitCode = 2;
         }
     } catch (error) {

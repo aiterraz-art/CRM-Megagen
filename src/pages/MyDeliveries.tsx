@@ -1,299 +1,140 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { APIProvider, useMapsLibrary } from '@vis.gl/react-google-maps';
-import { Truck, MapPin, Clock3, CheckCircle2, Navigation } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Image as ImageIcon, MapPin, RefreshCw } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
+import PhotoViewer from '../components/dispatch/PhotoViewer';
+import { badgeClass, fieldClass, secondaryButton } from '../components/logistics/ui';
+import { failureReasonLabel, formatDateOnly, formatDateTime } from '../utils/dispatch';
 import { AUTO_REFRESH_ENABLED } from '../utils/runtimeFlags';
 
-import { notify } from '../utils/feedback';
-type OrderRow = {
-    id: string;
-    folio: number | null;
-    created_at: string | null;
-    delivery_status: string | null;
-    route_id?: string | null;
-    delivered_at?: string | null;
-    total_amount?: number | null;
-    client?: {
-        name?: string | null;
-        address?: string | null;
-        lat?: number | null;
-        lng?: number | null;
-    } | null;
-};
-
-type RouteItemRow = {
-    id: string;
-    route_id: string;
+type DeliveryRow = {
     order_id: string;
-    sequence_order: number;
-    status: string;
+    folio: number | null;
+    created_at: string;
+    delivery_status: string | null;
+    shipment_method: string | null;
+    courier_name: string | null;
+    tracking_number: string | null;
+    client_name: string | null;
+    client_address: string | null;
+    driver_name: string | null;
+    dispatch_date: string | null;
+    stops_before: number | null;
+    delivered_at: string | null;
+    received_by_name: string | null;
+    delivery_photo_url: string | null;
+    in_queue: boolean;
+    attempt_count: number;
+    last_failure_reason: string | null;
+    last_failure_at: string | null;
+};
+type Stage = 'delivered' | 'courier' | 'on_route' | 'assigned' | 'retry' | 'queued' | 'waiting';
+
+const STAGES: Record<Stage, { label: string; className: string }> = {
+    delivered: { label: 'Entregado', className: 'border-emerald-100 bg-emerald-50 text-emerald-800' },
+    courier: { label: 'Enviado por encomienda', className: 'border-sky-100 bg-sky-50 text-sky-800' },
+    on_route: { label: 'En reparto', className: 'border-indigo-100 bg-indigo-50 text-indigo-800' },
+    assigned: { label: 'Asignado a una ruta', className: 'border-amber-100 bg-amber-50 text-amber-800' },
+    retry: { label: 'No se pudo entregar', className: 'border-rose-100 bg-rose-50 text-rose-800' },
+    queued: { label: 'En cola de despacho', className: 'border-amber-100 bg-amber-50 text-amber-800' },
+    waiting: { label: 'Sin despachar', className: 'border-slate-200 bg-slate-50 text-slate-700' },
 };
 
-type DeliveryRouteRow = {
-    id: string;
-    driver_id: string | null;
+const stageOf = (row: DeliveryRow): Stage => {
+    if (row.delivery_status === 'delivered') return 'delivered';
+    if (row.shipment_method === 'courier' || row.delivery_status === 'courier_shipped') return 'courier';
+    if (row.delivery_status === 'out_for_delivery') return 'on_route';
+    if (row.delivery_status === 'assigned') return 'assigned';
+    if (row.in_queue) return row.attempt_count > 0 ? 'retry' : 'queued';
+    return 'waiting';
 };
 
-type ProfileRow = {
-    id: string;
-    full_name: string | null;
-    email: string | null;
+const progress = (row: DeliveryRow, stage: Stage) => {
+    switch (stage) {
+        case 'delivered': return `${row.delivered_at ? formatDateTime(row.delivered_at) : 'Sin fecha registrada'}${row.received_by_name ? `, recibió ${row.received_by_name}` : ''}`;
+        case 'courier': return [row.courier_name, row.tracking_number && `seguimiento ${row.tracking_number}`].filter(Boolean).join(', ') || 'Sin número de seguimiento';
+        case 'on_route': return row.stops_before === null ? 'En camino' : row.stops_before === 0 ? 'Es la próxima entrega' : row.stops_before === 1 ? 'Hay 1 entrega antes' : `Hay ${row.stops_before} entregas antes`;
+        case 'assigned': return `Sale el ${formatDateOnly(row.dispatch_date)}`;
+        case 'retry': return `${failureReasonLabel(row.last_failure_reason)}, ${formatDateTime(row.last_failure_at)}. La oficina lo volverá a programar.`;
+        case 'queued': return 'La oficina le asignará una ruta';
+        default: return 'La oficina aún no lo carga para despacho';
+    }
 };
 
-const OFFICE_LOCATION = { lat: -33.3768, lng: -70.6725 };
-
-const StatusContent: React.FC = () => {
+const MyDeliveries = () => {
     const { profile, hasPermission } = useUser();
-    const [orders, setOrders] = useState<OrderRow[]>([]);
-    const [routeItems, setRouteItems] = useState<RouteItemRow[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [etaByOrder, setEtaByOrder] = useState<Record<string, string>>({});
-    const [driverNameByRoute, setDriverNameByRoute] = useState<Record<string, string>>({});
-    const routesLibrary = useMapsLibrary('routes');
+    const [rows, setRows] = useState<DeliveryRow[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [search, setSearch] = useState('');
+    const [stage, setStage] = useState<Stage | ''>('');
+    const [photo, setPhoto] = useState<{ url: string; title: string } | null>(null);
+    const allowed = hasPermission('VIEW_DELIVERY_STATUS');
 
-    const fetchData = async () => {
-        if (!profile?.id) return;
-        setLoading(true);
-        try {
-            const buildBaseQuery = () =>
-                supabase
-                    .from('orders')
-                    .select(`
-          id, folio, created_at, delivery_status, route_id, delivered_at, total_amount,
-          client:clients(name, address, lat, lng)
-        `)
-                    .order('created_at', { ascending: false })
-                    .limit(300);
-
-            // Prefer seller_id, fallback to user_id if schema differs.
-            const firstTry = await (buildBaseQuery() as any).eq('seller_id', profile.id);
-            let data: any[] | null = firstTry.data;
-            let error: any = firstTry.error;
-            const firstErrorText = String(error?.message || '').toLowerCase();
-            if (error && (firstErrorText.includes('column orders.seller_id does not exist') || firstErrorText.includes('seller_id'))) {
-                const secondTry = await (buildBaseQuery() as any).eq('user_id', profile.id);
-                data = secondTry.data;
-                error = secondTry.error;
-            }
-            const secondErrorText = String(error?.message || '').toLowerCase();
-            if (error && (secondErrorText.includes('column orders.user_id does not exist') || secondErrorText.includes('user_id'))) {
-                error = new Error('Tu instancia no tiene seller_id ni user_id en orders. Debemos mapear el dueño del pedido.');
-            }
-            if (error) throw error;
-
-            const loadedOrders = (data || []) as OrderRow[];
-            setOrders(loadedOrders);
-
-            const routeIds = Array.from(new Set(loadedOrders.map((o) => o.route_id).filter(Boolean)));
-            if (routeIds.length > 0) {
-                const { data: items, error: itemsError } = await supabase
-                    .from('route_items')
-                    .select('id, route_id, order_id, sequence_order, status')
-                    .in('route_id', routeIds as string[]);
-                if (itemsError) throw itemsError;
-                setRouteItems((items || []) as RouteItemRow[]);
-
-                const { data: routeRows, error: routeError } = await supabase
-                    .from('delivery_routes')
-                    .select('id, driver_id')
-                    .in('id', routeIds as string[]);
-                if (routeError) throw routeError;
-                const routes = (routeRows || []) as DeliveryRouteRow[];
-                const driverIds = Array.from(new Set(routes.map((r) => r.driver_id).filter(Boolean))) as string[];
-                let profileMap: Record<string, string> = {};
-                if (driverIds.length > 0) {
-                    const { data: profiles, error: profileError } = await supabase
-                        .from('profiles')
-                        .select('id, full_name, email')
-                        .in('id', driverIds);
-                    if (profileError) throw profileError;
-                    (profiles || []).forEach((p: ProfileRow) => {
-                        profileMap[p.id] = p.full_name || p.email || 'Repartidor';
-                    });
-                }
-                const routeDriverMap: Record<string, string> = {};
-                routes.forEach((r) => {
-                    routeDriverMap[r.id] = r.driver_id ? (profileMap[r.driver_id] || 'Repartidor') : 'Sin repartidor';
-                });
-                setDriverNameByRoute(routeDriverMap);
-            } else {
-                setRouteItems([]);
-                setDriverNameByRoute({});
-            }
-        } catch (err: any) {
-            notify.error(`Error cargando estado de pedidos: ${err.message || 'desconocido'}`);
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    useEffect(() => {
-        fetchData();
-        if (!AUTO_REFRESH_ENABLED) return;
-        const id = window.setInterval(fetchData, 60000);
-        return () => window.clearInterval(id);
-    }, [profile?.id]);
-
-    const queueByOrder = useMemo(() => {
-        const byRoute = new Map<string, RouteItemRow[]>();
-        routeItems.forEach((ri) => {
-            if (!byRoute.has(ri.route_id)) byRoute.set(ri.route_id, []);
-            byRoute.get(ri.route_id)!.push(ri);
-        });
-        byRoute.forEach((items) => items.sort((a, b) => a.sequence_order - b.sequence_order));
-
-        const result: Record<string, number> = {};
-        orders.forEach((o) => {
-            if (!o.route_id) {
-                result[o.id] = -1;
-                return;
-            }
-            const items = byRoute.get(o.route_id) || [];
-            const current = items.find((x) => x.order_id === o.id);
-            if (!current) {
-                result[o.id] = -1;
-                return;
-            }
-            if (current.status === 'delivered' || o.delivery_status === 'delivered') {
-                result[o.id] = 0;
-                return;
-            }
-            const pendingBefore = items.filter((x) =>
-                x.sequence_order < current.sequence_order &&
-                ['pending', 'rescheduled', 'failed'].includes((x.status || '').toLowerCase())
-            ).length;
-            result[o.id] = pendingBefore;
-        });
-        return result;
-    }, [orders, routeItems]);
-
-    useEffect(() => {
-        if (!routesLibrary || orders.length === 0) return;
-        const service = new routesLibrary.DirectionsService();
-        const candidates = orders
-            .filter((o) =>
-                ['assigned', 'out_for_delivery'].includes((o.delivery_status || '').toLowerCase()) &&
-                Number.isFinite(Number(o.client?.lat)) &&
-                Number.isFinite(Number(o.client?.lng))
-            )
-            .slice(0, 20);
-
-        if (candidates.length === 0) {
-            setEtaByOrder({});
+    const load = useCallback(async () => {
+        if (!profile?.id || !allowed) return;
+        const { data, error: loadError } = await supabase.rpc('get_my_delivery_status', { p_user_id: profile.id });
+        if (loadError) {
+            setError(loadError.message);
             return;
         }
+        setRows((data || []) as DeliveryRow[]);
+        setError(null);
+    }, [allowed, profile?.id]);
+    useEffect(() => {
+        void load();
+        if (!AUTO_REFRESH_ENABLED) return;
+        const id = window.setInterval(() => void load(), 60000);
+        return () => window.clearInterval(id);
+    }, [load]);
 
-        (async () => {
-            const next: Record<string, string> = {};
-            for (const order of candidates) {
-                try {
-                    const response = await service.route({
-                        origin: OFFICE_LOCATION,
-                        destination: { lat: Number(order.client!.lat), lng: Number(order.client!.lng) },
-                        travelMode: google.maps.TravelMode.DRIVING
-                    });
-                    const leg = response.routes?.[0]?.legs?.[0];
-                    if (leg?.duration?.text) next[order.id] = leg.duration.text;
-                } catch (_err) {
-                    // ignore and fallback below
-                }
-            }
-            setEtaByOrder(next);
-        })();
-    }, [routesLibrary, orders]);
+    const visible = useMemo(() => {
+        const term = search.trim().toLowerCase();
+        return (rows || []).filter((row) => (!stage || stageOf(row) === stage) && (!term || `${row.folio} ${row.client_name}`.toLowerCase().includes(term)));
+    }, [rows, search, stage]);
 
-    if (!hasPermission('VIEW_DELIVERY_STATUS')) {
-        return <div className="p-8 font-bold text-gray-500">Acceso denegado.</div>;
-    }
-
-    if (loading) return <div className="p-8 font-bold text-gray-500">Cargando estado de entregas...</div>;
+    if (!allowed) return <div className="p-8 font-bold text-gray-600">No tienes acceso a este módulo.</div>;
 
     return (
-        <div className="space-y-6">
-            <div>
-                <h2 className="text-2xl sm:text-3xl font-black text-gray-900 flex items-center gap-2">
-                    <Truck className="text-indigo-600 shrink-0" /> Estado de Entregas
-                </h2>
-                <p className="text-gray-500 font-medium">Seguimiento de tus pedidos despachados y en ruta</p>
+        <div className="space-y-5">
+            <div className="flex items-end justify-between gap-4">
+                <div>
+                    <h1 className="text-2xl font-black text-gray-900 sm:text-4xl">Estado de entregas</h1>
+                    <p className="mt-1 font-medium text-gray-500">Seguimiento de tus pedidos</p>
+                </div>
+                <button type="button" onClick={() => void load()} aria-label="Actualizar" className={secondaryButton}><RefreshCw size={16} /></button>
             </div>
-
-            {orders.length === 0 ? (
-                <div className="bg-white rounded-3xl p-6 sm:p-10 border border-gray-100 text-center text-gray-400 font-bold">
-                    No tienes pedidos para seguimiento.
-                </div>
-            ) : (
-                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {orders.map((o) => {
-                        const status = (o.delivery_status || 'pending').toLowerCase();
-                        const queue = queueByOrder[o.id] ?? -1;
-                        const etaFallbackMin = queue >= 0 ? Math.max(10, queue * 15 + 15) : null;
-                        const etaGoogle = etaByOrder[o.id];
-                        const etaText = status === 'delivered'
-                            ? 'Entregado'
-                            : etaGoogle
-                                ? `ETA Google: ${etaGoogle}`
-                                : etaFallbackMin !== null
-                                    ? `ETA aprox: ${etaFallbackMin} min`
-                                    : 'Sin ETA';
-
-                        return (
-                            <div key={o.id} className="bg-white rounded-3xl p-5 border border-gray-100 shadow-sm">
-                                <div className="flex items-center justify-between gap-2 mb-2">
-                                    <span className="min-w-0 break-all text-[10px] font-black uppercase text-indigo-500 bg-indigo-50 px-2 py-1 rounded-md">
-                                        Folio #{o.folio || o.id.slice(0, 8)}
-                                    </span>
-                                    <span className={`shrink-0 text-[10px] font-black uppercase px-2 py-1 rounded-md ${status === 'delivered' ? 'bg-emerald-100 text-emerald-700' : status === 'out_for_delivery' ? 'bg-indigo-100 text-indigo-700' : status === 'assigned' ? 'bg-amber-100 text-amber-700' : 'bg-gray-100 text-gray-600'}`}>
-                                        {status === 'delivered' ? 'Entregado' : status === 'out_for_delivery' ? 'En reparto' : status === 'assigned' ? 'Asignado' : 'Programado'}
-                                    </span>
+            <div className="grid gap-3 sm:grid-cols-[2fr_1fr]">
+                <input value={search} onChange={(event) => setSearch(event.target.value)} aria-label="Buscar" placeholder="Buscar por cliente o folio" className={`${fieldClass} !mt-0`} />
+                <select aria-label="Estado" value={stage} onChange={(event) => setStage(event.target.value as Stage | '')} className={`${fieldClass} !mt-0`}>
+                    <option value="">Todos los estados</option>
+                    {Object.entries(STAGES).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
+                </select>
+            </div>
+            {error && <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error} <button type="button" onClick={() => void load()} className="underline">Reintentar</button></p>}
+            {!rows && !error && <p className="p-8 text-center font-bold text-gray-500">Cargando entregas...</p>}
+            {rows && visible.length === 0 && <p className="rounded-[2rem] border border-gray-100 bg-white p-10 text-center font-bold text-gray-600">{rows.length === 0 ? 'Aún no tienes pedidos.' : 'Ningún pedido coincide con la búsqueda.'}</p>}
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                {visible.map((row) => {
+                    const current = stageOf(row);
+                    return (
+                        <article key={row.order_id} className="space-y-3 rounded-3xl border border-gray-100 bg-white p-5 shadow-sm">
+                            <div className="flex items-start justify-between gap-3">
+                                <div className="min-w-0">
+                                    <h2 className="break-words font-black text-gray-900">{row.client_name || 'Cliente'}</h2>
+                                    <p className="text-xs font-bold text-gray-500">Pedido #{row.folio || '—'} · {formatDateOnly(row.created_at)}</p>
                                 </div>
-                                <h3 className="font-black text-gray-900 break-words">{o.client?.name || 'Cliente'}</h3>
-                                <p className="text-xs text-gray-500 mt-1 flex items-start gap-1">
-                                    <MapPin size={12} className="mt-0.5 shrink-0" /> <span className="min-w-0 break-words">{o.client?.address || 'Sin dirección'}</span>
-                                </p>
-
-                                <div className="mt-3 space-y-1">
-                                    <p className="text-xs font-bold text-gray-600 flex items-center gap-1">
-                                        <Clock3 size={12} />
-                                        {queue < 0 ? 'Pendiente de programación' : queue === 0 ? 'Próxima entrega' : `A ${queue} pedidos de entregar`}
-                                    </p>
-                                    <p className="text-xs font-bold text-indigo-600">{etaText}</p>
-                                    <p className="text-xs text-gray-600 font-bold">
-                                        Repartidor: {o.route_id ? (driverNameByRoute[o.route_id] || 'Sin repartidor') : 'No asignado'}
-                                    </p>
-                                    {status === 'delivered' && (
-                                        <p className="text-xs text-emerald-600 font-bold flex items-center gap-1">
-                                            <CheckCircle2 size={12} /> Entregado: {o.delivered_at ? new Date(o.delivered_at).toLocaleString() : 'registrado'}
-                                        </p>
-                                    )}
-                                </div>
-                                <div className="mt-3">
-                                    <a
-                                        href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(o.client?.address || '')}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="inline-flex items-center gap-1 text-xs font-black text-indigo-600 hover:text-indigo-700"
-                                    >
-                                        <Navigation size={12} />
-                                        Ver ruta en Google Maps
-                                    </a>
-                                </div>
+                                <span className={`${badgeClass} shrink-0 ${STAGES[current].className}`}>{STAGES[current].label}</span>
                             </div>
-                        );
-                    })}
-                </div>
-            )}
+                            <p className="text-sm font-bold text-gray-800">{progress(row, current)}</p>
+                            {row.driver_name && <p className="text-sm font-medium text-gray-600">Repartidor: {row.driver_name}</p>}
+                            <p className="flex items-start gap-2 text-sm font-medium text-gray-600"><MapPin size={16} className="mt-0.5 shrink-0" /><span className="min-w-0 break-words">{row.client_address || 'Sin dirección'}</span></p>
+                            {row.delivery_photo_url && <button type="button" onClick={() => setPhoto({ url: row.delivery_photo_url!, title: `Pedido ${row.folio || ''}` })} className={secondaryButton}><ImageIcon size={16} /> Ver foto</button>}
+                        </article>
+                    );
+                })}
+            </div>
+            {photo && <PhotoViewer {...photo} onClose={() => setPhoto(null)} />}
         </div>
-    );
-};
-
-const MyDeliveries: React.FC = () => {
-    const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '';
-    if (!apiKey) return <StatusContent />;
-    return (
-        <APIProvider apiKey={apiKey}>
-            <StatusContent />
-        </APIProvider>
     );
 };
 

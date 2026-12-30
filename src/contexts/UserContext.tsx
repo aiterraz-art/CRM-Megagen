@@ -53,6 +53,8 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const [impersonatedUser, setImpersonatedUser] = useState<Profile | null>(null);
     const [permissions, setPermissions] = useState<string[]>([]);
     const [permissionsLoading, setPermissionsLoading] = useState(true);
+    // Persona y rol a los que pertenecen `permissions`.
+    const [permissionsOwner, setPermissionsOwner] = useState<string | null>(null);
     const [simulatedRole, setSimulatedRole] = useState<string | null>(null);
     // Identifica al usuario cuyo perfil ya esta cargado, para no repetir la carga
     // ante eventos de sesion que no cambian de usuario.
@@ -193,8 +195,10 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return () => authListener.subscription.unsubscribe();
     }, []);
 
+    const role = normalizeRole(simulatedRole || (impersonatedUser || profile)?.role);
+    const currentOwner = `${(impersonatedUser || profile)?.id || ''}|${role}`;
+
     useEffect(() => {
-        const role = normalizeRole(simulatedRole || (impersonatedUser || profile)?.role);
 
         if (!role) {
             setPermissions([]);
@@ -210,6 +214,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
         if (isOwnerSession && !isViewingAsSomeoneElse) {
             setPermissions(getDefaultPermissions('admin'));
+            setPermissionsOwner(currentOwner);
             setPermissionsLoading(false);
             return;
         }
@@ -234,6 +239,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
                 ]);
             if (cancelled) return;
             setPermissions(applyPermissionOverrides(role, resolveRolePermissions(role, rows).permissions, overrides));
+            setPermissionsOwner(currentOwner);
             setPermissionsLoading(false);
         })();
 
@@ -252,6 +258,10 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const effectiveProfile = impersonatedUser || profile;
     const effectiveRole = normalizeRole(simulatedRole || effectiveProfile?.role);
 
+    // En el primer render con perfil, el efecto que pide los permisos aun no corre. Sin esto las
+    // guardas de ruta veian una lista vacia y mandaban al inicio al recargar cualquier pagina.
+    const arePermissionsLoading = permissionsLoading || (Boolean(role) && permissionsOwner !== currentOwner);
+
     const isManager = effectiveRole === 'admin';
     const isChief = effectiveRole === 'jefe';
     const isFacturador = isBillingBackofficeRole(effectiveRole);
@@ -268,7 +278,7 @@ export const UserProvider: React.FC<{ children: React.ReactNode }> = ({ children
             profile: effectiveProfile, loading, isSupervisor, impersonatedUser, impersonateUser: async (email: string) => {
                 const { data } = await supabase.from('profiles').select('*').eq('email', email).single();
                 if (data) setImpersonatedUser(data as any as Profile);
-            }, stopImpersonation: () => setImpersonatedUser(null), effectiveRole, canImpersonate: bCanImpersonate, realRole: normalizeRole(profile?.role) || null, isManager, isChief, isFacturador, isSeller, isDriver, canUploadData: bCanUploadData, canViewMetas: bCanViewMetas, hasPermission: bHasPermission, permissions, permissionsLoading, simulatedRole, setSimulatedRole: (role: string | null) => setSimulatedRole(role ? normalizeRole(role) : null)
+            }, stopImpersonation: () => setImpersonatedUser(null), effectiveRole, canImpersonate: bCanImpersonate, realRole: normalizeRole(profile?.role) || null, isManager, isChief, isFacturador, isSeller, isDriver, canUploadData: bCanUploadData, canViewMetas: bCanViewMetas, hasPermission: bHasPermission, permissions, permissionsLoading: arePermissionsLoading, simulatedRole, setSimulatedRole: (role: string | null) => setSimulatedRole(role ? normalizeRole(role) : null)
         }}>
             {children}
         </UserContext.Provider>

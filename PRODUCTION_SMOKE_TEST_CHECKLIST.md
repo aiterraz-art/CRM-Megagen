@@ -67,32 +67,47 @@ Resultado esperado:
 - Llamada se registra con estado válido.
 - Duplicados por RUT se detectan sin romper importación masiva.
 
-## 6) Despacho + Rutas (20 min)
+## 6) Despacho (20 min)
 
-1. Carga Excel de despacho con `RUT` + `PEDIDO`.
-2. Verifica coincidencia correcta por `folio + rut`.
-3. Genera ruta optimizada con pedidos:
-   - algunos con coordenadas
-   - algunos sin coordenadas
-4. Crea ruta asignando conductor.
+1. Como facturación, abre `/dispatch` y en **Carga** sube un Excel con un pedido inexistente.
+2. Sube un Excel válido con al menos 4 pedidos, uno con dirección propia en la columna `direccion`.
+3. En **Cola**, asigna repartidor, elige fecha y crea la ruta.
+4. Abre la ruta: arrastra para reordenar, usa **Optimizar orden**, quita un pedido y vuelve a agregarlo.
 
 Resultado esperado:
-- Match correcto de pedidos (sin falsos no-encontrados por folio ausente).
-- Optimización no elimina ni desordena pedidos sin coordenadas.
-- Ruta se crea en estado activo compatible (`in_progress` o `active`).
-- Conteos en historial muestran pendientes/entregados correctamente.
+- El Excel con errores no carga ninguna fila y muestra el motivo de cada una.
+- Las direcciones que Google no ubica quedan avisadas en la cola y se pueden corregir.
+- El orden guardado es el mismo en la lista, el mapa y el teléfono del repartidor.
+- El pedido quitado vuelve a la cola.
 
-## 7) Módulo Driver + Cierre de Ruta (15 min)
+## 7) Repartidor y cierre de ruta (20 min)
 
-1. Como driver, abre Dashboard Driver y luego `/delivery`.
-2. Entrega 1 pedido con foto.
-3. Completa todos los pedidos de la ruta.
+1. Como repartidor, inicia la ruta en `/delivery`.
+2. Entrega un pedido en la dirección y otro a más de 500 m.
+3. Registra uno como **No se pudo entregar**.
+4. Activa el modo avión, registra una entrega y vuelve a conectar.
+5. Con el formulario abierto, recarga la página.
+6. Como facturación, abre la ruta y usa **Cerrar y devolver pendientes**.
 
 Resultado esperado:
-- Driver ve rutas activas en ambos esquemas de estado.
-- Cada entrega actualiza `orders.delivery_status` y `route_items.status`.
-- Al terminar todos los ítems, la ruta pasa a `completed`.
-- No quedan rutas activas con 0 pendientes.
+- Se ve la dirección del Excel, la factura y los productos.
+- La entrega lejana exige motivo y aparece como "Fuera de zona".
+- El pedido no entregado vuelve a la cola con su motivo.
+- La entrega sin señal aparece como "Por enviar" y se envía sola al reconectar, una sola vez.
+- La recarga conserva la página y el texto escrito.
+- El cliente recibe un solo correo por entrega y la oficina ve su estado en la ruta.
+- El vendedor ve el resultado en `/my-deliveries`.
+
+## 7b) Retiros en clientes (10 min)
+
+1. Como repartidor, registra un retiro en `/pickups` con cliente, quien entrega, motivo y 2 fotos.
+2. Como facturación, programa otro retiro y complétalo desde el teléfono del repartidor.
+3. Como facturación, abre ambos y confirma la recepción.
+
+Resultado esperado:
+- El retiro queda "En tránsito" y pasa a "Finalizado" al confirmar la recepción.
+- El stock no cambia.
+- Un repartidor no ve los retiros de otro, y tesorería no puede confirmar la recepción.
 
 ## 8) TeamStats + contadores integrados (10 min)
 

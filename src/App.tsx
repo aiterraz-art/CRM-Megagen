@@ -10,6 +10,7 @@ import { useUser } from './contexts/UserContext';
 import { isBillingBackofficeRole } from './utils/permissions';
 import { VisitProvider } from './contexts/VisitContext';
 import { startLocationQueueWorker } from './services/locationQueue';
+import { startDeliveryOutboxWorker } from './services/deliveryOutbox';
 import { lazyRetry } from './utils/lazyRetry';
 import { checkForAppUpdate } from './utils/appVersion';
 import { AUTO_REFRESH_ENABLED } from './utils/runtimeFlags';
@@ -39,6 +40,7 @@ const VirtualVisit = loadable(() => import('./pages/VirtualVisit'));
 const Dispatch = loadable(() => import('./pages/Dispatch'));
 const DeliveryRoute = loadable(() => import('./pages/DeliveryRoute'));
 const DeliveryProofCapture = loadable(() => import('./pages/DeliveryProofCapture'));
+const Pickups = loadable(() => import('./pages/Pickups'));
 const DriverDashboard = loadable(() => import('./pages/DriverDashboard'));
 const SellerDashboard = loadable(() => import('./pages/SellerDashboard'));
 const AdministrativeDashboard = loadable(() => import('./pages/AdministrativeDashboard'));
@@ -91,6 +93,7 @@ const ROUTE_PREFETCH: Record<string, () => Promise<unknown>> = {
     'lead-messages': () => import('./pages/LeadMessages'),
     dispatch: () => import('./pages/Dispatch'),
     delivery: () => import('./pages/DeliveryRoute'),
+    pickups: () => import('./pages/Pickups'),
     'my-deliveries': () => import('./pages/MyDeliveries'),
     operations: () => import('./pages/OperationsCenter'),
     collections: () => import('./pages/Collections'),
@@ -291,6 +294,7 @@ const AppRoutesWithRecovery = ({ session }: { session: Session | null }) => {
                         <Route path="dispatch" element={<PermissionGuard permission="MANAGE_DISPATCH"><Dispatch /></PermissionGuard>} />
                         <Route path="delivery" element={<PermissionGuard permission="EXECUTE_DELIVERY"><DeliveryRoute /></PermissionGuard>} />
                         <Route path="delivery/:orderId/proof" element={<PermissionGuard permission="EXECUTE_DELIVERY"><DeliveryProofCapture /></PermissionGuard>} />
+                        <Route path="pickups" element={<AnyPermissionGuard permissions={['EXECUTE_DELIVERY', 'MANAGE_PICKUPS', 'CONFIRM_PICKUP_RECEPTION']}><Pickups /></AnyPermissionGuard>} />
                         <Route path="my-deliveries" element={<PermissionGuard permission="VIEW_DELIVERY_STATUS"><MyDeliveries /></PermissionGuard>} />
                         <Route path="operations" element={<PermissionGuard permission="VIEW_OPERATIONS"><OperationsCenter /></PermissionGuard>} />
                         <Route path="collections" element={<PermissionGuard permission="VIEW_COLLECTIONS"><Collections /></PermissionGuard>} />
@@ -355,8 +359,12 @@ function App() {
     }, []);
 
     useEffect(() => {
-        const stopWorker = startLocationQueueWorker();
-        return () => stopWorker();
+        const stopLocationWorker = startLocationQueueWorker();
+        const stopDeliveryWorker = startDeliveryOutboxWorker();
+        return () => {
+            stopLocationWorker();
+            stopDeliveryWorker();
+        };
     }, []);
 
     if (loading) {

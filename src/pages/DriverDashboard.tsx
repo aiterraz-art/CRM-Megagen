@@ -1,108 +1,84 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Truck, Package, Clock, MapPin, CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, ChevronRight, MapPin, Package, PackageOpen, Truck } from 'lucide-react';
 import { supabase } from '../services/supabase';
+import { fetchDriverRoutes } from '../services/driverRoute';
+import { useDeliveryOutbox } from '../services/deliveryOutbox';
+import OutboxBanner from '../components/logistics/OutboxBanner';
 import { useUser } from '../contexts/UserContext';
 
 const DriverDashboard: React.FC = () => {
     const { profile } = useUser();
-    const [stats, setStats] = useState({
-        pending: 0,
-        delivered: 0,
-        total: 0
-    });
+    const [stats, setStats] = useState<{ pending: number; resolved: number; pickups: number; inProgress: boolean } | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        const fetchStats = async () => {
-            if (!profile?.id) return;
-
-            // 1. Get active routes for this driver (Use profile.id for impersonation)
-            const { data: routes } = await supabase
-                .from('delivery_routes')
-                .select('id')
-                .eq('driver_id', profile.id)
-                .in('status', ['draft', 'in_progress']);
-
-            const routeIds = routes?.map(r => r.id) || [];
-
-            if (routeIds.length === 0) {
-                setStats({ pending: 0, delivered: 0, total: 0 });
-                return;
-            }
-
-            // 2. Count items in those routes
-            const { data: items } = await supabase
-                .from('route_items')
-                .select('status')
-                .in('route_id', routeIds);
-
-            if (items) {
-                const pending = items.filter(i => i.status === 'pending' || i.status === 'rescheduled' || i.status === 'failed').length;
-                const delivered = items.filter(i => i.status === 'delivered').length;
-                setStats({
-                    pending,
-                    delivered,
-                    total: items.length
-                });
-            }
-        };
-
-        fetchStats();
+    const load = useCallback(async () => {
+        if (!profile?.id) return;
+        try {
+            const [{ routes }, pickups] = await Promise.all([
+                fetchDriverRoutes(profile.id),
+                supabase.from('client_pickups').select('id', { count: 'exact', head: true }).eq('driver_id', profile.id).eq('status', 'scheduled'),
+            ]);
+            const items = routes.flatMap((route) => route.items);
+            setStats({
+                pending: items.filter((item) => item.status === 'pending').length,
+                resolved: items.filter((item) => ['delivered', 'closed', 'failed'].includes(item.status)).length,
+                pickups: pickups.count || 0,
+                inProgress: routes.some((route) => route.status === 'in_progress'),
+            });
+            setError(null);
+        } catch (loadError: any) {
+            setError(loadError?.message || 'No se pudo cargar tu resumen.');
+        }
     }, [profile?.id]);
 
+    const outbox = useDeliveryOutbox(profile?.id, () => void load());
+    useEffect(() => {
+        void load();
+    }, [load]);
+
+    const tiles = [
+        { label: 'Por entregar', value: stats?.pending, icon: Package, className: 'border-amber-100 bg-amber-50 text-amber-700' },
+        { label: 'Resueltos', value: stats?.resolved, icon: CheckCircle2, className: 'border-emerald-100 bg-emerald-50 text-emerald-700' },
+        { label: 'Retiros', value: stats?.pickups, icon: PackageOpen, className: 'border-violet-100 bg-violet-50 text-violet-700' },
+    ];
+
     return (
-        <div className="space-y-6 sm:space-y-8 max-w-lg mx-auto pb-20">
-            <header className="flex items-center space-x-4 mb-6 sm:mb-8">
-                <div className="shrink-0 w-16 h-16 bg-gradient-to-br from-indigo-500 to-indigo-700 rounded-2xl flex items-center justify-center shadow-2xl text-white">
-                    <Truck size={32} />
-                </div>
-                <div>
-                    <h1 className="text-2xl font-black text-gray-900 leading-tight break-words">Hola, {profile?.email?.split('@')[0] || 'Conductor'}</h1>
-                    <p className="text-gray-400 font-medium">Panel de Reparto</p>
-                </div>
+        <div className="mx-auto max-w-lg space-y-5 pb-20">
+            <header>
+                <h1 className="break-words text-2xl font-black text-gray-900">Hola, {profile?.full_name?.split(' ')[0] || profile?.email?.split('@')[0] || 'repartidor'}</h1>
+                <p className="font-medium text-gray-500">Tus entregas y retiros</p>
             </header>
 
-            {/* Stats Cards */}
-            <div className="grid grid-cols-2 gap-4">
-                <div className="bg-amber-50 p-4 sm:p-6 rounded-3xl border border-amber-100 flex flex-col items-center justify-center text-center">
-                    <Package size={24} className="text-amber-500 mb-2" />
-                    <span className="text-3xl font-black text-amber-600">{stats.pending}</span>
-                    <span className="text-[10px] font-bold uppercase text-amber-400 tracking-wider">Pendientes</span>
-                </div>
-                <div className="bg-green-50 p-4 sm:p-6 rounded-3xl border border-green-100 flex flex-col items-center justify-center text-center">
-                    <CheckCircle2 size={24} className="text-green-500 mb-2" />
-                    <span className="text-3xl font-black text-green-600">{stats.delivered}</span>
-                    <span className="text-[10px] font-bold uppercase text-green-400 tracking-wider">Entregadas</span>
-                </div>
+            <OutboxBanner entries={outbox} />
+            {error && <p role="alert" className="rounded-2xl border border-red-100 bg-red-50 px-4 py-3 text-sm font-bold text-red-700">{error}</p>}
+
+            <div className="grid grid-cols-3 gap-3">
+                {tiles.map(({ label, value, icon: Icon, className }) => (
+                    <div key={label} className={`rounded-3xl border p-4 text-center ${className}`}>
+                        <Icon size={20} className="mx-auto" />
+                        <p className="mt-1 text-3xl font-black">{value ?? '—'}</p>
+                        <p className="text-xs font-bold">{label}</p>
+                    </div>
+                ))}
             </div>
 
-            {/* Main Action */}
-            <Link to="/delivery" className="block w-full">
-                <div className="bg-slate-900 text-white p-5 sm:p-6 rounded-3xl shadow-xl hover:bg-slate-800 transition-all active:scale-95 border border-slate-700 relative overflow-hidden group">
-                    <div className="absolute right-0 top-0 opacity-10 transform translate-x-10 -translate-y-10">
-                        <MapPin size={150} />
-                    </div>
-                    <div className="relative z-10 flex items-center justify-between">
-                        <div>
-                            <h2 className="text-xl font-bold mb-1">Ruta Actual</h2>
-                            <p className="text-slate-400 text-sm">Ver mapa y entregas</p>
-                        </div>
-                        <div className="w-12 h-12 bg-white/10 rounded-full flex items-center justify-center group-hover:bg-white/20 transition-colors">
-                            <Clock size={24} />
-                        </div>
-                    </div>
+            <Link to="/delivery" className="flex items-center gap-4 rounded-3xl bg-slate-900 p-5 text-white shadow-xl">
+                <Truck size={28} className="shrink-0" />
+                <div className="min-w-0 flex-1">
+                    <h2 className="text-lg font-black">{stats?.inProgress ? 'Continuar ruta' : 'Ver mi ruta'}</h2>
+                    <p className="flex items-center gap-1 text-sm text-slate-300"><MapPin size={14} /> Mapa y entregas</p>
                 </div>
+                <ChevronRight size={20} />
             </Link>
-
-            {/* Map Preview (Static Image Placeholder or Mini Map) */}
-            <div className="bg-white p-4 rounded-3xl shadow-sm border border-gray-100 opacity-50 grayscale hover:grayscale-0 transition-all">
-                <div className="aspect-video bg-gray-100 rounded-2xl flex items-center justify-center border border-gray-200">
-                    <span className="text-xs font-bold text-gray-400 uppercase tracking-widest flex items-center gap-2">
-                        <MapPin size={14} />
-                        Vista Previa Mapa
-                    </span>
+            <Link to="/pickups?nuevo=1" className="flex items-center gap-4 rounded-3xl border border-violet-200 bg-white p-5 text-gray-900">
+                <PackageOpen size={28} className="shrink-0 text-violet-600" />
+                <div className="min-w-0 flex-1">
+                    <h2 className="text-lg font-black">Registrar retiro</h2>
+                    <p className="text-sm text-gray-500">Productos que devuelve un cliente</p>
                 </div>
-            </div>
+                <ChevronRight size={20} />
+            </Link>
         </div>
     );
 };

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate, Outlet } from 'react-router-dom';
-import { AlertTriangle, HeartPulse, LayoutDashboard, Map as MapIcon, Calendar, Users, Package, LogOut, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Truck, Menu, X, Stethoscope, ClipboardList, ActivitySquare, CircleDollarSign, Target, MessageSquare, Trophy, Megaphone, ShipWheel, ChevronDown, RefreshCw, Globe, Headset } from 'lucide-react';
+import { AlertTriangle, HeartPulse, LayoutDashboard, Map as MapIcon, Calendar, Users, Package, LogOut, Settings, ShieldCheck, ShoppingBag, ShoppingCart, Truck, Menu, X, Stethoscope, ClipboardList, ActivitySquare, CircleDollarSign, Target, MessageSquare, Trophy, Megaphone, ShipWheel, ChevronDown, RefreshCw, Globe, Headset, PackageOpen } from 'lucide-react';
 import { supabase } from '../services/supabase';
 import { useUser } from '../contexts/UserContext';
 import GlobalVisitTimer from './GlobalVisitTimer';
@@ -254,6 +254,14 @@ const allMenuEntries: MenuEntry[] = [
         icon: <Truck size={20} />,
         group: 'logistics',
         visibleWhen: ({ can }) => can('EXECUTE_DELIVERY'),
+    },
+    {
+        id: 'pickups',
+        label: 'Retiros',
+        path: '/pickups',
+        icon: <PackageOpen size={20} />,
+        group: 'logistics',
+        visibleWhen: ({ can }) => can('EXECUTE_DELIVERY') || can('MANAGE_PICKUPS') || can('CONFIRM_PICKUP_RECEPTION'),
     },
     {
         id: 'routes',

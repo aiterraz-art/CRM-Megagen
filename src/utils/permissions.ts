@@ -145,6 +145,8 @@ export const PERMISSION_CATALOG: PermissionDefinition[] = [
     { key: 'MANAGE_DISPATCH', module: 'logistics', label: 'Gestionar Despacho', desc: 'Importar facturas, crear y asignar rutas de transporte.' },
     { key: 'EXECUTE_DELIVERY', module: 'logistics', label: 'Realizar Entregas', desc: 'Módulo de repartidor para completar pedidos.' },
     { key: 'VIEW_DELIVERY_STATUS', module: 'logistics', label: 'Ver Estado de Entregas', desc: 'Seguimiento de la entrega de los pedidos.' },
+    { key: 'MANAGE_PICKUPS', module: 'logistics', label: 'Gestionar Retiros', desc: 'Ver todos los retiros en clientes, programarlos y cancelarlos.' },
+    { key: 'CONFIRM_PICKUP_RECEPTION', module: 'logistics', label: 'Confirmar Recepción de Retiros', desc: 'Confirmar que los productos retirados llegaron y finalizar el retiro.' },
     // Kits y cambios de medida
     { key: 'VIEW_KIT_LOANS', module: 'postsale', label: 'Ver Kits', desc: 'Acceso al módulo de préstamo y seguimiento de kits clínicos.' },
     { key: 'REQUEST_KIT_LOANS', module: 'postsale', label: 'Solicitar Kits', desc: 'Permite crear solicitudes de préstamo de kits para clientes.' },
@@ -223,7 +225,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
         'VIEW_COLLECTIONS', 'VIEW_ALL_COLLECTIONS', 'COMMENT_COLLECTIONS', 'MANAGE_COLLECTIONS',
         'VIEW_INVENTORY', 'VIEW_INVENTORY_VALUE', 'MANAGE_INVENTORY', 'MANAGE_PRICING', 'UPLOAD_EXCEL',
         'VIEW_PURCHASE_ORDERS', 'MANAGE_PURCHASE_ORDERS',
-        'MANAGE_DISPATCH',
+        'MANAGE_DISPATCH', 'MANAGE_PICKUPS', 'CONFIRM_PICKUP_RECEPTION',
         'VIEW_KIT_LOANS', 'MANAGE_KIT_LOANS', 'VIEW_SIZE_CHANGES', 'MANAGE_SIZE_CHANGES',
         'MANAGE_INTEGRATIONS'
     ],
@@ -234,7 +236,7 @@ export const DEFAULT_ROLE_PERMISSIONS: Record<string, string[]> = {
         'VIEW_SCHEDULE', 'VIEW_TEAM_ACTIVITY', 'MANAGE_TEAM_ACTIVITY', 'CONVERT_COLD_VISITS',
         'VIEW_COLLECTIONS', 'VIEW_ALL_COLLECTIONS', 'COMMENT_COLLECTIONS', 'MANAGE_COLLECTIONS',
         'VIEW_INVENTORY', 'VIEW_INVENTORY_VALUE', 'MANAGE_INVENTORY', 'MANAGE_PRICING', 'UPLOAD_EXCEL',
-        'MANAGE_DISPATCH',
+        'MANAGE_DISPATCH', 'MANAGE_PICKUPS',
         'VIEW_KIT_LOANS', 'MANAGE_KIT_LOANS', 'VIEW_SIZE_CHANGES', 'MANAGE_SIZE_CHANGES',
         'MANAGE_INTEGRATIONS'
     ],
